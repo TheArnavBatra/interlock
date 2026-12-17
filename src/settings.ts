@@ -9,6 +9,8 @@ export interface Settings {
   partnerCursor: boolean;
   pings: boolean;
   boldEdges: boolean;
+  /** The faint picture on the board (spec §3.3). */
+  pictureGuide: boolean;
 }
 
 /** Snap tolerance as a fraction of piece size. */
@@ -30,6 +32,7 @@ function defaults(): Settings {
     partnerCursor: true,
     pings: true,
     boldEdges: false,
+    pictureGuide: true,
   };
 }
 

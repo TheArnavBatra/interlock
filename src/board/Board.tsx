@@ -59,6 +59,8 @@ interface Props {
   dimmed: Set<number>;
   snapTolerance: number;
   boldEdges: boolean;
+  /** Faint copy of the picture on the board. */
+  guide: boolean;
   /** Desktop fits the whole table; phones frame the board and the pile below it. */
   fitMode: 'contain' | 'board';
   /** Pieces in motion; they can't be picked up until it ends. */
@@ -371,7 +373,9 @@ export const Board = forwardRef<BoardHandle, Props>(function Board(props, ref) {
       onKeyDown={onKeyDown}
     >
       <rect className="board-fill" x={b.x} y={b.y} width={b.w} height={b.h} />
-      <image href={artUrl} x={b.x} y={b.y} width={b.w} height={b.h} preserveAspectRatio="none" opacity={0.14} pointerEvents="none" />
+      {props.guide && (
+        <image href={artUrl} x={b.x} y={b.y} width={b.w} height={b.h} preserveAspectRatio="none" opacity={0.14} pointerEvents="none" />
+      )}
       <rect className="board-outline" x={b.x - 3} y={b.y - 3} width={b.w + 6} height={b.h + 6} />
 
       <g className="layer-placed">{placedGroups.map((g) => groupPieces(g))}</g>

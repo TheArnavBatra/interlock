@@ -61,6 +61,7 @@ export function SettingsDialog({ open, onClose, partnerName }: { open: boolean; 
         </Group>
 
         <Group title="Help">
+          <Row k="pictureGuide" title="Picture guide" sub="A faint copy of the picture on the board" s={s} update={update} />
           <Row k="boldEdges" title="Bold piece edges" s={s} update={update} />
         </Group>
       </div>

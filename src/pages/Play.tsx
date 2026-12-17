@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
-import { Avatar, AvatarStack, Button, Card, Chip, IconButton, Label, ToastRegion, useToast } from '../ui/components';
+import { Avatar, AvatarStack, Button, Card, Chip, IconButton, Label, Switch, ToastRegion, useToast } from '../ui/components';
 import { SettingsDialog } from '../ui/SettingsDialog';
 import { NameSheet } from '../ui/NameSheet';
 import { Board, type BoardHandle, type Motion, type RemoteHold } from '../board/Board';
@@ -106,7 +106,7 @@ const motionLength = (m: Motion) => Math.max(0, ...[...m.from.values()].map((f) 
 
 function PlayRoom({ code }: { code: string }) {
   const navigate = useNavigate();
-  const [settings] = useSettings();
+  const [settings, updateSettings] = useSettings();
   const isPhone = useIsPhone();
   const toast = useToast();
   const boardRef = useRef<BoardHandle>(null);
@@ -419,6 +419,12 @@ function PlayRoom({ code }: { code: string }) {
       {filters.map((f) => <Chip key={f} selected={filter === f} onClick={() => setFilter(f)}>{f}</Chip>)}
     </div>
   );
+  const guide = (
+    <div className="guide-row">
+      <span id="guide-label">Picture guide</span>
+      <Switch checked={settings.pictureGuide} onChange={(v) => updateSettings({ pictureGuide: v })} labelledBy="guide-label" />
+    </div>
+  );
   const reactions = (
     <div className="reactions">
       <IconButton icon="heart" label="Send a heart" tone="me" onClick={() => react('heart')} />
@@ -479,6 +485,7 @@ function PlayRoom({ code }: { code: string }) {
               dimmed={dimmed}
               snapTolerance={SNAP_TOLERANCE[settings.snap]}
               boldEdges={settings.boldEdges}
+              guide={settings.pictureGuide}
               fitMode={isPhone ? 'board' : 'contain'}
               motion={motion}
               remote={remote}
@@ -510,6 +517,7 @@ function PlayRoom({ code }: { code: string }) {
           <section className="sheet" aria-label="Puzzle tools">
             {progress}
             {chips}
+            {guide}
             <div className="sheet-foot">
               <p className="muted">Hold the table to ping a spot for {partnerName}</p>
               {reactions}
@@ -545,6 +553,7 @@ function PlayRoom({ code }: { code: string }) {
             <section>
               <Label as="h2">Show pieces</Label>
               {chips}
+              {guide}
             </section>
             <section>
               <Label as="h2">React</Label>
