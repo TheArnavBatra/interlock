@@ -13,7 +13,7 @@ import { inGroup } from '../engine/filters';
 import { feedback, unlockAudio } from '../lib/feedback';
 import { formatCode, isValidCode, normalizeCode } from '../lib/code';
 import { useSettings, SNAP_TOLERANCE } from '../settings';
-import { puzzleById } from '../data/mock';
+import { puzzleById } from '../data/library';
 import { backend } from '../net';
 import { useRoom } from '../net/useRoom';
 import type { RoomEvent } from '../net/types';

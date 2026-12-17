@@ -11,7 +11,7 @@ import { inGroup } from '../engine/filters';
 import type { PieceRecord } from '../engine/store';
 import { isValidCode, normalizeCode } from '../lib/code';
 import { getName } from '../net/identity';
-import { puzzleById } from '../data/mock';
+import { puzzleById } from '../data/library';
 import { backend } from '../net';
 import { useRoom } from '../net/useRoom';
 import { useSettings } from '../settings';

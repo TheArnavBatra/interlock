@@ -8,7 +8,7 @@ import { NameSheet } from '../ui/NameSheet';
 import { artUrl, loadArt } from '../engine/art';
 import { freshRecords } from '../engine/build';
 import { formatCode, isValidCode, normalizeCode, spokenCode } from '../lib/code';
-import { PIECE_OPTIONS, pieceOption, puzzleById, type PieceCount } from '../data/mock';
+import { PIECE_OPTIONS, pieceOption, puzzleById, type PieceCount } from '../data/library';
 import { backend } from '../net';
 import { useRoom } from '../net/useRoom';
 import type { RoomInfo } from '../net/types';

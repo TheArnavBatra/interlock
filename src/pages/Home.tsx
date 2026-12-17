@@ -8,7 +8,7 @@ import { NameSheet } from '../ui/NameSheet';
 import { artUrl } from '../engine/art';
 import { isValidCode, normalizeCode } from '../lib/code';
 import { downscale, myUploads, rememberUpload } from '../lib/photo';
-import { DAILY, PUZZLES, pieceOption, puzzleById, type Puzzle } from '../data/mock';
+import { DAILY, PUZZLES, pieceOption, puzzleById, type Puzzle } from '../data/library';
 import { backend, isLocalMode, type RecentRoom } from '../net';
 import { getName } from '../net/identity';
 import './home.css';
