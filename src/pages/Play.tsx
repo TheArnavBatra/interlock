@@ -1,17 +1,22 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { Avatar, AvatarStack, Button, Card, Chip, IconButton, Label, ToastRegion, useToast } from '../ui/components';
 import { SettingsDialog } from '../ui/SettingsDialog';
-import { Board, type BoardHandle } from '../board/Board';
-import { cutPuzzle } from '../engine/cut';
-import { boardSize, makeLayout, scatter } from '../engine/layout';
+import { NameSheet } from '../ui/NameSheet';
+import { Board, type BoardHandle, type RemoteHold } from '../board/Board';
+import { Effects, PartnerCursor, type CursorTarget, type Fx } from '../board/Overlays';
+import { loadArt, type Art } from '../engine/art';
+import { buildPuzzle, freshRecords } from '../engine/build';
 import { makeSprites, releaseSprites, type Sprite } from '../engine/sprites';
 import { PuzzleStore, type DropResult, type PieceRecord } from '../engine/store';
 import { inGroup } from '../engine/filters';
-import { galleryImage, galleryUrl } from '../puzzle/gallery';
+import { feedback, unlockAudio } from '../lib/feedback';
 import { formatCode, isValidCode, normalizeCode } from '../lib/code';
 import { useSettings, SNAP_TOLERANCE } from '../settings';
-import { ME, PARTNER, loadRoom, pieceOption, puzzleById, type MockRoom } from '../data/mock';
+import { puzzleById } from '../data/mock';
+import { backend } from '../net';
+import { useRoom } from '../net/useRoom';
+import type { RoomEvent } from '../net/types';
 import './play.css';
 
 export function Play() {
@@ -19,13 +24,6 @@ export function Play() {
   if (!isValidCode(code)) return <Navigate to="/" replace />;
   return <PlayRoom key={code} code={code} />;
 }
-
-/** Seed from the room code until rooms carry their own seed (spec §7). */
-function seedFor(code: string): number {
-  return [...code].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0, 7);
-}
-
-const saveKey = (code: string) => `interlock:board:${code}`;
 
 function useIsPhone() {
   const q = '(max-width: 1023px)';
@@ -39,65 +37,157 @@ function useIsPhone() {
   return phone;
 }
 
+/** Calls through at most every `ms` (spec §7: cursor and drag at about 20/s). */
+function useThrottle<A extends unknown[]>(fn: (...a: A) => void, ms: number) {
+  const last = useRef(0);
+  const pending = useRef<A | null>(null);
+  const timer = useRef<number | null>(null);
+  const f = useRef(fn);
+  f.current = fn;
+  return useCallback((...a: A) => {
+    const now = performance.now();
+    if (now - last.current >= ms) {
+      last.current = now;
+      f.current(...a);
+    } else {
+      pending.current = a;
+      timer.current ??= window.setTimeout(() => {
+        timer.current = null;
+        last.current = performance.now();
+        if (pending.current) f.current(...pending.current);
+      }, ms - (now - last.current));
+    }
+  }, [ms]);
+}
+
+interface Loaded { art: Art; store: PuzzleStore; before: Set<number> }
+
 function PlayRoom({ code }: { code: string }) {
   const navigate = useNavigate();
-  const room: MockRoom = useMemo(() => loadRoom(code), [code]);
-  const puzzle = puzzleById(room.puzzleId);
-  const option = pieceOption(room.count);
   const [settings] = useSettings();
   const isPhone = useIsPhone();
   const toast = useToast();
   const boardRef = useRef<BoardHandle>(null);
 
-  // Cut, lay out and restore (or scatter) the puzzle once per room.
-  const { store, before } = useMemo(() => {
-    const img = galleryImage(puzzle.id);
-    const size = boardSize(img.width / img.height);
-    const seed = seedFor(code);
-    const cut = cutPuzzle(size.w, size.h, option.cols, option.rows, seed);
-    const layout = makeLayout(cut);
-    let records: PieceRecord[] | null = null;
-    try {
-      const saved = JSON.parse(localStorage.getItem(saveKey(code)) ?? 'null');
-      if (saved?.count === room.count && saved.records?.length === cut.pieces.length) records = saved.records;
-    } catch { /* start fresh */ }
-    records ??= PuzzleStore.fresh(layout, scatter(cut, layout, { seed, rotate: room.rotate, edgesFirst: room.edgesFirst }));
-    const s = new PuzzleStore(cut, layout, records);
-    return { store: s, before: new Set(s.pieces.filter((p) => p.placed).map((p) => p.idx)) };
-  }, [code, puzzle.id, option.cols, option.rows, room.count, room.rotate, room.edgesFirst]);
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const storeRef = useRef<PuzzleStore | null>(null);
+  storeRef.current = loaded?.store ?? null;
+  const heldRef = useRef<number | null>(null);
+  const [holding, setHolding] = useState(false);
+  const [remote, setRemoteState] = useState<RemoteHold | null>(null);
+  const remoteRef = useRef<RemoteHold | null>(null);
+  const setRemote = (r: RemoteHold | null) => { remoteRef.current = r; setRemoteState(r); };
+  const cursorRef = useRef<CursorTarget | null>(null);
+  const myPointer = useRef<{ x: number; y: number } | null>(null);
+  const [fx, setFx] = useState<Fx[]>([]);
+  const fxId = useRef(0);
+  const streak = useRef({ now: 0, best: 0 });
+  const finishedSent = useRef(false);
+
+  const unitsPerPx = useCallback(() => boardRef.current?.unitsPerPx() ?? 1, []);
+  const addFx = (f: Omit<Fx, 'id' | 'k'>) => setFx((list) => [...list, { ...f, id: ++fxId.current, k: unitsPerPx() }]);
+
+  const onEvent = (ev: RoomEvent) => {
+    const store = storeRef.current;
+    if (!store) return;
+    const { w, h } = store.layout;
+    switch (ev.type) {
+      case 'cursor': cursorRef.current = { x: ev.x * w, y: ev.y * h, at: performance.now() }; break;
+      case 'grab': setRemote({ group: ev.group, dx: 0, dy: 0 }); break;
+      case 'drag': setRemote({ group: ev.group, dx: ev.dx * w, dy: ev.dy * h }); break;
+      case 'release': if (remoteRef.current?.group === ev.group) setRemote(null); break;
+      case 'drop': {
+        const rem = remoteRef.current;
+        const root = store.pieces[ev.records[0]?.idx ?? ev.group];
+        const from = rem ? { x: root.x + rem.dx, y: root.y + rem.dy } : { x: root.x, y: root.y };
+        applyRemote(ev.records);
+        setRemote(null);
+        const to = store.pieces[root.idx];
+        boardRef.current?.settle({
+          group: to.group, fromDx: from.x - to.x, fromDy: from.y - to.y, fromScale: rem ? 1.06 : 1,
+          flash: ev.snapped ? 'them' : null,
+        });
+        if (ev.snapped) feedback.partnerSnap();
+        break;
+      }
+      case 'ping':
+        if (settingsRef.current.pings) { addFx({ kind: 'ping', x: ev.x * w, y: ev.y * h, player: 'them' }); feedback.ping(true); }
+        break;
+      case 'react':
+        if (settingsRef.current.pings) { addFx({ kind: ev.kind, x: ev.x * w, y: ev.y * h, player: 'them' }); feedback.react(); }
+        break;
+    }
+  };
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+
+  /** Saved changes from the partner. Pieces in the group I'm holding wait for my own drop. */
+  const applyRemote = (records: PieceRecord[]) => {
+    const store = storeRef.current;
+    if (!store) return;
+    const held = heldRef.current;
+    store.apply(held == null ? records : records.filter((rec) => store.pieces[rec.idx].group !== held));
+  };
+
+  const r = useRoom(code, { onEvent, onPieces: applyRemote });
+  const room = r.room;
+  const partnerName = r.partner?.name ?? 'your partner';
+
+  // Load the art and the board once the room is known.
+  useEffect(() => {
+    if (r.state.phase !== 'ready' || !room || loaded) return;
+    if (room.status === 'lobby') { navigate(`/r/${code}`, { replace: true }); return; }
+    let cancelled = false;
+    (async () => {
+      const art = await loadArt(room.puzzleId);
+      const { cut, layout } = buildPuzzle(art, room);
+      let records = await backend.loadPieces(room.id);
+      if (records.length !== cut.pieces.length) {
+        records = freshRecords(art, room);
+        await backend.startRoom(room, records).catch(() => backend.savePieces(room.id, records));
+      }
+      if (cancelled) return;
+      const store = new PuzzleStore(cut, layout, records);
+      setLoaded({ art, store, before: new Set(store.pieces.filter((p) => p.placed).map((p) => p.idx)) });
+    })().catch(() => toast.show("Couldn't load this puzzle. Reload to try again."));
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [r.state.phase, room?.id, room?.status]);
 
   const [sprites, setSprites] = useState<Sprite[] | null>(null);
   useEffect(() => {
+    if (!loaded) return;
     let live = true;
     let made: Sprite[] = [];
-    const img = galleryImage(puzzle.id);
-    makeSprites(img, img.width, store.cut).then((s) => {
+    makeSprites(loaded.art.source, loaded.art.width, loaded.store.cut).then((s) => {
       made = s;
       if (live) setSprites(s); else releaseSprites(s);
     });
     return () => { live = false; releaseSprites(made); };
-  }, [store, puzzle.id]);
+  }, [loaded]);
 
   const [, setTick] = useState(0);
-  useEffect(() => store.subscribe(() => setTick((t) => t + 1)), [store]);
-
-  const save = () => localStorage.setItem(saveKey(code), JSON.stringify({ count: room.count, records: store.records() }));
+  useEffect(() => loaded?.store.subscribe(() => setTick((t) => t + 1)), [loaded]);
 
   const [filter, setFilter] = useState<string>('All');
-  const [holding, setHolding] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [finishedSeen, setFinishedSeen] = useState(false);
 
-  const total = store.pieces.length;
-  const done = store.placedCount();
-  const mine = store.pieces.filter((p) => p.placed && !before.has(p.idx) && p.placedBy === ME.id).length;
-  const theirs = store.pieces.filter((p) => p.placed && !before.has(p.idx) && p.placedBy !== ME.id).length;
-  const complete = store.isComplete();
+  const store = loaded?.store;
+  const puzzle = puzzleById(room?.puzzleId);
+  const complete = !!store?.isComplete();
 
-  const filters = ['All', 'Edges', ...puzzle.groups.map((g) => g.name)];
+  // Both players report the finish; the database marks it once and counts who placed what.
+  useEffect(() => {
+    if (!complete || !room || finishedSent.current) return;
+    finishedSent.current = true;
+    feedback.finish();
+    backend.finish(room.id, streak.current.best).catch(() => {});
+  }, [complete, room]);
+
   const dimmed = useMemo(() => {
     const out = new Set<number>();
-    if (filter === 'All' || !sprites) return out;
+    if (filter === 'All' || !sprites || !store) return out;
     for (const shape of store.cut.pieces) {
       const match = filter === 'Edges'
         ? shape.isEdge
@@ -107,13 +197,122 @@ function PlayRoom({ code }: { code: string }) {
     return out;
   }, [filter, sprites, store, puzzle.groups]);
 
-  const onDrop = (res: DropResult) => {
-    setHolding(false);
-    if (res.changed.length) save();
+  /* ---------- my actions ---------- */
+
+  const sendDrag = useThrottle((group: number, dx: number, dy: number) => {
+    if (!store) return;
+    r.send({ type: 'drag', group, dx: dx / store.layout.w, dy: dy / store.layout.h });
+  }, 50);
+  const sendCursor = useThrottle((x: number, y: number) => {
+    if (!store) return;
+    r.send({ type: 'cursor', x: x / store.layout.w, y: y / store.layout.h });
+  }, 50);
+
+  const onGrab = (group: number) => {
+    if (!room) return false;
+    if (remoteRef.current?.group === group) {
+      toast.show(`${partnerName} is holding that piece`);
+      return false;
+    }
+    heldRef.current = group;
+    setHolding(true);
+    feedback.pickUp();
+    r.send({ type: 'grab', group });
+    backend.claim(room.id, group).then((ok) => {
+      if (ok || heldRef.current !== group) return;
+      boardRef.current?.cancel(group);
+      heldRef.current = null;
+      setHolding(false);
+      toast.show(`${partnerName} is holding that piece`);
+    });
+    return true;
   };
 
-  const status = holding ? 'You are holding a piece' : `${PARTNER.name} is looking for a fit`;
-  const pct = (n: number) => `${(n / total) * 100}%`;
+  const share = (group: number, idx: number[], snapped: boolean) => {
+    if (!store || !room) return;
+    const records = idx.map((i) => store.record(i));
+    r.send({ type: 'drop', group, records, snapped });
+    backend.savePieces(room.id, records).catch(() => toast.show("Couldn't save that move. Check your connection."));
+  };
+
+  const onDrop = (res: DropResult) => {
+    const grabbed = heldRef.current;
+    heldRef.current = null;
+    setHolding(false);
+    if (res.snapped) {
+      feedback.mySnap();
+      streak.current.now += 1;
+      streak.current.best = Math.max(streak.current.best, streak.current.now);
+    } else {
+      streak.current.now = 0;
+    }
+    // Send every member so the partner sees the group land as one, even unchanged pieces.
+    const members = store!.members(res.group).map((p) => p.idx);
+    share(res.group, [...new Set([...members, ...res.changed])], res.snapped);
+    if (grabbed != null && room) backend.release(room.id, grabbed);
+  };
+
+  const onRotate = (idx: number[]) => {
+    const grabbed = heldRef.current;
+    heldRef.current = null;
+    setHolding(false);
+    if (idx.length) share(store!.pieces[idx[0]].group, idx, false);
+    if (grabbed != null && room) backend.release(room.id, grabbed);
+  };
+
+  const onPointerTable = (x: number, y: number) => {
+    myPointer.current = { x, y };
+    if (settings.partnerCursor) sendCursor(x, y);
+  };
+
+  const onHoldTable = (x: number, y: number) => {
+    if (!settings.pings || !store) return;
+    addFx({ kind: 'ping', x, y, player: 'me' });
+    feedback.ping(false);
+    r.send({ type: 'ping', x: x / store.layout.w, y: y / store.layout.h });
+  };
+
+  const react = (kind: 'heart' | 'sparkle' | 'smile') => {
+    if (!store) return;
+    const b = store.layout.board;
+    const at = myPointer.current ?? { x: b.x + b.w / 2, y: b.y + b.h / 2 };
+    addFx({ kind, x: at.x, y: at.y, player: 'me' });
+    feedback.react();
+    if (settings.pings) r.send({ type: 'react', kind, x: at.x / store.layout.w, y: at.y / store.layout.h });
+  };
+
+  const invite = async () => {
+    const url = `${window.location.origin}/r/${code}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      toast.show('Link copied. Send it to your partner.');
+    } catch {
+      toast.show(`Send ${window.location.host}/r/${code}`);
+    }
+  };
+
+  /* ---------- screen ---------- */
+
+  if (r.state.phase === 'need-name') return <NameSheet open onDone={() => {}} onCancel={() => navigate('/')} />;
+  if (r.state.phase === 'error') return <Navigate to={`/r/${code}`} replace />;
+
+  const total = store?.pieces.length ?? room?.count ?? 0;
+  const done = store?.placedCount() ?? 0;
+  const before = loaded?.before ?? new Set<number>();
+  const mine = store ? store.pieces.filter((p) => p.placed && !before.has(p.idx) && p.placedBy === r.me).length : 0;
+  const theirs = store ? store.pieces.filter((p) => p.placed && !before.has(p.idx) && p.placedBy !== r.me).length : 0;
+
+  const status = holding
+    ? 'You are holding a piece'
+    : remote
+      ? `${partnerName} is placing a piece`
+      : r.partnerOnline
+        ? `${partnerName} is looking for a fit`
+        : r.partner
+          ? `${partnerName} is away`
+          : 'Waiting for your partner to join';
+
+  const pct = (n: number) => `${total ? (n / total) * 100 : 0}%`;
   const progress = (
     <div
       className="progress-bar"
@@ -129,6 +328,7 @@ function PlayRoom({ code }: { code: string }) {
       <span className="seg seg-them" style={{ width: pct(theirs) }} />
     </div>
   );
+  const filters = ['All', 'Edges', ...puzzle.groups.map((g) => g.name)];
   const chips = (
     <div className="board-chips" role="group" aria-label="Show pieces">
       {filters.map((f) => <Chip key={f} selected={filter === f} onClick={() => setFilter(f)}>{f}</Chip>)}
@@ -136,21 +336,25 @@ function PlayRoom({ code }: { code: string }) {
   );
   const reactions = (
     <div className="reactions">
-      <IconButton icon="heart" label="Send a heart" tone="me" />
-      <IconButton icon="sparkle" label="Send a sparkle" tone="me" />
-      <IconButton icon="smile" label="Send a smile" tone="me" />
+      <IconButton icon="heart" label="Send a heart" tone="me" onClick={() => react('heart')} />
+      <IconButton icon="sparkle" label="Send a sparkle" tone="me" onClick={() => react('sparkle')} />
+      <IconButton icon="smile" label="Send a smile" tone="me" onClick={() => react('smile')} />
     </div>
   );
-  const players = [{ name: ME.name, player: 'me' as const }, { name: PARTNER.name, player: 'them' as const }];
+  const players = [
+    { name: r.name, player: 'me' as const },
+    ...(r.partner ? [{ name: r.partner.name, player: 'them' as const }] : []),
+  ];
+  const title = room ? puzzle.title : 'Opening room';
 
   return (
-    <div className="il-root play">
+    <div className="il-root play" onPointerDownCapture={unlockAudio}>
       {isPhone ? (
         <>
           <header className="play-head">
-            <IconButton icon="back" label="Back to the lobby" onClick={() => navigate(`/r/${code}`)} />
+            <IconButton icon="back" label="Back to home" onClick={() => navigate('/')} />
             <div className="play-title-wrap">
-              <h1 className="play-title">{puzzle.title}</h1>
+              <h1 className="play-title">{title}</h1>
               <p className="muted">{done} of {total} · Room {formatCode(code)}</p>
             </div>
             <AvatarStack players={players} size={30} />
@@ -162,15 +366,15 @@ function PlayRoom({ code }: { code: string }) {
         </>
       ) : (
         <header className="play-bar">
-          <IconButton icon="back" label="Back to the lobby" onClick={() => navigate(`/r/${code}`)} />
+          <IconButton icon="back" label="Back to home" onClick={() => navigate('/')} />
           <div className="play-title-wrap">
-            <h1 className="play-title">{puzzle.title}</h1>
+            <h1 className="play-title">{title}</h1>
             <p className="muted">{total} pieces · Room {formatCode(code)}</p>
           </div>
           <div className="spacer" />
           <p className="play-status" aria-live="polite">{status}</p>
           <AvatarStack players={players} size={32} />
-          <Button variant="secondary" onClick={() => navigate(`/r/${code}`)}>Invite</Button>
+          <Button variant="secondary" onClick={invite}>Invite</Button>
           <IconButton icon="settings" label="Settings" onClick={() => setSettingsOpen(true)} />
         </header>
       )}
@@ -178,27 +382,35 @@ function PlayRoom({ code }: { code: string }) {
       <div className="play-body">
         <div className="play-table">
           <ToastRegion message={toast.message} />
-          {sprites ? (
+          {store && sprites ? (
             <Board
               ref={boardRef}
               store={store}
               sprites={sprites}
-              artUrl={galleryUrl(puzzle.id)}
-              meId={ME.id}
-              partnerName={PARTNER.name}
-              rotateEnabled={room.rotate}
+              artUrl={loaded!.art.url}
+              meId={r.me!}
+              partnerName={partnerName}
+              rotateEnabled={!!room?.rotation}
               dimmed={dimmed}
               snapTolerance={SNAP_TOLERANCE[settings.snap]}
               boldEdges={settings.boldEdges}
               fitMode={isPhone ? 'width' : 'contain'}
-              remote={null}
-              onGrab={() => { setHolding(true); return true; }}
-              onRelease={() => setHolding(false)}
-              onRotate={() => { setHolding(false); save(); }}
+              remote={remote}
+              onGrab={onGrab}
+              onDrag={sendDrag}
               onDrop={onDrop}
-            />
+              onRotate={onRotate}
+              onRelease={(g) => r.send({ type: 'release', group: g })}
+              onPointerTable={onPointerTable}
+              onHoldTable={onHoldTable}
+            >
+              {settings.partnerCursor && r.partnerOnline && (
+                <PartnerCursor target={cursorRef} name={partnerName} unitsPerPx={unitsPerPx} />
+              )}
+              <Effects items={fx} onDone={(id) => setFx((list) => list.filter((f) => f.id !== id))} />
+            </Board>
           ) : (
-            <p className="cutting" role="status">Cutting {total} pieces…</p>
+            <p className="cutting" role="status">{room ? `Cutting ${total} pieces…` : 'Opening room…'}</p>
           )}
         </div>
 
@@ -207,7 +419,7 @@ function PlayRoom({ code }: { code: string }) {
             {progress}
             {chips}
             <div className="sheet-foot">
-              <p className="muted">Hold the table to ping a spot for {PARTNER.name}</p>
+              <p className="muted">Hold the table to ping a spot for {partnerName}</p>
               {reactions}
             </div>
           </section>
@@ -217,12 +429,18 @@ function PlayRoom({ code }: { code: string }) {
               <Label as="h2">Playing now</Label>
               <ul className="panel-players">
                 <li>
-                  <Avatar name={ME.name} player="me" size={32} />
-                  <div><p className="pp-name">{ME.name}</p><p className="muted">{mine} placed this session</p></div>
+                  <Avatar name={r.name} player="me" size={32} />
+                  <div><p className="pp-name">{r.name}</p><p className="muted">{mine} placed this session</p></div>
                 </li>
                 <li>
-                  <Avatar name={PARTNER.name} player="them" size={32} />
-                  <div><p className="pp-name">{PARTNER.name}</p><p className="muted">{theirs} placed this session</p></div>
+                  <Avatar name={r.partner?.name ?? '?'} player="them" size={32} />
+                  <div>
+                    <p className="pp-name">
+                      {r.partner?.name ?? 'Your partner'}
+                      {remote && <span className="dots" aria-label="holding a piece"><i /><i /><i /></span>}
+                    </p>
+                    <p className="muted">{r.partner ? `${theirs} placed this session` : 'Not here yet'}</p>
+                  </div>
                 </li>
               </ul>
             </section>
@@ -241,7 +459,7 @@ function PlayRoom({ code }: { code: string }) {
               {reactions}
             </section>
             <p className="muted panel-tip">
-              Press and hold on the table to ping a spot for {PARTNER.name}. Focus a piece and press Enter to place it.
+              Press and hold on the table to ping a spot for {partnerName}. Focus a piece and press Enter to place it.
             </p>
           </aside>
         )}
@@ -258,7 +476,7 @@ function PlayRoom({ code }: { code: string }) {
         </div>
       )}
 
-      <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} partnerName={r.partner?.name} />
     </div>
   );
 }
