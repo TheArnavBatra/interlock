@@ -3,12 +3,11 @@ import { Avatar, IconButton, Logo } from './components';
 import './nav.css';
 import { ME } from '../data/mock';
 
-/** Top nav (spec §3.1): logo, Library / Daily / Friends, settings, your avatar. */
-export function TopNav({ active, onSettings }: { active?: 'library' | 'daily' | 'friends'; onSettings: () => void }) {
+/** Top nav (spec §3.1): logo, Library / Daily, settings, your avatar. Friends waits for its own spec. */
+export function TopNav({ active, onSettings }: { active?: 'library' | 'daily'; onSettings: () => void }) {
   const links = [
     { id: 'library', label: 'Library', href: '/#library' },
     { id: 'daily', label: 'Daily', href: '/#daily' },
-    { id: 'friends', label: 'Friends', href: '/#friends' },
   ] as const;
   return (
     <header className="nav">
