@@ -1,0 +1,199 @@
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import type { PieceRecord } from '../engine/store';
+import type { Backend, PlayerRow, Presence, RoomChannel, RoomEvent, RoomInfo } from './types';
+import { SUPABASE_ANON_KEY, SUPABASE_URL } from './mode';
+
+/** Supabase backend (spec §7): anonymous auth, RLS tables, claim RPC, one realtime channel per room. */
+
+let client: SupabaseClient | null = null;
+const sb = () => (client ??= createClient(SUPABASE_URL!, SUPABASE_ANON_KEY!));
+
+let session: Promise<string> | null = null;
+function ensureUser(): Promise<string> {
+  session ??= (async () => {
+    const { data } = await sb().auth.getSession();
+    if (data.session) return data.session.user.id;
+    const res = await sb().auth.signInAnonymously();
+    if (res.error || !res.data.user) {
+      session = null;
+      throw res.error ?? new Error('sign_in_failed');
+    }
+    return res.data.user.id;
+  })();
+  return session;
+}
+
+interface RoomRow {
+  id: string; code: string; puzzle_id: string; cols: number; rows: number;
+  rotation: boolean; edges_first: boolean; seed: number; host_id: string;
+  status: RoomInfo['status']; started_at: string | null; finished_at: string | null; last_piece_by: string | null;
+}
+interface PieceRow {
+  idx: number; x: number; y: number; rot: number; group_id: number | null;
+  placed: boolean; placed_by: string | null; placed_at?: string | null; updated_by?: string | null;
+}
+interface PlayerDbRow { user_id: string; display_name: string; color: 'me' | 'them'; placed_count: number; best_streak: number }
+
+const toRoom = (r: RoomRow): RoomInfo => ({
+  id: r.id, code: r.code, puzzleId: r.puzzle_id, count: r.cols * r.rows, cols: r.cols, rows: r.rows,
+  rotation: r.rotation, edgesFirst: r.edges_first, seed: r.seed, hostId: r.host_id, status: r.status,
+  startedAt: r.started_at, finishedAt: r.finished_at, lastPieceBy: r.last_piece_by,
+});
+const toRecord = (p: PieceRow): PieceRecord => ({
+  idx: p.idx, x: p.x, y: p.y, rot: p.rot, group: p.group_id ?? p.idx, placed: p.placed, placedBy: p.placed_by,
+  placedAt: p.placed_at ? Date.parse(p.placed_at) : null,
+});
+const toPlayer = (p: PlayerDbRow): PlayerRow => ({
+  userId: p.user_id, name: p.display_name, color: p.color, placedCount: p.placed_count, bestStreak: p.best_streak,
+});
+
+function fail(error: { message: string } | null): never | void {
+  if (!error) return;
+  for (const code of ['room_not_found', 'room_full', 'not_signed_in']) {
+    if (error.message.includes(code)) throw new Error(code);
+  }
+  throw new Error(error.message);
+}
+
+async function rpcRoom(fn: string, args: Record<string, unknown>): Promise<RoomInfo> {
+  await ensureUser();
+  const { data, error } = await sb().rpc(fn, args);
+  fail(error);
+  return toRoom(data as RoomRow);
+}
+
+export const supabaseBackend: Backend = {
+  mode: 'supabase',
+
+  userId: ensureUser,
+
+  createRoom: (o, name) => rpcRoom('create_room', {
+    p_puzzle_id: o.puzzleId, p_cols: o.cols, p_rows: o.rows, p_rotation: o.rotation, p_edges_first: o.edgesFirst, p_name: name,
+  }),
+
+  joinRoom: (code, name) => rpcRoom('join_room', { p_code: code, p_name: name }),
+
+  async updateRoom(room, patch) {
+    const row: Record<string, unknown> = {};
+    if (patch.cols != null) row.cols = patch.cols;
+    if (patch.rows != null) row.rows = patch.rows;
+    if (patch.rotation != null) row.rotation = patch.rotation;
+    if (patch.edgesFirst != null) row.edges_first = patch.edgesFirst;
+    fail((await sb().from('rooms').update(row).eq('id', room.id)).error);
+  },
+
+  async startRoom(room, pieces) {
+    const uid = await ensureUser();
+    const rows = pieces.map((p) => ({
+      room_id: room.id, idx: p.idx, x: p.x, y: p.y, rot: p.rot, group_id: p.group, placed: p.placed, updated_by: uid,
+    }));
+    fail((await sb().from('pieces').upsert(rows, { onConflict: 'room_id,idx', ignoreDuplicates: true })).error);
+    fail((await sb().rpc('start_room', { p_room: room.id })).error);
+  },
+
+  async players(roomId) {
+    const { data, error } = await sb().from('room_players').select('*').eq('room_id', roomId).order('joined_at');
+    fail(error);
+    return (data as PlayerDbRow[]).map(toPlayer);
+  },
+
+  async rename(roomId, name) {
+    const uid = await ensureUser();
+    fail((await sb().from('room_players').update({ display_name: name }).eq('room_id', roomId).eq('user_id', uid)).error);
+  },
+
+  async loadPieces(roomId) {
+    const { data, error } = await sb().from('pieces').select('*').eq('room_id', roomId).order('idx');
+    fail(error);
+    return (data as PieceRow[]).map(toRecord);
+  },
+
+  async savePieces(roomId, records) {
+    if (!records.length) return;
+    const uid = await ensureUser();
+    const rows = records.map((p) => ({
+      room_id: roomId, idx: p.idx, x: p.x, y: p.y, rot: p.rot, group_id: p.group,
+      placed: p.placed, placed_by: p.placedBy,
+      placed_at: p.placedAt ? new Date(p.placedAt).toISOString() : null, updated_by: uid, updated_at: new Date().toISOString(),
+    }));
+    fail((await sb().from('pieces').upsert(rows, { onConflict: 'room_id,idx' })).error);
+  },
+
+  async claim(roomId, idx) {
+    const { data, error } = await sb().rpc('claim_piece', { p_room: roomId, p_idx: idx });
+    if (error) return true; // never block play on a network hiccup; the partner's grab broadcast still guards
+    return Array.isArray(data) && data.length > 0;
+  },
+
+  async release(roomId, idx) {
+    await sb().rpc('release_piece', { p_room: roomId, p_idx: idx });
+  },
+
+  finish: (roomId, bestStreak) => rpcRoom('finish_room', { p_room: roomId, p_best_streak: bestStreak }),
+
+  async recentRoom() {
+    const uid = await ensureUser().catch(() => null);
+    if (!uid) return null;
+    const { data } = await sb()
+      .from('room_players')
+      .select('joined_at, rooms!inner(id, code, puzzle_id, cols, rows, status)')
+      .eq('user_id', uid)
+      .neq('rooms.status', 'finished')
+      .order('joined_at', { ascending: false })
+      .limit(1);
+    const room = (data?.[0] as unknown as { rooms: RoomRow } | undefined)?.rooms;
+    if (!room) return null;
+    const [{ count }, partner] = await Promise.all([
+      sb().from('pieces').select('idx', { count: 'exact', head: true }).eq('room_id', room.id).eq('placed', true),
+      sb().from('room_players').select('display_name').eq('room_id', room.id).neq('user_id', uid).maybeSingle(),
+    ]);
+    return {
+      code: room.code,
+      puzzleId: room.puzzle_id,
+      done: count ?? 0,
+      total: room.cols * room.rows,
+      partnerName: (partner.data as { display_name: string } | null)?.display_name ?? null,
+    };
+  },
+
+  async uploadPhoto(photo) {
+    const uid = await ensureUser();
+    const path = `${uid}/${crypto.randomUUID()}.jpg`;
+    const bucket = sb().storage.from('puzzle-images');
+    fail((await bucket.upload(path, photo, { contentType: 'image/jpeg', upsert: false })).error);
+    return `upload:${bucket.getPublicUrl(path).data.publicUrl}`;
+  },
+
+  connect(room, me, h): RoomChannel {
+    let self: Presence = { userId: me.userId, name: me.name, ready: true };
+    const ch = sb().channel(`room:${room.id}`, { config: { presence: { key: me.userId }, broadcast: { self: false } } });
+
+    ch.on('presence', { event: 'sync' }, () => {
+      const state = ch.presenceState<Presence>();
+      h.onPresence(Object.values(state).map((metas) => metas[0]).filter(Boolean));
+    });
+    ch.on('broadcast', { event: 'ev' }, ({ payload }) => {
+      const { from, ev } = payload as { from: string; ev: RoomEvent };
+      if (from !== me.userId) h.onEvent(ev, from);
+    });
+    ch.on('postgres_changes', { event: '*', schema: 'public', table: 'pieces', filter: `room_id=eq.${room.id}` }, (msg) => {
+      const row = msg.new as PieceRow;
+      if (row && row.updated_by !== me.userId) h.onPieces([toRecord(row)]);
+    });
+    ch.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'rooms', filter: `id=eq.${room.id}` }, (msg) => {
+      h.onRoom(toRoom(msg.new as RoomRow));
+    });
+    ch.on('postgres_changes', { event: '*', schema: 'public', table: 'room_players', filter: `room_id=eq.${room.id}` }, () => {
+      supabaseBackend.players(room.id).then(h.onPlayers).catch(() => {});
+    });
+    ch.subscribe((status) => {
+      if (status === 'SUBSCRIBED') ch.track(self);
+    });
+
+    return {
+      send: (ev) => { ch.send({ type: 'broadcast', event: 'ev', payload: { from: me.userId, ev } }); },
+      setReady: (ready) => { self = { ...self, ready }; ch.track(self); },
+      close: () => { sb().removeChannel(ch); },
+    };
+  },
+};

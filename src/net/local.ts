@@ -1,0 +1,252 @@
+import type { PieceRecord } from '../engine/store';
+import { generateCode, normalizeCode } from '../lib/code';
+import { LOCAL_UPLOAD } from '../engine/art';
+import type { Backend, PlayerRow, Presence, RecentRoom, RoomChannel, RoomEvent, RoomInfo } from './types';
+
+/**
+ * Local mode: no server. Rooms and pieces live in localStorage, and tabs of this
+ * browser talk over BroadcastChannel. Each tab is its own player.
+ */
+
+type StoredRoom = RoomInfo & { players: PlayerRow[] };
+type Msg =
+  | { kind: 'event'; from: string; ev: RoomEvent }
+  | { kind: 'presence'; p: Presence; leaving?: boolean }
+  | { kind: 'hello' }
+  | { kind: 'pieces'; from: string; records: PieceRecord[] }
+  | { kind: 'room'; room: RoomInfo }
+  | { kind: 'players'; players: PlayerRow[] };
+
+const ROOMS = 'interlock:local:rooms';
+const MINE = 'interlock:local:mine';
+const piecesKey = (id: string) => `interlock:local:pieces:${id}`;
+const heldKey = (id: string) => `interlock:local:held:${id}`;
+const channelName = (id: string) => `interlock:${id}`;
+
+const read = <T,>(key: string, fallback: T): T => {
+  try { return JSON.parse(localStorage.getItem(key) ?? 'null') ?? fallback; } catch { return fallback; }
+};
+const write = (key: string, v: unknown) => localStorage.setItem(key, JSON.stringify(v));
+
+const rooms = () => read<Record<string, StoredRoom>>(ROOMS, {});
+const saveStored = (r: StoredRoom) => { const all = rooms(); all[r.id] = r; write(ROOMS, all); };
+const strip = ({ players: _p, ...room }: StoredRoom): RoomInfo => room;
+
+function post(id: string, msg: Msg) {
+  const ch = new BroadcastChannel(channelName(id));
+  ch.postMessage(msg);
+  ch.close();
+}
+
+function remember(code: string) {
+  write(MINE, [code, ...read<string[]>(MINE, []).filter((c) => c !== code)].slice(0, 20));
+}
+
+function myId(): string {
+  let id = sessionStorage.getItem('interlock:local:uid');
+  if (!id) {
+    id = crypto.randomUUID();
+    sessionStorage.setItem('interlock:local:uid', id);
+  }
+  return id;
+}
+
+export const localBackend: Backend = {
+  mode: 'local',
+
+  async userId() { return myId(); },
+
+  async createRoom(opts, name) {
+    const uid = myId();
+    const room: StoredRoom = {
+      id: crypto.randomUUID(),
+      code: generateCode(),
+      puzzleId: opts.puzzleId,
+      count: opts.cols * opts.rows,
+      cols: opts.cols,
+      rows: opts.rows,
+      rotation: opts.rotation,
+      edgesFirst: opts.edgesFirst,
+      seed: Math.floor(Math.random() * 2 ** 31),
+      hostId: uid,
+      status: 'lobby',
+      startedAt: null,
+      finishedAt: null,
+      lastPieceBy: null,
+      players: [{ userId: uid, name, color: 'me', placedCount: 0, bestStreak: 0 }],
+    };
+    saveStored(room);
+    remember(room.code);
+    return strip(room);
+  },
+
+  async joinRoom(code, name) {
+    const c = normalizeCode(code);
+    const room = Object.values(rooms()).find((r) => r.code === c);
+    if (!room) throw new Error('room_not_found');
+    const uid = myId();
+    if (!room.players.some((p) => p.userId === uid)) {
+      if (room.players.length >= 2) throw new Error('room_full');
+      room.players.push({ userId: uid, name, color: 'them', placedCount: 0, bestStreak: 0 });
+      saveStored(room);
+      post(room.id, { kind: 'players', players: room.players });
+    }
+    remember(room.code);
+    return strip(room);
+  },
+
+  async updateRoom(room, patch) {
+    const r = rooms()[room.id];
+    if (!r || r.hostId !== myId()) return;
+    Object.assign(r, patch);
+    r.count = r.cols * r.rows;
+    saveStored(r);
+    post(r.id, { kind: 'room', room: strip(r) });
+  },
+
+  async startRoom(room, pieces) {
+    const r = rooms()[room.id];
+    if (!r) return;
+    if (!localStorage.getItem(piecesKey(r.id))) write(piecesKey(r.id), pieces);
+    if (r.status === 'lobby') {
+      r.status = 'playing';
+      r.startedAt = new Date().toISOString();
+      saveStored(r);
+    }
+    post(r.id, { kind: 'room', room: strip(r) });
+  },
+
+  async players(roomId) { return rooms()[roomId]?.players ?? []; },
+
+  async rename(roomId, name) {
+    const r = rooms()[roomId];
+    const me = r?.players.find((p) => p.userId === myId());
+    if (!r || !me) return;
+    me.name = name;
+    saveStored(r);
+    post(r.id, { kind: 'players', players: r.players });
+  },
+
+  async loadPieces(roomId) { return read<PieceRecord[]>(piecesKey(roomId), []); },
+
+  async savePieces(roomId, records) {
+    const all = read<PieceRecord[]>(piecesKey(roomId), []);
+    for (const rec of records) all[rec.idx] = rec;
+    write(piecesKey(roomId), all);
+    post(roomId, { kind: 'pieces', from: myId(), records });
+  },
+
+  async claim(roomId, idx) {
+    const held = read<Record<number, { by: string; at: number }>>(heldKey(roomId), {});
+    const h = held[idx];
+    if (h && h.by !== myId() && Date.now() - h.at < 10_000) return false;
+    held[idx] = { by: myId(), at: Date.now() };
+    write(heldKey(roomId), held);
+    return true;
+  },
+
+  async release(roomId, idx) {
+    const held = read<Record<number, { by: string; at: number }>>(heldKey(roomId), {});
+    if (held[idx]?.by === myId()) { delete held[idx]; write(heldKey(roomId), held); }
+  },
+
+  async finish(roomId, bestStreak) {
+    const r = rooms()[roomId];
+    const pieces = read<PieceRecord[]>(piecesKey(roomId), []);
+    const me = r.players.find((p) => p.userId === myId());
+    if (me) me.bestStreak = Math.max(me.bestStreak, bestStreak);
+    if (pieces.length && pieces.every((p) => p.placed)) {
+      for (const p of r.players) p.placedCount = pieces.filter((q) => q.placedBy === p.userId).length;
+      r.status = 'finished';
+      r.finishedAt ??= new Date().toISOString();
+      r.lastPieceBy ??= [...pieces].sort((a, b) => (b.placedAt ?? 0) - (a.placedAt ?? 0))[0]?.placedBy ?? null;
+    }
+    saveStored(r);
+    post(r.id, { kind: 'players', players: r.players });
+    post(r.id, { kind: 'room', room: strip(r) });
+    return strip(r);
+  },
+
+  async recentRoom(): Promise<RecentRoom | null> {
+    const all = Object.values(rooms());
+    for (const code of read<string[]>(MINE, [])) {
+      const r = all.find((x) => x.code === code);
+      if (!r || r.status === 'finished') continue;
+      const pieces = read<PieceRecord[]>(piecesKey(r.id), []);
+      return {
+        code: r.code,
+        puzzleId: r.puzzleId,
+        done: pieces.filter((p) => p.placed).length,
+        total: r.count,
+        partnerName: r.players.find((p) => p.userId !== myId())?.name ?? null,
+      };
+    }
+    return null;
+  },
+
+  async uploadPhoto(photo) {
+    const url = await new Promise<string>((res, rej) => {
+      const fr = new FileReader();
+      fr.onload = () => res(fr.result as string);
+      fr.onerror = () => rej(new Error('read_failed'));
+      fr.readAsDataURL(photo);
+    });
+    const id = crypto.randomUUID().slice(0, 8);
+    try {
+      localStorage.setItem(LOCAL_UPLOAD + id, url);
+    } catch {
+      throw new Error('too_big'); // localStorage is small; Supabase mode has no such limit
+    }
+    return `upload:local:${id}`;
+  },
+
+  connect(room, me, h): RoomChannel {
+    const ch = new BroadcastChannel(channelName(room.id));
+    const seen = new Map<string, { p: Presence; at: number }>();
+    let self: Presence = { userId: me.userId, name: me.name, ready: true };
+
+    const emitPresence = () => h.onPresence([self, ...[...seen.values()].map((s) => s.p)]);
+    const announce = () => ch.postMessage({ kind: 'presence', p: self } satisfies Msg);
+
+    ch.onmessage = (e: MessageEvent<Msg>) => {
+      const m = e.data;
+      switch (m.kind) {
+        case 'event': if (m.from !== me.userId) h.onEvent(m.ev, m.from); break;
+        case 'hello': announce(); break;
+        case 'presence':
+          if (m.p.userId === me.userId) break;
+          if (m.leaving) seen.delete(m.p.userId); else seen.set(m.p.userId, { p: m.p, at: Date.now() });
+          emitPresence();
+          break;
+        case 'pieces': if (m.from !== me.userId) h.onPieces(m.records); break;
+        case 'room': h.onRoom(m.room); break;
+        case 'players': h.onPlayers(m.players); break;
+      }
+    };
+
+    const beat = window.setInterval(() => {
+      announce();
+      const now = Date.now();
+      let changed = false;
+      for (const [id, s] of seen) if (now - s.at > 5000) { seen.delete(id); changed = true; }
+      if (changed) emitPresence();
+    }, 1500);
+    const leave = () => ch.postMessage({ kind: 'presence', p: self, leaving: true } satisfies Msg);
+    window.addEventListener('pagehide', leave);
+
+    announce();
+    ch.postMessage({ kind: 'hello' } satisfies Msg);
+    emitPresence();
+
+    return {
+      send: (ev) => ch.postMessage({ kind: 'event', from: me.userId, ev } satisfies Msg),
+      setReady: (ready) => { self = { ...self, ready }; announce(); emitPresence(); },
+      close: () => {
+        window.clearInterval(beat);
+        window.removeEventListener('pagehide', leave);
+        leave();
+        ch.close();
+      },
+    };
+  },
+};

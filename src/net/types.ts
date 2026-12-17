@@ -1,0 +1,99 @@
+import type { PieceRecord } from '../engine/store';
+import type { Player } from '../ui/components';
+
+/** Everything the screens need from a backend. Supabase in production, BroadcastChannel locally. */
+
+export type RoomStatus = 'lobby' | 'playing' | 'finished';
+
+export interface RoomInfo {
+  id: string;
+  code: string;
+  puzzleId: string;
+  count: number;
+  cols: number;
+  rows: number;
+  rotation: boolean;
+  edgesFirst: boolean;
+  seed: number;
+  hostId: string;
+  status: RoomStatus;
+  startedAt: string | null;
+  finishedAt: string | null;
+  lastPieceBy: string | null;
+}
+
+export interface PlayerRow {
+  userId: string;
+  name: string;
+  /** 'me' = first to join (rust), 'them' = second (teal), as stored. Screens flip it per viewer. */
+  color: Player;
+  placedCount: number;
+  bestStreak: number;
+}
+
+export interface Presence {
+  userId: string;
+  name: string;
+  ready: boolean;
+}
+
+/** Fire-and-forget messages between the two players (spec §7). Coordinates are 0–1 of the table. */
+export type RoomEvent =
+  | { type: 'cursor'; x: number; y: number }
+  | { type: 'drag'; group: number; dx: number; dy: number }
+  | { type: 'grab'; group: number }
+  | { type: 'release'; group: number }
+  | { type: 'drop'; group: number; records: PieceRecord[]; snapped: boolean }
+  | { type: 'ping'; x: number; y: number }
+  | { type: 'react'; kind: 'heart' | 'sparkle' | 'smile'; x: number; y: number }
+  | { type: 'start' }
+  | { type: 'rematch'; code: string };
+
+export interface RoomHandlers {
+  onPresence(list: Presence[]): void;
+  onEvent(ev: RoomEvent, from: string): void;
+  /** Saved piece changes from the partner. */
+  onPieces(records: PieceRecord[]): void;
+  onRoom(room: RoomInfo): void;
+  onPlayers(players: PlayerRow[]): void;
+}
+
+export interface RoomChannel {
+  send(ev: RoomEvent): void;
+  setReady(ready: boolean): void;
+  close(): void;
+}
+
+export interface RecentRoom {
+  code: string;
+  puzzleId: string;
+  done: number;
+  total: number;
+  partnerName: string | null;
+}
+
+export interface Backend {
+  mode: 'supabase' | 'local';
+  userId(): Promise<string>;
+  createRoom(opts: { puzzleId: string; cols: number; rows: number; rotation: boolean; edgesFirst: boolean }, name: string): Promise<RoomInfo>;
+  /** Throws Error('room_not_found') or Error('room_full'). Rejoining your own room is fine. */
+  joinRoom(code: string, name: string): Promise<RoomInfo>;
+  updateRoom(room: RoomInfo, patch: Partial<Pick<RoomInfo, 'cols' | 'rows' | 'rotation' | 'edgesFirst'>>): Promise<void>;
+  /** Host only: lay out the pieces (if not already) and set the room playing. */
+  startRoom(room: RoomInfo, pieces: PieceRecord[]): Promise<void>;
+  players(roomId: string): Promise<PlayerRow[]>;
+  rename(roomId: string, name: string): Promise<void>;
+  loadPieces(roomId: string): Promise<PieceRecord[]>;
+  savePieces(roomId: string, records: PieceRecord[]): Promise<void>;
+  /** False when the partner holds it (spec §7 claim RPC). */
+  claim(roomId: string, idx: number): Promise<boolean>;
+  release(roomId: string, idx: number): Promise<void>;
+  finish(roomId: string, bestStreak: number): Promise<RoomInfo>;
+  recentRoom(): Promise<RecentRoom | null>;
+  /** Store a (downscaled) photo and return its puzzle id, "upload:<url>". */
+  uploadPhoto(photo: Blob): Promise<string>;
+  connect(room: RoomInfo, me: { userId: string; name: string }, h: RoomHandlers): RoomChannel;
+}
+
+/** Piece count shown for a grid. */
+export const countFor = (cols: number, rows: number) => cols * rows;

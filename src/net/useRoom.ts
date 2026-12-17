@@ -1,0 +1,76 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { PieceRecord } from '../engine/store';
+import { backend } from './index';
+import { useName } from './identity';
+import type { PlayerRow, Presence, RoomChannel, RoomEvent, RoomInfo } from './types';
+
+export type RoomState =
+  | { phase: 'need-name' }
+  | { phase: 'joining' }
+  | { phase: 'error'; error: 'room_not_found' | 'room_full' | 'offline' }
+  | { phase: 'ready' };
+
+export interface RoomListeners {
+  onEvent?: (ev: RoomEvent, from: string) => void;
+  onPieces?: (records: PieceRecord[]) => void;
+}
+
+/**
+ * Join a room by code (asking for a name first), then stay subscribed:
+ * room settings, players, who is online, and the partner's events.
+ */
+export function useRoom(code: string, listeners: RoomListeners = {}) {
+  const name = useName();
+  const [state, setState] = useState<RoomState>(name ? { phase: 'joining' } : { phase: 'need-name' });
+  const [room, setRoom] = useState<RoomInfo | null>(null);
+  const [players, setPlayers] = useState<PlayerRow[]>([]);
+  const [online, setOnline] = useState<Presence[]>([]);
+  const [me, setMe] = useState<string | null>(null);
+  const channel = useRef<RoomChannel | null>(null);
+  const live = useRef(listeners);
+  live.current = listeners;
+
+  useEffect(() => {
+    if (!name) { setState({ phase: 'need-name' }); return; }
+    let cancelled = false;
+    setState({ phase: 'joining' });
+    (async () => {
+      try {
+        const uid = await backend.userId();
+        const r = await backend.joinRoom(code, name);
+        const ps = await backend.players(r.id);
+        if (cancelled) return;
+        setMe(uid);
+        setRoom(r);
+        setPlayers(ps);
+        // Keep the stored name in step with the device's name.
+        if (ps.find((p) => p.userId === uid)?.name !== name) backend.rename(r.id, name);
+        channel.current = backend.connect(r, { userId: uid, name }, {
+          onPresence: setOnline,
+          onRoom: setRoom,
+          onPlayers: setPlayers,
+          onEvent: (ev, from) => live.current.onEvent?.(ev, from),
+          onPieces: (recs) => live.current.onPieces?.(recs),
+        });
+        setState({ phase: 'ready' });
+      } catch (e) {
+        if (cancelled) return;
+        const msg = (e as Error).message;
+        setState({ phase: 'error', error: msg === 'room_not_found' || msg === 'room_full' ? msg : 'offline' });
+      }
+    })();
+    return () => {
+      cancelled = true;
+      channel.current?.close();
+      channel.current = null;
+    };
+  }, [code, name]);
+
+  const send = useCallback((ev: RoomEvent) => channel.current?.send(ev), []);
+
+  const partner = players.find((p) => p.userId !== me) ?? null;
+  const partnerOnline = !!partner && online.some((p) => p.userId === partner.userId);
+  const isHost = !!room && room.hostId === me;
+
+  return { state, room, setRoom, players, me, partner, partnerOnline, isHost, send, name };
+}
