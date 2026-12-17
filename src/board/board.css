@@ -1,0 +1,73 @@
+/* The table and its pieces (spec §3.3, §4, §5). */
+.table {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none; /* dragging never scrolls the page (spec §3.4) */
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+}
+
+.board-fill { fill: var(--board-fill); }
+.board-outline {
+  fill: none;
+  stroke: var(--board-stroke);
+  stroke-width: 1.5px;
+  stroke-dasharray: 6 5;
+  vector-effect: non-scaling-stroke;
+}
+
+.piece { outline: none; }
+.piece image { pointer-events: none; }
+.piece-outline {
+  fill: transparent;
+  stroke: var(--seam);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+  pointer-events: all;
+  transition: stroke var(--t-ui) var(--ease-out);
+}
+.bold-edges .piece-outline { stroke-width: 2.5px; } /* Help → Bold piece edges */
+.piece[data-idx] { cursor: grab; }
+.piece.is-placed, .piece.is-placed .piece-outline { pointer-events: none; }
+.piece.is-dim { opacity: .28; }
+.piece.is-dim .piece-outline { pointer-events: none; }
+.piece:focus-visible .piece-outline { stroke: var(--me); stroke-width: 3px; }
+
+/* Pick up: scale 1.06, lifted shadow, outline in your colour at 3px (180ms spring). */
+.layer-lift { cursor: grabbing; }
+.lift-inner {
+  transform-box: view-box;
+  animation: piece-lift var(--t-press) var(--spring) forwards;
+  filter: var(--shadow-piece-lifted);
+}
+.lift-inner.is-up { animation: none; transform: scale(1.06); transform-box: fill-box; transform-origin: center; }
+.is-held-me .piece-outline { stroke: var(--me); stroke-width: 3px; }
+.is-held-them .piece-outline { stroke: var(--them); stroke-width: 3px; }
+.layer-remote { pointer-events: none; transition: transform 80ms linear; }
+@keyframes piece-lift { from { transform: scale(1); } to { transform: scale(1.06); } }
+
+/* Settle: ease into the slot with a small overshoot, flash the outline (260ms spring).
+   A drop that doesn't snap just comes down from 1.06 (200ms ease-out). */
+.layer-settle {
+  pointer-events: none;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: piece-settle var(--t-snap) var(--spring);
+}
+.layer-settle:not(.flash-me):not(.flash-them) { animation: piece-settle 200ms var(--ease-out); }
+@keyframes piece-settle {
+  from { transform: translate(var(--from-x), var(--from-y)) scale(var(--from-s)); }
+  to { transform: none; }
+}
+.flash-me .piece-outline { animation: flash-me 420ms var(--ease-out); }
+.flash-them .piece-outline { animation: flash-them 420ms var(--ease-out); }
+@keyframes flash-me { from { stroke: var(--me); stroke-width: 3px; } to { stroke: var(--seam); } }
+@keyframes flash-them { from { stroke: var(--them); stroke-width: 3px; } to { stroke: var(--seam); } }
+
+/* Reduced motion: no scale bounce; movement becomes a quick fade (spec §5). */
+[data-motion='reduce'] .lift-inner { animation: none; }
+[data-motion='reduce'] .layer-settle,
+[data-motion='reduce'] .layer-settle:not(.flash-me):not(.flash-them) { animation: settle-fade 120ms linear; }
+@keyframes settle-fade { from { opacity: .6; } to { opacity: 1; } }
