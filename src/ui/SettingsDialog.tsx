@@ -1,0 +1,101 @@
+import { useEffect, useId, useRef } from 'react';
+import { IconButton, Label, Segmented, Switch } from './components';
+import { useSettings, type Settings } from '../settings';
+import { PARTNER } from '../data/mock';
+import './settings.css';
+
+/** Settings (spec §3.5): modal on desktop, bottom sheet on phone (same <dialog>, styled by width). */
+export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [s, update] = useSettings();
+
+  useEffect(() => {
+    const d = ref.current!;
+    if (open && !d.open) d.showModal();
+    if (!open && d.open) d.close();
+  }, [open]);
+
+  return (
+    <dialog
+      ref={ref}
+      className="settings"
+      aria-labelledby="settings-title"
+      onClose={onClose}
+      onClick={(e) => { if (e.target === ref.current) onClose(); }}
+    >
+      <div className="settings-inner">
+        <div className="settings-head">
+          <h2 id="settings-title" className="settings-title">Settings</h2>
+          <IconButton icon="close" label="Close settings" onClick={onClose} />
+        </div>
+
+        <Group title="Feel">
+          <Row k="sound" title="Sound" sub="Soft clicks when pieces snap" s={s} update={update} />
+          <Row k="haptics" title="Haptics" sub="A small tap on phones that support it" s={s} update={update} />
+          <Row k="reduceMotion" title="Reduce motion" sub="Pieces move without bounce" s={s} update={update} />
+        </Group>
+
+        <Group title="Snap strength">
+          <div className="settings-snap">
+            <Segmented
+              label="Snap strength"
+              options={[
+                { value: 'gentle', label: 'Gentle' },
+                { value: 'normal', label: 'Normal' },
+                { value: 'strong', label: 'Strong' },
+              ]}
+              value={s.snap}
+              onChange={(snap) => update({ snap })}
+            />
+            <p className="settings-sub">How close a piece must be before it pulls into place.</p>
+          </div>
+        </Group>
+
+        <Group title="Together">
+          <Row k="partnerCursor" title={`Show ${PARTNER.name}'s cursor`} s={s} update={update} />
+          <Row k="pings" title="Pings and reactions" s={s} update={update} />
+        </Group>
+
+        <Group title="Help">
+          <Row k="boldEdges" title="Bold piece edges" s={s} update={update} />
+        </Group>
+      </div>
+    </dialog>
+  );
+}
+
+function Group({ title, children }: { title: string; children: React.ReactNode }) {
+  const id = useId();
+  return (
+    <section className="settings-group" aria-labelledby={id}>
+      <Label as="h3" id={id}>{title}</Label>
+      {children}
+    </section>
+  );
+}
+
+type BoolKey = { [K in keyof Settings]: Settings[K] extends boolean ? K : never }[keyof Settings];
+
+function Row({ k, title, sub, s, update }: {
+  k: BoolKey;
+  title: string;
+  sub?: string;
+  s: Settings;
+  update: (p: Partial<Settings>) => void;
+}) {
+  const id = useId();
+  return (
+    <div className="settings-row">
+      <div>
+        <p className="settings-row-title" id={`${id}-t`}>{title}</p>
+        {sub && <p className="settings-sub" id={`${id}-s`}>{sub}</p>}
+      </div>
+      <Switch
+        checked={s[k]}
+        onChange={(v) => update({ [k]: v } as Partial<Settings>)}
+        labelledBy={`${id}-t`}
+        describedBy={sub ? `${id}-s` : undefined}
+      />
+    </div>
+  );
+}
