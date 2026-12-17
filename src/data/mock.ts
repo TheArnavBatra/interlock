@@ -55,8 +55,8 @@ export function puzzleById(id: string | null | undefined): Puzzle {
   return PUZZLES.find((p) => p.id === id) ?? DAILY;
 }
 
-export const ME = { name: 'You' };
-export const PARTNER = { name: 'Sam' };
+export const ME = { id: 'local-me', name: 'You' };
+export const PARTNER = { id: 'local-partner', name: 'Sam' };
 
 /** An unfinished room, so Home can show the Continue card. */
 export const UNFINISHED = {
