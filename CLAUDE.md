@@ -1,0 +1,106 @@
+# Interlock
+
+A two-player, real-time co-op jigsaw for the web. One player creates a room and
+shares the link or code. Both drag pieces on the same table and see each other's
+moves, cursor, pings and reactions live.
+
+The design and behaviour follow the **Paper Table spec** at
+`~/Downloads/paper-table-spec.md`. It is the source of truth. Its checklist
+(steps 1–7) is fully built.
+
+## Working rules
+
+- **Follow the spec.** Before adding anything the spec doesn't cover, ask the user,
+  and ask them about design decisions too.
+- **Commits are atomic.** Each commit is one feature, type-checks on its own, and
+  is pushed to `origin main` (https://github.com/TheArnavBatra/puzzle-together, public).
+- **No AI attribution.** Never add `Co-Authored-By: Claude` or
+  "Generated with Claude Code" lines to commits or PRs.
+- **`.env` is never committed.** It holds the Supabase URL and publishable key.
+- **Database changes go in a new file** in `supabase/migrations/` (`0004_…`). The
+  user's Supabase project has to be updated by hand: paste the file into the SQL
+  editor and run it. Already applied: 0001, 0002, 0003.
+- **Verify changes in the browser** before calling them done (see Testing).
+
+## Commands
+
+```bash
+npm run dev      # http://localhost:5173
+npm run build    # tsc + vite build; must pass before committing
+```
+
+## Stack
+
+React 18 + TypeScript + Vite, react-router, Supabase (anonymous auth, Postgres
+with RLS, Realtime broadcast/presence/postgres_changes, Storage). Deploys to Vercel:
+`vercel.json` rewrites routes so links like `/r/CODE` load the app. It is not
+deployed yet.
+
+## Layout
+
+| Path | What it is |
+| --- | --- |
+| `src/ui/` | Design tokens (`tokens.css`), base components, icons, top nav, Settings dialog, name sheet |
+| `src/pages/` | Home, Lobby, Play (the board screen), Finish, Showcase (`/components`, a dev-only style guide). One CSS file per screen |
+| `src/board/` | `Board.tsx`: the SVG table (one `<g role=button>` per piece, camera in the viewBox, lift/settle/remote layers, fall and spread motion). `Overlays.tsx`: partner cursor, pings, reactions |
+| `src/engine/` | `cut.ts` (seeded bezier piece outlines), `sprites.ts` (pre-cut PNG per piece), `layout.ts` (table size, starting pile, `spread()`), `store.ts` (pieces, groups, snapping, placing), `build.ts`, `art.ts`, `filters.ts` (colour groups) |
+| `src/net/` | The `Backend` interface (`types.ts`) and two implementations: `supabase.ts` and `local.ts`. `useRoom.ts` is the room hook the screens use |
+| `src/lib/` | `rng.ts` (mulberry32), `code.ts` (room codes), `feedback.ts` (WebAudio tones and taps, vibration), `photo.ts` (downscale uploads) |
+| `src/data/library.ts` | Built-in puzzles, the daily puzzle, piece-count options |
+| `src/settings.ts` | Per-player settings in localStorage |
+| `supabase/migrations/` | Schema, RLS, RPCs (`create_room`, `join_room`, `claim_piece`, `release_piece`, `start_room`, `finish_room`, `set_guide`), storage bucket |
+
+## How it works
+
+- **Same cut on both screens.** A room stores `{puzzleId, cols, rows, seed}`, and
+  both clients generate identical pieces from the seed. Only positions are synced.
+- **Positions are normalized 0–1 of the table** in records, in the DB and over the
+  wire. The store works in table units. A group's id is its smallest piece index.
+- **Backend choice.** Local mode runs when `VITE_SUPABASE_URL` or
+  `VITE_SUPABASE_ANON_KEY` is missing: localStorage plus BroadcastChannel, so two
+  tabs act as two players.
+- **Realtime.** Live events (cursor, drag, grab, release, drop, spread, guide,
+  ping, react, start, rematch) go over broadcast; cursor and drag are throttled to
+  50ms. Saved state arrives through postgres_changes. Grabbing a piece calls
+  `claim_piece`; if it fails, the partner has it and a toast says so.
+- **Table.** The board is centred with a ring for loose pieces that grows with the
+  piece count. A new room opens on the whole picture, which cracks and falls into
+  a pile below the board (once per tab, only while nobody has moved a piece).
+  "Spread pieces around the board" scatters the pile for both players.
+- **Picture guide.** The faint art on the board is a room setting (`picture_guide`)
+  that either player can toggle. The switch sits under the piece filters, not in
+  Settings.
+- **Sound** comes from short WebAudio tones and noise taps, quiet by design.
+  Audio unlocks on the first click in the Lobby or Play.
+
+## Testing
+
+- **Two players in local mode:** two tabs of the same browser.
+- **Two players with Supabase:** use two separate browsers, or a normal window
+  plus a private one. Tabs in the same browser share one anonymous sign-in.
+- **To force local mode** while `.env` exists:
+  `VITE_SUPABASE_URL= VITE_SUPABASE_ANON_KEY= npx vite --port 5174`.
+
+## Decisions already made
+
+- Names are asked for once, in a small sheet, and can be edited in Settings.
+- Rotation: when the room turns it on, tap or click a piece to turn it 90°, or
+  press R on a focused piece.
+- Players can upload their own photo; it is shrunk to 2400px (1400px in local mode).
+- The Friends link was removed until there's a spec for it.
+- In the Lobby only the host starts; the guest sees "Waiting for … to start".
+- Share links use whatever host the app runs on.
+
+## Open items
+
+- **Library card click.** What should clicking a puzzle in the library do? The
+  user wants to go over this together before deciding.
+- **Accounts.** Profiles, a history of solved puzzles, username/password and
+  Google/email sign-in. A `profiles` table exists; upgrading an anonymous user
+  keeps the same id, so history carries over. The UI isn't built yet.
+- **Vercel deploy.** Ask the user before deploying.
+- **Phones.** Pinch-to-zoom isn't built; drag empty table to pan.
+- **Not yet tested:** a full accessibility pass, photo upload / rematch / share
+  image on Supabase, and reduced motion on screen.
+- **Dead code.** `src/data/mock.ts` is unused (replaced by `library.ts`) and can be
+  deleted.
