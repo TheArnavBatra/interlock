@@ -202,6 +202,13 @@ grant execute on function
   public.finish_room(uuid, int)
 to authenticated;
 
+-- Table access for signed-in users (anonymous ones too); RLS above decides which rows.
+grant usage on schema public to anon, authenticated;
+grant select, insert, update on public.profiles to authenticated;
+grant select, update on public.rooms to authenticated;
+grant select, update on public.room_players to authenticated;
+grant select, insert, update on public.pieces to authenticated;
+
 -- ---------------------------------------------------------------------------
 -- Realtime (spec §7): rooms and pieces arrive through Postgres Changes.
 -- ---------------------------------------------------------------------------
