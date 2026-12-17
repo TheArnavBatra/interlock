@@ -224,6 +224,11 @@ function PlayRoom({ code }: { code: string }) {
   // Motion ends on its own; start the clock once the pieces are on screen.
   useEffect(() => {
     if (!motion || !sprites) return;
+    // Sound follows the pieces: each lands about 78% into the fall, or early in the ease-out of a spread.
+    const delays = [...motion.from.values()].map((f) => f.delay);
+    if (document.documentElement.dataset.motion === 'reduce') feedback.settle();
+    else if (motion.kind === 'fall') feedback.fall(Math.min(...delays) + 0.14 * FALL_MS, delays.map((d) => d + 0.78 * FALL_MS));
+    else feedback.spread(delays.map((d) => d + 0.45 * SPREAD_MS));
     const t = window.setTimeout(() => setMotion((m) => (m === motion ? null : m)), motionLength(motion) + 60);
     return () => window.clearTimeout(t);
   }, [motion, sprites]);

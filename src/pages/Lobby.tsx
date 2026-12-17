@@ -10,6 +10,7 @@ import { freshRecords } from '../engine/build';
 import { formatCode, isValidCode, normalizeCode, spokenCode } from '../lib/code';
 import { PIECE_OPTIONS, pieceOption, puzzleById, type PieceCount } from '../data/library';
 import { backend } from '../net';
+import { unlockAudio } from '../lib/feedback';
 import { useRoom } from '../net/useRoom';
 import type { RoomInfo } from '../net/types';
 import './lobby.css';
@@ -126,7 +127,7 @@ function LobbyReady({ code, r, settingsOpen, setSettingsOpen }: {
   };
 
   return (
-    <div className="il-root page">
+    <div className="il-root page" onPointerDownCapture={unlockAudio}>
       <TopNav onSettings={() => setSettingsOpen(true)} />
 
       <main className="lobby">
