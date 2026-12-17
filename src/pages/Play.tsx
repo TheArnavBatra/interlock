@@ -106,7 +106,7 @@ const motionLength = (m: Motion) => Math.max(0, ...[...m.from.values()].map((f) 
 
 function PlayRoom({ code }: { code: string }) {
   const navigate = useNavigate();
-  const [settings, updateSettings] = useSettings();
+  const [settings] = useSettings();
   const isPhone = useIsPhone();
   const toast = useToast();
   const boardRef = useRef<BoardHandle>(null);
@@ -159,6 +159,10 @@ function PlayRoom({ code }: { code: string }) {
         setMotion(spreadMotion(store, before));
         break;
       }
+      case 'guide':
+        r.setRoom((cur) => (cur ? { ...cur, guide: ev.on } : cur));
+        toast.show(`${partnerNameRef.current} turned the picture guide ${ev.on ? 'on' : 'off'}`);
+        break;
       case 'ping':
         if (settingsRef.current.pings) { addFx({ kind: 'ping', x: ev.x * w, y: ev.y * h, player: 'them' }); feedback.ping(true); }
         break;
@@ -181,6 +185,15 @@ function PlayRoom({ code }: { code: string }) {
   const r = useRoom(code, { onEvent, onPieces: applyRemote });
   const room = r.room;
   const partnerName = r.partner?.name ?? 'your partner';
+  const partnerNameRef = useRef(partnerName);
+  partnerNameRef.current = partnerName;
+  const guideOn = room?.guide !== false;
+  const setGuide = (on: boolean) => {
+    if (!room) return;
+    r.setRoom({ ...room, guide: on });
+    r.send({ type: 'guide', on });
+    backend.setGuide(room, on).catch(() => toast.show("Couldn't save that. Check your connection."));
+  };
 
   // Load the art and the board once the room is known.
   useEffect(() => {
@@ -422,7 +435,7 @@ function PlayRoom({ code }: { code: string }) {
   const guide = (
     <div className="guide-row">
       <span id="guide-label">Picture guide</span>
-      <Switch checked={settings.pictureGuide} onChange={(v) => updateSettings({ pictureGuide: v })} labelledBy="guide-label" />
+      <Switch checked={guideOn} onChange={setGuide} labelledBy="guide-label" />
     </div>
   );
   const reactions = (
@@ -485,7 +498,7 @@ function PlayRoom({ code }: { code: string }) {
               dimmed={dimmed}
               snapTolerance={SNAP_TOLERANCE[settings.snap]}
               boldEdges={settings.boldEdges}
-              guide={settings.pictureGuide}
+              guide={guideOn}
               fitMode={isPhone ? 'board' : 'contain'}
               motion={motion}
               remote={remote}

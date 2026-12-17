@@ -14,6 +14,8 @@ export interface RoomInfo {
   rows: number;
   rotation: boolean;
   edgesFirst: boolean;
+  /** Faint copy of the picture on the board, shared by both players. */
+  guide: boolean;
   seed: number;
   hostId: string;
   status: RoomStatus;
@@ -45,6 +47,7 @@ export type RoomEvent =
   | { type: 'release'; group: number }
   | { type: 'drop'; group: number; records: PieceRecord[]; snapped: boolean }
   | { type: 'spread'; records: PieceRecord[] }
+  | { type: 'guide'; on: boolean }
   | { type: 'ping'; x: number; y: number }
   | { type: 'react'; kind: 'heart' | 'sparkle' | 'smile'; x: number; y: number }
   | { type: 'start' }
@@ -80,6 +83,8 @@ export interface Backend {
   /** Throws Error('room_not_found') or Error('room_full'). Rejoining your own room is fine. */
   joinRoom(code: string, name: string): Promise<RoomInfo>;
   updateRoom(room: RoomInfo, patch: Partial<Pick<RoomInfo, 'cols' | 'rows' | 'rotation' | 'edgesFirst'>>): Promise<void>;
+  /** Either player: show or hide the picture guide for the room. */
+  setGuide(room: RoomInfo, on: boolean): Promise<void>;
   /** Host only: lay out the pieces (if not already) and set the room playing. */
   startRoom(room: RoomInfo, pieces: PieceRecord[]): Promise<void>;
   players(roomId: string): Promise<PlayerRow[]>;
