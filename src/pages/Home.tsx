@@ -1,11 +1,16 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Avatar, Button, Card, Chip, Label } from '../ui/components';
+import { Avatar, Button, Card, Chip, Label, ToastRegion, useToast } from '../ui/components';
+import { Icon } from '../ui/Icon';
 import { TopNav } from '../ui/TopNav';
 import { SettingsDialog } from '../ui/SettingsDialog';
-import { galleryUrl } from '../puzzle/gallery';
-import { generateCode, isValidCode, normalizeCode } from '../lib/code';
-import { DAILY, PARTNER, PUZZLES, UNFINISHED, puzzleById, saveRoom, type Puzzle } from '../data/mock';
+import { NameSheet } from '../ui/NameSheet';
+import { artUrl } from '../engine/art';
+import { isValidCode, normalizeCode } from '../lib/code';
+import { downscale, myUploads, rememberUpload } from '../lib/photo';
+import { DAILY, PUZZLES, pieceOption, puzzleById, type Puzzle } from '../data/mock';
+import { backend, isLocalMode, type RecentRoom } from '../net';
+import { getName } from '../net/identity';
 import './home.css';
 
 const FILTERS = ['All', 'Quick', 'under 20 min', 'Your photos'] as const;
@@ -15,7 +20,16 @@ function matches(p: Puzzle, f: Filter): boolean {
   if (f === 'All') return true;
   if (f === 'Quick') return !!p.quick;
   if (f === 'under 20 min') return !!p.under20;
-  return false; // Your photos: none until uploads exist
+  return false; // Your photos are listed separately
+}
+
+function progressWord(done: number, total: number): string {
+  const f = total ? done / total : 0;
+  if (f === 0) return 'Not started';
+  if (f < 0.4) return 'Just getting going';
+  if (f < 0.6) return 'Half done';
+  if (f < 0.9) return 'Nearly there';
+  return 'Almost finished';
 }
 
 export function Home() {
@@ -25,10 +39,46 @@ export function Home() {
   const [code, setCode] = useState('');
   const [joinError, setJoinError] = useState<string | null>(null);
 
-  const createRoom = (puzzle: Puzzle = DAILY) => {
-    const roomCode = generateCode();
-    saveRoom({ code: roomCode, puzzleId: puzzle.id, host: true, count: 120, rotate: false, edgesFirst: true });
-    navigate(`/r/${roomCode}`);
+  const toast = useToast();
+  const [askName, setAskName] = useState<string | null>(null); // puzzle waiting on a name
+  const [busy, setBusy] = useState(false);
+  const [recent, setRecent] = useState<RecentRoom | null>(null);
+  const [uploads, setUploads] = useState(myUploads);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => { backend.recentRoom().then(setRecent).catch(() => {}); }, []);
+
+  const createRoom = async (puzzleId: string = DAILY.id) => {
+    if (!getName()) { setAskName(puzzleId); return; }
+    setBusy(true);
+    try {
+      const o = pieceOption(120);
+      const room = await backend.createRoom({ puzzleId, cols: o.cols, rows: o.rows, rotation: false, edgesFirst: true }, getName());
+      navigate(`/r/${room.code}`);
+    } catch {
+      toast.show("Couldn't create a room. Check your connection and try again.");
+      setBusy(false);
+    }
+  };
+
+  const addPhoto = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) { toast.show('Pick a photo: JPEG, PNG or HEIC.'); return; }
+    setBusy(true);
+    try {
+      // Local mode keeps photos in browser storage, which is small, so they shrink further.
+      const blob = await downscale(file, isLocalMode ? 1400 : 2400, isLocalMode ? 0.8 : 0.88);
+      const puzzleId = await backend.uploadPhoto(blob);
+      rememberUpload(puzzleId);
+      setUploads(myUploads());
+      setBusy(false);
+      createRoom(puzzleId);
+    } catch {
+      toast.show("Couldn't upload that photo. Try a smaller one.");
+      setBusy(false);
+    }
   };
 
   const join = (e: FormEvent) => {
@@ -41,8 +91,10 @@ export function Home() {
     navigate(`/r/${c}`);
   };
 
-  const continuePuzzle = puzzleById(UNFINISHED.puzzleId);
-  const shown = PUZZLES.filter((p) => matches(p, filter));
+  const continuePuzzle = recent && puzzleById(recent.puzzleId);
+  const photos = uploads.map((id) => puzzleById(id));
+  const shown = filter === 'Your photos' ? photos : PUZZLES.filter((p) => matches(p, filter));
+  const showAdd = filter === 'All' || filter === 'Your photos';
 
   return (
     <div className="il-root page">
@@ -57,7 +109,7 @@ export function Home() {
               Make a room, send the link, and you both see every piece move. Your friend doesn't need an account.
             </p>
             <div className="hero-actions">
-              <Button size="hero" onClick={() => createRoom()}>Create a room</Button>
+              <Button size="hero" onClick={() => createRoom()} disabled={busy}>Create a room</Button>
               <form className="join" onSubmit={join} noValidate>
                 <label htmlFor="room-code" className="visually-hidden">Room code</label>
                 <input
@@ -79,19 +131,19 @@ export function Home() {
             {joinError && <p id="join-error" className="join-error" role="alert">{joinError}</p>}
           </div>
 
-          {UNFINISHED && (
+          {recent && continuePuzzle && (
             <Card className="continue">
-              <img className="continue-art" src={galleryUrl(continuePuzzle.id)} alt="" />
+              <img className="continue-art" src={artUrl(continuePuzzle.id)} alt="" />
               <div className="continue-body">
-                {UNFINISHED.partnerHere && (
+                {recent.partnerName && (
                   <span className="presence-pill">
-                    <Avatar name={PARTNER.name} player="them" size={22} />
-                    {PARTNER.name} is in the room
+                    <Avatar name={recent.partnerName} player="them" size={22} />
+                    With {recent.partnerName}
                   </span>
                 )}
                 <h2 className="continue-title">{continuePuzzle.title}</h2>
-                <p className="muted">Half done · {UNFINISHED.done} of {UNFINISHED.total} pieces</p>
-                <Button onClick={() => navigate(`/r/${UNFINISHED.code}`)}>Jump back in</Button>
+                <p className="muted">{progressWord(recent.done, recent.total)} · {recent.done} of {recent.total} pieces</p>
+                <Button onClick={() => navigate(`/r/${recent.code}`)}>Jump back in</Button>
               </div>
             </Card>
           )}
@@ -107,13 +159,25 @@ export function Home() {
             </div>
           </div>
 
-          {shown.length > 0 ? (
+          {shown.length > 0 || showAdd ? (
             <ul className="grid">
+              {showAdd && (
+                <li>
+                  <Card className="puzzle-card add-card" onClick={() => fileRef.current?.click()} aria-label="Add your photo">
+                    <div className="puzzle-art add-art"><Icon name="plus" /></div>
+                    <div className="puzzle-meta">
+                      <p className="puzzle-title">Add your photo</p>
+                      <p className="muted">Any picture becomes a puzzle</p>
+                    </div>
+                  </Card>
+                  <input ref={fileRef} type="file" accept="image/*" hidden onChange={addPhoto} />
+                </li>
+              )}
               {shown.map((p) => (
                 <li key={p.id} id={p.daily ? 'daily' : undefined}>
-                  <Card className="puzzle-card" onClick={() => createRoom(p)} aria-label={`Start a room with ${p.title}`}>
+                  <Card className="puzzle-card" onClick={() => createRoom(p.id)} aria-label={`Start a room with ${p.title}`}>
                     <div className="puzzle-art">
-                      <img src={galleryUrl(p.id)} alt="" />
+                      <img src={artUrl(p.id)} alt="" />
                       {p.daily && <span className="today-pill">Today</span>}
                     </div>
                     <div className="puzzle-meta">
@@ -130,6 +194,12 @@ export function Home() {
         </section>
       </main>
 
+      <ToastRegion message={toast.message} />
+      <NameSheet
+        open={askName !== null}
+        onDone={() => { const id = askName!; setAskName(null); createRoom(id); }}
+        onCancel={() => setAskName(null)}
+      />
       <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </div>
   );
