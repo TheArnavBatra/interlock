@@ -49,6 +49,9 @@ function read(): Settings {
   return cached;
 }
 
+/** Current settings outside React (sound and haptics). */
+export const getSettings = read;
+
 function subscribe(fn: () => void) {
   listeners.add(fn);
   const onStorage = (e: StorageEvent) => { if (e.key === KEY) fn(); };
