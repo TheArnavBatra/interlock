@@ -28,6 +28,14 @@ export interface Settle {
   key: number;
 }
 
+/** Pieces gliding from where they were drawn to where they now rest: the opening fall or a spread. */
+export interface Motion {
+  key: number;
+  kind: 'fall' | 'spread';
+  /** Per piece: start offset from its resting spot (table units), start turn (deg) and delay (ms). */
+  from: Map<number, { dx: number; dy: number; r: number; delay: number }>;
+}
+
 export interface BoardHandle {
   /** Animate a group into its (already committed) resting place. */
   settle(s: Omit<Settle, 'key'>): void;
@@ -51,8 +59,10 @@ interface Props {
   dimmed: Set<number>;
   snapTolerance: number;
   boldEdges: boolean;
-  /** Phones fit the table's width; desktop fits the whole table. */
-  fitMode: 'contain' | 'width';
+  /** Desktop fits the whole table; phones frame the board and the pile below it. */
+  fitMode: 'contain' | 'board';
+  /** Pieces in motion; they can't be picked up until it ends. */
+  motion?: Motion | null;
   /** Group the partner is holding, drawn lifted in their colour and not pickable. */
   remote: RemoteHold | null;
   onGrab?: (group: number) => boolean; // return false to refuse (partner has it)
@@ -96,9 +106,10 @@ export const Board = forwardRef<BoardHandle, Props>(function Board(props, ref) {
     const cw = svg.clientWidth || 1, chh = svg.clientHeight || 1;
     const aspect = cw / chh;
     const pad = 16;
-    if (fitMode === 'width') {
-      const w = layout.w;
-      vb.current = { x: 0, y: 0, w, h: w / aspect };
+    if (fitMode === 'board') {
+      const b = layout.board;
+      const w = Math.min(layout.w, b.w * 1.3);
+      vb.current = { x: b.x + b.w / 2 - w / 2, y: b.y - w * 0.1, w, h: w / aspect };
     } else if (layout.w / layout.h > aspect) {
       const w = layout.w + pad * 2;
       vb.current = { x: -pad, y: (layout.h - w / aspect) / 2, w, h: w / aspect };
@@ -107,7 +118,7 @@ export const Board = forwardRef<BoardHandle, Props>(function Board(props, ref) {
       vb.current = { x: (layout.w - h * aspect) / 2, y: -pad, w: h * aspect, h };
     }
     applyViewBox();
-  }, [fitMode, layout.w, layout.h]);
+  }, [fitMode, layout]);
 
   useLayoutEffect(() => {
     fit();
@@ -306,21 +317,33 @@ export const Board = forwardRef<BoardHandle, Props>(function Board(props, ref) {
     const shape = cut.pieces[idx];
     const isDim = dimmed.has(idx) && !p.placed;
     const heldByPartner = remote?.group === p.group;
-    const rot = p.rot ? ` rotate(${p.rot * 90} ${cut.cw / 2} ${cut.ch / 2})` : '';
+    const rot = p.rot ? `rotate(${p.rot * 90} ${cut.cw / 2} ${cut.ch / 2})` : undefined;
+    const m = props.motion?.from.get(idx);
+    const moveStyle = m && ({
+      '--dx': `${m.dx}px`, '--dy': `${m.dy}px`, '--r': `${m.r}deg`, animationDelay: `${m.delay}ms`,
+    } as CSSProperties);
     const state = p.placed ? 'placed' : heldByPartner ? `held by ${partnerName}` : 'loose';
     return (
       <g
         key={idx}
         data-idx={p.placed || isDim ? undefined : idx}
         className={`piece${p.placed ? ' is-placed' : ''}${isDim ? ' is-dim' : ''}${extraClass}`}
-        transform={`translate(${p.x} ${p.y})${rot}`}
+        transform={`translate(${p.x} ${p.y})`}
         role="button"
         tabIndex={p.placed || isDim || heldByPartner ? -1 : 0}
         aria-label={`Piece ${idx + 1}, ${state}`}
         aria-disabled={p.placed || isDim || heldByPartner || undefined}
       >
-        <image href={s.url} x={s.x} y={s.y} width={s.w} height={s.h} preserveAspectRatio="none" />
-        <path d={shape.d} className="piece-outline" />
+        <g
+          key={m ? `m${props.motion!.key}` : 'still'}
+          className={m ? `piece-body move-${props.motion!.kind}` : 'piece-body'}
+          style={moveStyle || undefined}
+        >
+          <g transform={rot}>
+            <image href={s.url} x={s.x} y={s.y} width={s.w} height={s.h} preserveAspectRatio="none" />
+            <path d={shape.d} className="piece-outline" />
+          </g>
+        </g>
       </g>
     );
   };
@@ -337,7 +360,7 @@ export const Board = forwardRef<BoardHandle, Props>(function Board(props, ref) {
   return (
     <svg
       ref={svgRef}
-      className={`table felt${boldEdges ? ' bold-edges' : ''}`}
+      className={`table felt${boldEdges ? ' bold-edges' : ''}${props.motion ? ' is-moving' : ''}`}
       role="application"
       aria-label="Puzzle table. Drag pieces to move them, or focus a piece and press Enter to place it."
       onPointerDown={onPointerDown}

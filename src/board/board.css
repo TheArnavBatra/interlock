@@ -108,3 +108,29 @@
 [data-motion='reduce'] .fx-ping { animation: fx-fade 1.3s linear forwards; transform: scale(1); }
 [data-motion='reduce'] .fx-react { animation: fx-fade 1.6s linear forwards; }
 @keyframes fx-fade { 0%, 60% { opacity: 1; } 100% { opacity: 0; } }
+
+/* ---------- Opening fall and spread ---------- */
+/* The picture holds whole for a beat, cracks apart, and each piece drops into the pile. */
+.piece-body.move-fall,
+.piece-body.move-spread { transform-box: fill-box; transform-origin: center; }
+.piece-body.move-fall { animation: piece-fall 1150ms both; }
+.piece-body.move-spread { animation: piece-spread 700ms cubic-bezier(.2, .8, .2, 1) both; }
+.table.is-moving .piece { pointer-events: none; }
+
+@keyframes piece-fall {
+  0% { transform: translate(var(--dx), var(--dy)) rotate(var(--r)); }
+  14% {
+    transform: translate(calc(var(--dx) * .985), calc(var(--dy) - 10px)) rotate(calc(var(--r) * .9 + 4deg));
+    animation-timing-function: cubic-bezier(.5, 0, 1, .55);
+  }
+  78% { transform: translate(0px, 0px) rotate(0deg); animation-timing-function: ease-out; }
+  89% { transform: translate(0px, -9px) rotate(0deg); animation-timing-function: ease-in; }
+  100% { transform: translate(0px, 0px) rotate(0deg); }
+}
+@keyframes piece-spread {
+  from { transform: translate(var(--dx), var(--dy)); }
+  to { transform: translate(0px, 0px); }
+}
+@keyframes piece-appear { from { opacity: 0; } to { opacity: 1; } }
+[data-motion='reduce'] .piece-body.move-fall,
+[data-motion='reduce'] .piece-body.move-spread { animation: piece-appear 240ms linear both; animation-delay: 0ms !important; }

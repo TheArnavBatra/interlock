@@ -3,12 +3,13 @@ import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { Avatar, AvatarStack, Button, Card, Chip, IconButton, Label, ToastRegion, useToast } from '../ui/components';
 import { SettingsDialog } from '../ui/SettingsDialog';
 import { NameSheet } from '../ui/NameSheet';
-import { Board, type BoardHandle, type RemoteHold } from '../board/Board';
+import { Board, type BoardHandle, type Motion, type RemoteHold } from '../board/Board';
 import { Effects, PartnerCursor, type CursorTarget, type Fx } from '../board/Overlays';
 import { loadArt, type Art } from '../engine/art';
 import { buildPuzzle, freshRecords } from '../engine/build';
 import { makeSprites, releaseSprites, type Sprite } from '../engine/sprites';
 import { PuzzleStore, type DropResult, type PieceRecord } from '../engine/store';
+import { spread } from '../engine/layout';
 import { inGroup } from '../engine/filters';
 import { feedback, unlockAudio } from '../lib/feedback';
 import { formatCode, isValidCode, normalizeCode } from '../lib/code';
@@ -62,6 +63,47 @@ function useThrottle<A extends unknown[]>(fn: (...a: A) => void, ms: number) {
 
 interface Loaded { art: Art; store: PuzzleStore; before: Set<number> }
 
+const FALL_MS = 1150;
+const SPREAD_MS = 700;
+
+/** Still exactly the heap the room started with: nobody has moved a piece yet. */
+function untouched(records: PieceRecord[], fresh: PieceRecord[]) {
+  const at = new Map(fresh.map((f) => [f.idx, f]));
+  return records.every((rec) => {
+    const f = at.get(rec.idx);
+    return !!f && !rec.placed && rec.group === rec.idx && Math.abs(rec.x - f.x) < 1e-4 && Math.abs(rec.y - f.y) < 1e-4;
+  });
+}
+
+/** The picture breaks: every piece starts at its solved spot, upright, and drops into the pile. Bottom rows go first. */
+function fallMotion(store: PuzzleStore): Motion {
+  const { cut, layout } = store;
+  const b = layout.board;
+  const from: Motion['from'] = new Map();
+  for (const p of store.pieces) {
+    const shape = cut.pieces[p.idx];
+    from.set(p.idx, {
+      dx: b.x + shape.col * cut.cw - p.x,
+      dy: b.y + shape.row * cut.ch - p.y,
+      r: -p.rot * 90,
+      delay: 650 + (cut.rows - 1 - shape.row) * Math.min(90, 900 / cut.rows) + Math.random() * 160,
+    });
+  }
+  return { key: Date.now(), kind: 'fall', from };
+}
+
+/** Pieces glide from their old spots to the new ones. */
+function spreadMotion(store: PuzzleStore, before: Map<number, { x: number; y: number }>): Motion {
+  const from: Motion['from'] = new Map();
+  for (const [idx, old] of before) {
+    const p = store.pieces[idx];
+    from.set(idx, { dx: old.x - p.x, dy: old.y - p.y, r: 0, delay: Math.random() * 300 });
+  }
+  return { key: Date.now(), kind: 'spread', from };
+}
+
+const motionLength = (m: Motion) => Math.max(0, ...[...m.from.values()].map((f) => f.delay)) + (m.kind === 'fall' ? FALL_MS : SPREAD_MS);
+
 function PlayRoom({ code }: { code: string }) {
   const navigate = useNavigate();
   const [settings] = useSettings();
@@ -82,6 +124,7 @@ function PlayRoom({ code }: { code: string }) {
   const [fx, setFx] = useState<Fx[]>([]);
   const fxId = useRef(0);
   const streak = useRef({ now: 0, best: 0 });
+  const [motion, setMotion] = useState<Motion | null>(null);
   const finishedSent = useRef(false);
 
   const unitsPerPx = useCallback(() => boardRef.current?.unitsPerPx() ?? 1, []);
@@ -108,6 +151,12 @@ function PlayRoom({ code }: { code: string }) {
           flash: ev.snapped ? 'them' : null,
         });
         if (ev.snapped) feedback.partnerSnap();
+        break;
+      }
+      case 'spread': {
+        const before = new Map(ev.records.map((rec) => [rec.idx, { x: store.pieces[rec.idx].x, y: store.pieces[rec.idx].y }]));
+        applyRemote(ev.records);
+        setMotion(spreadMotion(store, before));
         break;
       }
       case 'ping':
@@ -142,12 +191,18 @@ function PlayRoom({ code }: { code: string }) {
       const art = await loadArt(room.puzzleId);
       const { cut, layout } = buildPuzzle(art, room);
       let records = await backend.loadPieces(room.id);
+      const fresh = freshRecords(art, room);
       if (records.length !== cut.pieces.length) {
-        records = freshRecords(art, room);
+        records = fresh;
         await backend.startRoom(room, records).catch(() => backend.savePieces(room.id, records));
       }
       if (cancelled) return;
       const store = new PuzzleStore(cut, layout, records);
+      // Play the break once per tab, and only while nobody has touched a piece.
+      const seenKey = `interlock:intro:${room.id}`;
+      const intro = untouched(records, fresh) && !sessionStorage.getItem(seenKey);
+      sessionStorage.setItem(seenKey, '1');
+      if (intro) setMotion(fallMotion(store));
       setLoaded({ art, store, before: new Set(store.pieces.filter((p) => p.placed).map((p) => p.idx)) });
     })().catch(() => toast.show("Couldn't load this puzzle. Reload to try again."));
     return () => { cancelled = true; };
@@ -165,6 +220,13 @@ function PlayRoom({ code }: { code: string }) {
     });
     return () => { live = false; releaseSprites(made); };
   }, [loaded]);
+
+  // Motion ends on its own; start the clock once the pieces are on screen.
+  useEffect(() => {
+    if (!motion || !sprites) return;
+    const t = window.setTimeout(() => setMotion((m) => (m === motion ? null : m)), motionLength(motion) + 60);
+    return () => window.clearTimeout(t);
+  }, [motion, sprites]);
 
   const [, setTick] = useState(0);
   useEffect(() => loaded?.store.subscribe(() => setTick((t) => t + 1)), [loaded]);
@@ -260,6 +322,20 @@ function PlayRoom({ code }: { code: string }) {
     if (grabbed != null && room) backend.release(room.id, grabbed);
   };
 
+  /** Toss every single loose piece to a random spot around the board, for both players. */
+  const spreadPieces = () => {
+    if (!store || !room) return;
+    const busy = new Set([heldRef.current, remoteRef.current?.group].filter((g) => g != null));
+    const ids = store.singles().filter((i) => !busy.has(store.pieces[i].group));
+    const before = new Map(ids.map((i) => [i, { x: store.pieces[i].x, y: store.pieces[i].y }]));
+    const moved = store.moveTo(spread(store.cut, store.layout, ids, room.edgesFirst));
+    for (const i of before.keys()) if (!moved.includes(i)) before.delete(i);
+    setMotion(spreadMotion(store, before));
+    const records = moved.map((i) => store.record(i));
+    r.send({ type: 'spread', records });
+    backend.savePieces(room.id, records).catch(() => toast.show("Couldn't save that move. Check your connection."));
+  };
+
   const onPointerTable = (x: number, y: number) => {
     myPointer.current = { x, y };
     if (settings.partnerCursor) sendCursor(x, y);
@@ -311,6 +387,10 @@ function PlayRoom({ code }: { code: string }) {
         : r.partner
           ? `${partnerName} is away`
           : 'Waiting for your partner to join';
+
+  const singles = store?.singles() ?? [];
+  const below = store ? singles.filter((i) => store.pieces[i].y > store.layout.board.y + store.layout.board.h).length : 0;
+  const piled = !!store && !motion && singles.length >= 2 && below / singles.length > 0.6;
 
   const pct = (n: number) => `${total ? (n / total) * 100 : 0}%`;
   const progress = (
@@ -394,7 +474,8 @@ function PlayRoom({ code }: { code: string }) {
               dimmed={dimmed}
               snapTolerance={SNAP_TOLERANCE[settings.snap]}
               boldEdges={settings.boldEdges}
-              fitMode={isPhone ? 'width' : 'contain'}
+              fitMode={isPhone ? 'board' : 'contain'}
+              motion={motion}
               remote={remote}
               onGrab={onGrab}
               onDrag={sendDrag}
@@ -409,7 +490,13 @@ function PlayRoom({ code }: { code: string }) {
               )}
               <Effects items={fx} onDone={(id) => setFx((list) => list.filter((f) => f.id !== id))} />
             </Board>
-          ) : (
+          ) : null}
+          {store && sprites && piled && (
+            <div className="spread-wrap">
+              <Button onClick={spreadPieces}>Spread pieces around the board</Button>
+            </div>
+          )}
+          {!(store && sprites) && (
             <p className="cutting" role="status">{room ? `Cutting ${total} pieces…` : 'Opening room…'}</p>
           )}
         </div>

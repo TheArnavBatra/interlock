@@ -99,3 +99,14 @@
 @media (max-width: 1023px) {
   .play-body { flex-direction: column; }
 }
+
+/* Floats over the pile until the pieces are spread out. */
+.spread-wrap {
+  position: absolute;
+  left: 50%;
+  bottom: var(--s-6);
+  transform: translateX(-50%);
+  z-index: 2;
+  animation: il-fade var(--dur-base, 200ms) ease-out both;
+}
+[data-motion='reduce'] .spread-wrap { animation: none; }

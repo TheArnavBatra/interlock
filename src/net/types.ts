@@ -44,6 +44,7 @@ export type RoomEvent =
   | { type: 'grab'; group: number }
   | { type: 'release'; group: number }
   | { type: 'drop'; group: number; records: PieceRecord[]; snapped: boolean }
+  | { type: 'spread'; records: PieceRecord[] }
   | { type: 'ping'; x: number; y: number }
   | { type: 'react'; kind: 'heart' | 'sparkle' | 'smile'; x: number; y: number }
   | { type: 'start' }
