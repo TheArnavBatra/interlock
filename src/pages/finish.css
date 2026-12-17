@@ -1,0 +1,82 @@
+/* Finish (spec §3.6) */
+.finish {
+  display: grid;
+  grid-template-columns: minmax(0, 720px) minmax(360px, 1fr);
+  gap: var(--s-10);
+  align-items: start;
+  padding-top: var(--s-10);
+  padding-bottom: var(--s-14);
+}
+.finish-art { position: relative; width: 100%; max-width: 720px; }
+/* The frame clips the art and the light sweep; confetti falls outside it. */
+.finish-frame { position: absolute; inset: 0; border-radius: var(--r-card); overflow: hidden; box-shadow: var(--shadow-card); background: var(--board-fill); }
+.finish-svg, .finish-replay { display: block; width: 100%; height: 100%; }
+
+/* Seams fade to 0 over 1.8s after 0.4s. */
+.finish-seams path { fill: none; stroke: var(--seam); stroke-width: 1px; vector-effect: non-scaling-stroke; }
+.finish-seams { animation: seams-out 1.8s var(--ease-out) .4s forwards; }
+.finish-seams.is-reduced { animation: seams-out 120ms linear forwards; }
+@keyframes seams-out { to { opacity: 0; } }
+
+/* Diagonal light sweep: 105°, white at 55% in the middle, 1.4s starting at 1.6s. */
+.finish-sweep {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgba(255,255,255,.55) 50%, transparent 65%);
+  transform: translateX(-100%);
+  animation: sweep 1.4s var(--ease-out) 1.6s forwards;
+  pointer-events: none;
+}
+@keyframes sweep { to { transform: translateX(100%); } }
+
+/* Paper confetti: 16 rectangles falling 960px with 540° of rotation. Runs once. */
+.confetti { position: absolute; inset: 0 0 auto; height: 0; overflow: visible; pointer-events: none; }
+.confetti i {
+  position: absolute;
+  top: -20px;
+  width: 8px;
+  height: 14px;
+  border-radius: 2px;
+  opacity: 0;
+  animation-name: confetti;
+  animation-timing-function: cubic-bezier(.3, .2, .6, 1);
+  animation-fill-mode: forwards;
+}
+@keyframes confetti {
+  0% { opacity: 1; transform: translateY(0) rotate(0); }
+  85% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(960px) rotate(540deg); }
+}
+
+.finish-side { display: flex; flex-direction: column; gap: var(--s-4); }
+.finish-heading { margin: 0; font: 600 52px/1.05 var(--font-head); letter-spacing: -.01em; }
+.finish-lead { margin: 0; color: var(--ink-2); font-size: 17px; line-height: 1.5; max-width: 46ch; }
+
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s-3); margin-top: var(--s-2); }
+.stat { padding: var(--s-4); }
+.stat-label { margin: 0 0 var(--s-1); color: var(--ink-2); font-size: var(--fs-small); font-weight: 500; white-space: nowrap; }
+.stat-value { margin: 0; font: 600 28px/1.1 var(--font-head); }
+.stat-value span { font: 500 14px var(--font-body); color: var(--ink-2); }
+
+.who { display: flex; flex-direction: column; gap: var(--s-3); padding: var(--s-5); }
+.who-bar { display: flex; height: 10px; border-radius: var(--r-pill); overflow: hidden; background: var(--surface-2); }
+.who-bar .seg-me { background: var(--me); }
+.who-bar .seg-them { background: var(--them); }
+.who-line { display: flex; align-items: center; gap: var(--s-2); margin: 0; font-weight: 500; }
+.who-line i { width: 10px; height: 10px; border-radius: 50%; }
+.dot-me { background: var(--me); }
+.dot-them { background: var(--them); }
+
+.finish-actions { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-2); }
+
+@media (max-width: 1023px) {
+  .finish { grid-template-columns: 1fr; gap: var(--s-8); padding-top: var(--s-6); }
+  .finish-side { min-width: 0; }
+  .finish-heading { font-size: 40px; }
+}
+@media (max-width: 479px) {
+  .stats { grid-template-columns: 1fr 1fr 1fr; gap: var(--s-2); }
+  .stat { padding: var(--s-3); }
+  .stat-value { font-size: 22px; }
+  .finish-actions .il-btn { flex: 1 1 100%; }
+}

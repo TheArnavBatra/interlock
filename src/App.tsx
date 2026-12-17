@@ -3,6 +3,7 @@ import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { Home } from './pages/Home';
 import { Lobby } from './pages/Lobby';
 import { Play } from './pages/Play';
+import { Finish } from './pages/Finish';
 import { Showcase } from './pages/Showcase';
 import { useSettings } from './settings';
 
@@ -21,6 +22,7 @@ export function App() {
         <Route path="/" element={<Home />} />
         <Route path="/r/:code" element={<Lobby />} />
         <Route path="/r/:code/play" element={<Play />} />
+        <Route path="/r/:code/finish" element={<Finish />} />
         <Route path="/components" element={<Showcase />} />
         <Route path="*" element={<Home />} />
       </Routes>
