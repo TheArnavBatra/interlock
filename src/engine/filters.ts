@@ -1,5 +1,5 @@
-import type { Cut } from './cut';
-import type { Sprite } from './sprites';
+/** A piece's average colour (sprites and cellColors both provide it). */
+export interface Tone { hue: number; sat: number; light: number }
 
 /**
  * "Show pieces" colour groups (spec §3.3). Each puzzle names regions of its art;
@@ -15,7 +15,7 @@ export interface ColorGroup {
   rule: GroupRule;
 }
 
-export function inGroup(rule: GroupRule, idx: number, cut: Cut, sprite: Sprite): boolean {
+export function inGroup(rule: GroupRule, idx: number, cut: { cols: number; rows: number }, sprite: Tone): boolean {
   if (rule.by === 'area') {
     const mid = (Math.floor(idx / cut.cols) + 0.5) / cut.rows;
     return mid >= rule.from && mid < rule.to;

@@ -1,4 +1,5 @@
-import type { ColorGroup } from '../engine/filters';
+import { PHOTO_GROUPS, type ColorGroup } from '../engine/filters';
+import { isUpload } from '../engine/art';
 
 /**
  * Mock data for checklist step 2. Everything here is replaced by Supabase in step 4.
@@ -52,6 +53,7 @@ export const PUZZLES: Puzzle[] = [
 export const DAILY = PUZZLES.find((p) => p.daily)!;
 
 export function puzzleById(id: string | null | undefined): Puzzle {
+  if (id && isUpload(id)) return { id, title: 'Your photo', style: 'Photo', groups: PHOTO_GROUPS };
   return PUZZLES.find((p) => p.id === id) ?? DAILY;
 }
 
