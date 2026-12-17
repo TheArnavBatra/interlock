@@ -68,24 +68,19 @@ function averageHue(ctx: CanvasRenderingContext2D, w: number, h: number): number
   return ((hue * 60 + 360) % 360) + 1;
 }
 
-const FELT = '#1f4a40';
+const FELT = '#E9DFCF'; // --felt
 let felt: HTMLCanvasElement | null = null;
 
-/** Small tile of speckled fibres, drawn once. */
+/** Repeating tile of the table's dot texture, drawn once. */
 function feltTexture(): HTMLCanvasElement {
   if (felt) return felt;
   felt = document.createElement('canvas');
-  felt.width = felt.height = 160;
+  felt.width = felt.height = 156;
   const ctx = felt.getContext('2d')!;
-  for (let i = 0; i < 2200; i++) {
-    const light = Math.random() < 0.5;
-    ctx.fillStyle = light ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.06)';
-    const x = Math.random() * 160, y = Math.random() * 160, a = Math.random() * Math.PI;
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(a);
-    ctx.fillRect(0, 0, 2 + Math.random() * 3, 0.8);
-    ctx.restore();
+  // Spec §1 texture: 1px dots at 5% ink on a 6px grid.
+  ctx.fillStyle = 'rgba(43,38,34,0.05)';
+  for (let y = 0; y < 156; y += 6) for (let x = 0; x < 156; x += 6) {
+    ctx.beginPath(); ctx.arc(x + 3, y + 3, 1, 0, Math.PI * 2); ctx.fill();
   }
   return felt;
 }
@@ -117,22 +112,23 @@ export function drawScene(
   ctx.setTransform(dpr * cam.zoom, 0, 0, dpr * cam.zoom, dpr * cam.x, dpr * cam.y);
 
   // Frame: a slightly darker inset where the picture goes.
-  ctx.fillStyle = 'rgba(8, 28, 24, 0.35)';
+  ctx.fillStyle = 'rgba(251,247,240,.55)'; // --board-fill
   ctx.fillRect(0, 0, cut.width, cut.height);
   if (opts.ghost) {
     ctx.globalAlpha = 0.22;
     ctx.drawImage(img, 0, 0, cut.width, cut.height);
     ctx.globalAlpha = 1;
   }
-  ctx.strokeStyle = 'rgba(238, 242, 234, 0.3)';
+  ctx.strokeStyle = 'rgba(43,38,34,.25)'; // --board-stroke, offset 3px
   ctx.lineWidth = 1.5 / cam.zoom;
   ctx.setLineDash([6 / cam.zoom, 5 / cam.zoom]);
-  ctx.strokeRect(0, 0, cut.width, cut.height);
+  const o = 3 / cam.zoom;
+  ctx.strokeRect(-o, -o, cut.width + 2 * o, cut.height + 2 * o);
   ctx.setLineDash([]);
 
   // Tray label
-  ctx.fillStyle = 'rgba(238, 242, 234, 0.35)';
-  ctx.font = `600 ${Math.round(cut.ch * 0.3)}px 'Figtree Variable', system-ui, sans-serif`;
+  ctx.fillStyle = '#6B5F53'; // --ink-2
+  ctx.font = `600 ${Math.round(cut.ch * 0.3)}px Inter, system-ui, sans-serif`;
   ctx.fillText('Tray', state.tray.x, state.tray.y - cut.ch * 0.6);
 
   // Pieces, chunk by chunk

@@ -1,21 +1,36 @@
-import { useState } from 'react';
-import { Home } from './components/Home';
-import { Game } from './components/Game';
+import { useEffect } from 'react';
+import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { Home } from './pages/Home';
+import { Lobby } from './pages/Lobby';
+import { Play } from './pages/Play';
 import { Showcase } from './pages/Showcase';
-import { randomSeed } from './lib/rng';
-
-interface Session {
-  image: HTMLCanvasElement;
-  count: number;
-  seed: number;
-}
+import { useSettings } from './settings';
 
 export function App() {
-  const [session, setSession] = useState<Session | null>(null);
-  // Spec checklist step 1: component showcase. Real routing arrives with step 2's screens.
-  if (window.location.pathname === '/components') return <Showcase />;
-  if (!session) {
-    return <Home onStart={(image, count) => setSession({ image, count, seed: randomSeed() })} />;
-  }
-  return <Game {...session} onExit={() => setSession(null)} />;
+  const [settings] = useSettings();
+
+  // Reduce motion setting (defaults to the OS) drives every motion rule in CSS.
+  useEffect(() => {
+    document.documentElement.dataset.motion = settings.reduceMotion ? 'reduce' : 'full';
+  }, [settings.reduceMotion]);
+
+  return (
+    <BrowserRouter>
+      <ScrollToTop />
+      <Routes>
+        <Route path="/" element={<Home />} />
+        <Route path="/r/:code" element={<Lobby />} />
+        <Route path="/r/:code/play" element={<Play />} />
+        <Route path="/components" element={<Showcase />} />
+        <Route path="*" element={<Home />} />
+      </Routes>
+    </BrowserRouter>
+  );
+}
+
+/** New screens open at the top (in-page anchors like /#library still jump). */
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
+  return null;
 }
