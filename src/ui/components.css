@@ -199,14 +199,12 @@
 }
 .il-logo svg { width: 30px; height: 22px; }
 
-/* ---------- Reduced motion (spec §5): springs become 120ms fades, no scale or movement ---------- */
-@media (prefers-reduced-motion: reduce) {
-  .il-btn, .il-icon-btn, .il-card--clickable, .il-switch__knob,
-  .il-chip, .il-seg__opt, .il-switch {
-    transition-duration: 120ms;
-    transition-timing-function: linear;
-  }
-  .il-btn:hover, .il-btn:active, .il-icon-btn:active, .il-card--clickable:hover { transform: none; }
-  .il-toast { animation: il-fade 120ms linear; }
-  @keyframes il-fade { from { opacity: 0; } to { opacity: 1; } }
+/* ---------- Reduced motion (spec §5): springs become 120ms fades, no scale or movement.
+   Driven by the Reduce motion setting, which defaults to the OS preference. ---------- */
+[data-motion='reduce'] :is(.il-btn, .il-icon-btn, .il-card--clickable, .il-switch__knob, .il-chip, .il-seg__opt, .il-switch) {
+  transition-duration: 120ms;
+  transition-timing-function: linear;
 }
+[data-motion='reduce'] :is(.il-btn:hover, .il-btn:active, .il-icon-btn:active, .il-card--clickable:hover) { transform: none; }
+[data-motion='reduce'] .il-toast { animation: il-fade 120ms linear; }
+@keyframes il-fade { from { opacity: 0; } to { opacity: 1; } }
