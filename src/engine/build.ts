@@ -1,6 +1,6 @@
 import type { Art } from './art';
 import { cutPuzzle } from './cut';
-import { boardSize, makeLayout, scatter } from './layout';
+import { boardSize, makeLayout, pile } from './layout';
 import { PuzzleStore } from './store';
 
 interface RoomShape { cols: number; rows: number; seed: number; rotation: boolean; edgesFirst: boolean }
@@ -12,7 +12,8 @@ export function buildPuzzle(art: Art, room: RoomShape) {
   return { cut, layout: makeLayout(cut) };
 }
 
+/** Where every piece starts: in a heap below the board, after the picture breaks. */
 export function freshRecords(art: Art, room: RoomShape) {
   const { cut, layout } = buildPuzzle(art, room);
-  return PuzzleStore.fresh(layout, scatter(cut, layout, { seed: room.seed, rotate: room.rotation, edgesFirst: room.edgesFirst }));
+  return PuzzleStore.fresh(layout, pile(cut, layout, { seed: room.seed, rotate: room.rotation }));
 }

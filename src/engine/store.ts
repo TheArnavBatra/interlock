@@ -218,6 +218,27 @@ export class PuzzleStore {
     return m.map((p) => p.idx);
   }
 
+  /** Move single loose pieces to new spots (the spread). Returns the moved indices. */
+  moveTo(spots: { idx: number; x: number; y: number }[]): number[] {
+    const moved: number[] = [];
+    for (const s of spots) {
+      const p = this.pieces[s.idx];
+      if (p.placed || this.members(p.group).length > 1) continue;
+      p.x = s.x;
+      p.y = s.y;
+      moved.push(s.idx);
+    }
+    this.emit();
+    return moved;
+  }
+
+  /** Single loose pieces, the ones a spread can move. */
+  singles(): number[] {
+    const size = new Map<number, number>();
+    for (const p of this.pieces) size.set(p.group, (size.get(p.group) ?? 0) + 1);
+    return this.pieces.filter((p) => !p.placed && size.get(p.group) === 1).map((p) => p.idx);
+  }
+
   /** Apply pieces that changed elsewhere (partner, database). */
   apply(records: PieceRecord[]) {
     for (const r of records) {
