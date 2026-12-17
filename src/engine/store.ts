@@ -13,6 +13,8 @@ export interface Piece {
   group: number;
   placed: boolean;
   placedBy: string | null;
+  /** When it went into the frame (ms since epoch), for the replay. */
+  placedAt?: number | null;
 }
 
 /** What travels and gets saved: positions as 0–1 of the table (spec §4). */
@@ -24,6 +26,7 @@ export interface PieceRecord {
   group: number;
   placed: boolean;
   placedBy: string | null;
+  placedAt?: number | null;
 }
 
 export interface DropResult {
@@ -176,7 +179,8 @@ export class PuzzleStore {
 
     // Whoever let go gets the credit for every piece that just went in (spec §3.6 stats).
     const newlyPlaced = this.pieces.filter((p) => p.placed && !wasPlaced.has(p.idx)).map((p) => p.idx);
-    for (const i of newlyPlaced) this.pieces[i].placedBy = by;
+    const now = Date.now();
+    for (const i of newlyPlaced) Object.assign(this.pieces[i], { placedBy: by, placedAt: now });
 
     const changed = this.pieces
       .filter((p) => before.get(p.idx) !== `${p.x},${p.y},${p.group},${p.placed}`)
