@@ -30,11 +30,6 @@
 .player-state--me { color: var(--me); }
 .player-state--them { color: var(--them); }
 
-.dots { display: inline-flex; gap: 3px; margin-left: 2px; }
-.dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--them); animation: dot 1.2s ease-in-out infinite; }
-.dots i:nth-child(2) { animation-delay: .15s; }
-.dots i:nth-child(3) { animation-delay: .3s; }
-@keyframes dot { 0%, 80%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
 
 .toggle-row { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 52px; }
 .toggle-row + .toggle-row { border-top: 1px solid var(--line); }
@@ -51,4 +46,8 @@
 @media (max-width: 767px) {
   .room-code { font-size: 40px; }
 }
-[data-motion='reduce'] .dots i { animation: none; opacity: .6; }
+
+/* Opening, missing or full room */
+.lobby-status { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-4); padding-top: var(--s-14); max-width: 560px; }
+.lobby-status .h1 { margin: 0; }
+.lobby-status .muted { margin: 0; }

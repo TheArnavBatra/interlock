@@ -208,3 +208,11 @@
 [data-motion='reduce'] :is(.il-btn:hover, .il-btn:active, .il-icon-btn:active, .il-card--clickable:hover) { transform: none; }
 [data-motion='reduce'] .il-toast { animation: il-fade 120ms linear; }
 @keyframes il-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* Pulsing dots: partner is joining or holding a piece */
+.dots { display: inline-flex; gap: 3px; margin-left: 2px; }
+.dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--them); animation: dot 1.2s ease-in-out infinite; }
+.dots i:nth-child(2) { animation-delay: .15s; }
+.dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes dot { 0%, 80%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
+[data-motion='reduce'] .dots i { animation: none; opacity: .6; }

@@ -1,18 +1,18 @@
 import { useEffect, useState } from 'react';
-import { Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { Avatar, Button, Card, Label, Segmented, Switch } from '../ui/components';
 import { Icon } from '../ui/Icon';
 import { TopNav } from '../ui/TopNav';
 import { SettingsDialog } from '../ui/SettingsDialog';
-import { galleryUrl } from '../puzzle/gallery';
+import { NameSheet } from '../ui/NameSheet';
+import { artUrl, loadArt } from '../engine/art';
+import { freshRecords } from '../engine/build';
 import { formatCode, isValidCode, normalizeCode, spokenCode } from '../lib/code';
-import {
-  ME, PARTNER, PIECE_OPTIONS, loadRoom, pieceOption, puzzleById, saveRoom, type MockRoom, type PieceCount,
-} from '../data/mock';
+import { PIECE_OPTIONS, pieceOption, puzzleById, type PieceCount } from '../data/mock';
+import { backend } from '../net';
+import { useRoom } from '../net/useRoom';
+import type { RoomInfo } from '../net/types';
 import './lobby.css';
-
-/** Mock only: how long until the partner "joins" a room you host. Realtime presence replaces this in step 5. */
-const MOCK_JOIN_DELAY = 4000;
 
 export function Lobby() {
   const params = useParams();
@@ -23,16 +23,68 @@ export function Lobby() {
 
 function LobbyRoom({ code }: { code: string }) {
   const navigate = useNavigate();
-  const [room, setRoom] = useState<MockRoom>(() => loadRoom(code));
-  const [partnerReady, setPartnerReady] = useState(!room.host);
-  const [copied, setCopied] = useState(false);
+  const play = () => navigate(`/r/${code}/play`, { replace: true });
+  const r = useRoom(code, { onEvent: (ev) => { if (ev.type === 'start') play(); } });
   const [settingsOpen, setSettingsOpen] = useState(false);
 
+  // Both players move to the table when the host starts (or on return to a running room).
   useEffect(() => {
-    if (partnerReady) return;
-    const t = window.setTimeout(() => setPartnerReady(true), MOCK_JOIN_DELAY);
-    return () => window.clearTimeout(t);
-  }, [partnerReady]);
+    if (r.room?.status === 'playing') play();
+    if (r.room?.status === 'finished') navigate(`/r/${code}/finish`, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [r.room?.status]);
+
+  if (r.state.phase === 'need-name') {
+    return (
+      <div className="il-root page">
+        <TopNav onSettings={() => setSettingsOpen(true)} />
+        <NameSheet open onDone={() => {}} onCancel={() => navigate('/')} />
+        <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      </div>
+    );
+  }
+  if (r.state.phase === 'error') return <RoomProblem error={r.state.error} code={code} />;
+  if (r.state.phase === 'joining' || !r.room) {
+    return (
+      <div className="il-root page">
+        <TopNav onSettings={() => setSettingsOpen(true)} />
+        <main className="lobby-status"><p className="muted" role="status">Opening room {formatCode(code)}…</p></main>
+      </div>
+    );
+  }
+  return <LobbyReady code={code} r={r} settingsOpen={settingsOpen} setSettingsOpen={setSettingsOpen} />;
+}
+
+/** Room missing, full, or the server can't be reached. */
+function RoomProblem({ error, code }: { error: 'room_not_found' | 'room_full' | 'offline'; code: string }) {
+  const text = {
+    room_not_found: { title: `There's no room ${formatCode(code)}`, body: 'Check the code with your partner, or create a new room.' },
+    room_full: { title: 'This room already has two players', body: 'Rooms are for two. Ask your partner for a new link, or start your own room.' },
+    offline: { title: "Interlock can't reach the server", body: 'Check your connection and reload the page.' },
+  }[error];
+  return (
+    <div className="il-root page">
+      <TopNav />
+      <main className="lobby-status">
+        <h1 className="h1">{text.title}</h1>
+        <p className="muted">{text.body}</p>
+        <Link className="il-btn il-btn--primary" to="/">Back to home</Link>
+      </main>
+    </div>
+  );
+}
+
+function LobbyReady({ code, r, settingsOpen, setSettingsOpen }: {
+  code: string;
+  r: ReturnType<typeof useRoom>;
+  settingsOpen: boolean;
+  setSettingsOpen: (v: boolean) => void;
+}) {
+  const room = r.room!;
+  const partnerReady = r.partnerOnline;
+  const partnerName = r.partner?.name ?? 'your partner';
+  const [copied, setCopied] = useState(false);
+  const [starting, setStarting] = useState(false);
 
   useEffect(() => {
     if (!copied) return;
@@ -43,12 +95,13 @@ function LobbyRoom({ code }: { code: string }) {
   const puzzle = puzzleById(room.puzzleId);
   const option = pieceOption(room.count);
   const link = `${window.location.host}/r/${code}`;
-  const readOnly = !room.host;
+  const readOnly = !r.isHost;
 
-  const change = (patch: Partial<MockRoom>) => {
+  const change = (patch: Partial<Pick<RoomInfo, 'cols' | 'rows' | 'rotation' | 'edgesFirst'>>) => {
     const next = { ...room, ...patch };
-    setRoom(next);
-    saveRoom(next);
+    next.count = next.cols * next.rows;
+    r.setRoom(next);
+    backend.updateRoom(room, patch);
   };
 
   const [copyFailed, setCopyFailed] = useState(false);
@@ -65,7 +118,12 @@ function LobbyRoom({ code }: { code: string }) {
     setCopyFailed(!ok);
   };
 
-  const start = () => navigate(`/r/${code}/play`);
+  const start = async () => {
+    setStarting(true);
+    const art = await loadArt(room.puzzleId);
+    await backend.startRoom(room, freshRecords(art, room));
+    r.send({ type: 'start' });
+  };
 
   return (
     <div className="il-root page">
@@ -77,7 +135,7 @@ function LobbyRoom({ code }: { code: string }) {
           <p className="muted lobby-sub">{room.count} pieces · {option.estimate}</p>
           <figure className="cut-preview">
             <div className="cut-frame">
-              <img src={galleryUrl(puzzle.id)} alt={`${puzzle.title}, the puzzle picture`} />
+              <img src={artUrl(puzzle.id)} alt={`${puzzle.title}, the puzzle picture`} />
               <svg
                 className="cut-lines"
                 viewBox={`0 0 ${option.cols} ${option.rows}`}
@@ -117,18 +175,18 @@ function LobbyRoom({ code }: { code: string }) {
             <Label as="h2">Players</Label>
             <ul className="players">
               <li className="player">
-                <Avatar name={ME.name} player="me" size={36} />
-                <span className="player-name">{ME.name}</span>
+                <Avatar name={r.name} player="me" size={36} />
+                <span className="player-name">{r.name} <span className="muted">(you)</span></span>
                 <span className="player-state player-state--me"><Icon name="check" />Ready</span>
               </li>
               <li className="player">
-                <Avatar name={PARTNER.name} player="them" size={36} />
-                <span className="player-name">{PARTNER.name}</span>
+                <Avatar name={r.partner?.name ?? '?'} player="them" size={36} />
+                <span className="player-name">{r.partner?.name ?? 'Your partner'}</span>
                 {partnerReady ? (
                   <span className="player-state player-state--them"><Icon name="check" />Ready</span>
                 ) : (
                   <span className="player-state">
-                    Joining<span className="dots" aria-hidden="true"><i /><i /><i /></span>
+                    {r.partner ? 'Away' : 'Joining'}<span className="dots" aria-hidden="true"><i /><i /><i /></span>
                   </span>
                 )}
               </li>
@@ -141,12 +199,12 @@ function LobbyRoom({ code }: { code: string }) {
               label="Number of pieces"
               options={PIECE_OPTIONS.map((o) => ({ value: o.count, label: String(o.count) }))}
               value={room.count}
-              onChange={(count) => change({ count: count as PieceCount })}
+              onChange={(count) => { const o = pieceOption(count as PieceCount); change({ cols: o.cols, rows: o.rows }); }}
               disabled={readOnly}
             />
             <div className="toggle-row">
               <span id="opt-rotate" className="toggle-title">Rotate pieces</span>
-              <Switch checked={room.rotate} onChange={(rotate) => change({ rotate })} labelledBy="opt-rotate" disabled={readOnly} />
+              <Switch checked={room.rotation} onChange={(rotation) => change({ rotation })} labelledBy="opt-rotate" disabled={readOnly} />
             </div>
             <div className="toggle-row">
               <span id="opt-edges" className="toggle-title">Sort edges first</span>
@@ -155,23 +213,23 @@ function LobbyRoom({ code }: { code: string }) {
           </Card>
 
           <footer className="lobby-footer">
-            {room.host ? (
+            {r.isHost ? (
               partnerReady ? (
-                <Button size="big" className="lobby-start" onClick={start}>Start puzzle</Button>
+                <Button size="big" className="lobby-start" onClick={start} disabled={starting}>Start puzzle</Button>
               ) : (
                 <>
-                  <p className="waiting" role="status">Waiting for {PARTNER.name} to join</p>
-                  <Button variant="secondary" onClick={start}>Start anyway</Button>
+                  <p className="waiting" role="status">Waiting for {partnerName} to join</p>
+                  <Button variant="secondary" onClick={start} disabled={starting}>Start anyway</Button>
                 </>
               )
             ) : (
-              <p className="waiting" role="status">Waiting for {PARTNER.name} to start</p>
+              <p className="waiting" role="status">Waiting for {r.partner?.name ?? 'the host'} to start</p>
             )}
           </footer>
         </div>
       </main>
 
-      <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} partnerName={r.partner?.name} />
     </div>
   );
 }
