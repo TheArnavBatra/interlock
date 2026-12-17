@@ -1,0 +1,212 @@
+/* Base components (spec §2). Every rule sets its own border/background/font so nothing leaks in. */
+
+.il-root {
+  font-family: var(--font-body);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  color: var(--ink);
+  background: var(--bg);
+}
+
+/* ---------- Buttons ---------- */
+.il-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  height: 48px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: var(--r-pill);
+  font: 600 15px/1 var(--font-body);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform var(--t-ui) var(--spring), background-color var(--t-ui) var(--ease-out);
+}
+.il-btn--hero { height: 54px; }
+.il-btn--big { height: 56px; }
+.il-btn--primary { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+.il-btn--secondary { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line); }
+.il-btn:hover { transform: translateY(-2px); }
+.il-btn:active { transform: scale(.96); }
+.il-btn:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+.il-btn svg { width: 18px; height: 18px; }
+
+.il-icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  color: var(--ink);
+  cursor: pointer;
+  transition: transform var(--t-ui) var(--spring);
+}
+.il-icon-btn:active { transform: scale(.9); }
+.il-icon-btn svg { width: 20px; height: 20px; }
+.il-icon-btn--me { color: var(--me); }
+
+/* ---------- Chip ---------- */
+.il-chip {
+  height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  color: var(--ink);
+  font: 500 14px/1 var(--font-body);
+  cursor: pointer;
+  transition: background-color var(--t-ui) var(--ease-out), color var(--t-ui) var(--ease-out);
+}
+.il-chip[aria-pressed='true'] { background: var(--ink); color: var(--bg); }
+
+/* ---------- Segmented control ---------- */
+.il-seg {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+}
+.il-seg__opt {
+  flex: 1;
+  height: 40px;
+  padding: 0 var(--s-4);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink-2);
+  font: 500 14px/1 var(--font-body);
+  cursor: pointer;
+  transition: background-color var(--t-ui) var(--ease-out), color var(--t-ui) var(--ease-out);
+}
+.il-seg__opt[aria-checked='true'] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgba(43,38,34,.12), 0 1px 1px rgba(43,38,34,.06);
+}
+.il-seg__opt:disabled { cursor: default; }
+
+/* ---------- Switch ---------- */
+.il-switch {
+  position: relative;
+  flex: none;
+  width: 52px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1.5px var(--line);
+  cursor: pointer;
+  transition: background-color var(--t-ui) var(--ease-out);
+}
+.il-switch__knob {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 1px 3px rgba(43,38,34,.3);
+  transition: transform var(--t-ui) var(--spring);
+}
+.il-switch[aria-checked='true'] { background: var(--me); box-shadow: none; }
+.il-switch[aria-checked='true'] .il-switch__knob { transform: translateX(20px); background: #fff; }
+.il-switch:disabled { cursor: default; opacity: .6; }
+
+/* ---------- Card ---------- */
+.il-card {
+  background: var(--surface);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-card);
+}
+.il-card--clickable {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform var(--t-ui) var(--spring);
+}
+.il-card--clickable:hover { transform: translateY(-3px); }
+
+/* ---------- Avatar ---------- */
+.il-avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  border-radius: 50%;
+  color: #fff;
+  font-family: var(--font-body);
+  font-weight: 600;
+  line-height: 1;
+  user-select: none;
+}
+.il-avatar--me { background: var(--me); }
+.il-avatar--them { background: var(--them); }
+.il-avatar-stack { display: inline-flex; }
+.il-avatar-stack .il-avatar { box-shadow: 0 0 0 2px var(--bg); }
+.il-avatar-stack .il-avatar + .il-avatar { margin-left: -8px; }
+
+/* ---------- Label ---------- */
+.il-label {
+  margin: 0;
+  font: 600 var(--fs-label)/1.3 var(--font-body);
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  color: var(--ink-2);
+}
+
+/* ---------- Toast ---------- */
+.il-toast-region {
+  position: absolute;
+  top: var(--s-4);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  pointer-events: none;
+}
+.il-toast {
+  padding: 10px 16px;
+  border-radius: var(--r-pill);
+  background: var(--ink);
+  color: var(--bg);
+  font: 500 var(--fs-small)/1.3 var(--font-body);
+  white-space: nowrap;
+  animation: il-toast-in var(--t-ui) var(--spring);
+}
+@keyframes il-toast-in {
+  from { opacity: 0; transform: translateY(-8px) scale(.96); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ---------- Logo ---------- */
+.il-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  font: 600 22px/1 var(--font-head);
+  color: var(--ink);
+  text-decoration: none;
+}
+.il-logo svg { width: 30px; height: 22px; }
+
+/* ---------- Reduced motion (spec §5): springs become 120ms fades, no scale or movement ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .il-btn, .il-icon-btn, .il-card--clickable, .il-switch__knob,
+  .il-chip, .il-seg__opt, .il-switch {
+    transition-duration: 120ms;
+    transition-timing-function: linear;
+  }
+  .il-btn:hover, .il-btn:active, .il-icon-btn:active, .il-card--clickable:hover { transform: none; }
+  .il-toast { animation: il-fade 120ms linear; }
+  @keyframes il-fade { from { opacity: 0; } to { opacity: 1; } }
+}

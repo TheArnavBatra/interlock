@@ -1,0 +1,57 @@
+/* Interlock — Paper Table design tokens (spec §1). Values are copied from the spec; change them there first. */
+:root {
+  /* Color */
+  --bg: #F3EDE3;          /* page background ("table") */
+  --surface: #FBF7F0;     /* cards, panels */
+  --surface-2: #EFE6D8;   /* chips, icon buttons, tracks */
+  --felt: #E9DFCF;        /* puzzle table area */
+  --ink: #2B2622;         /* main text, 13:1 on --bg */
+  --ink-2: #6B5F53;       /* secondary text, 5.3:1 on --bg */
+  --line: rgba(43,38,34,.14);
+  --accent: #B8561A;      /* primary buttons; white text 6.6:1 */
+  --on-accent: #FFFFFF;
+  --me: #B8561A;          /* local player (rust) */
+  --them: #2F6F66;        /* partner (teal); white text 5.7:1 */
+  --board-fill: rgba(251,247,240,.55);
+  --board-stroke: rgba(43,38,34,.25);
+  --seam: rgba(43,38,34,.22);   /* piece outline */
+
+  /* Type */
+  --font-head: 'Fraunces', Georgia, serif;   /* weights 500, 600; opsz 9..144 */
+  --font-body: 'Inter', system-ui, sans-serif; /* weights 400, 500, 600 */
+  --fs-display: 56px; --fs-h1: 36px; --fs-h2: 24px; --fs-h3: 19px;
+  --fs-body: 15px; --fs-small: 13px; --fs-label: 12px; /* label: 600, uppercase, .08em tracking */
+  --lh-tight: 1.05; --lh-body: 1.5;
+
+  /* Spacing (4px base) */
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 24px; --s-8: 32px; --s-10: 40px; --s-14: 56px;
+
+  /* Radius */
+  --r-card: 18px; --r-small: 12px; --r-pill: 999px;
+
+  /* Shadow */
+  --shadow-card: 0 1px 0 rgba(43,38,34,.06), 0 10px 30px -12px rgba(60,40,20,.25);
+  --shadow-piece: drop-shadow(0 2px 2px rgba(60,40,20,.28));
+  --shadow-piece-lifted: drop-shadow(0 16px 14px rgba(60,40,20,.30));
+
+  /* Motion */
+  --spring: cubic-bezier(.3, 1.4, .6, 1);   /* CSS stand-in for a spring with bounce ~0.2 */
+  --ease-out: cubic-bezier(.2, .8, .3, 1);
+  --t-press: 180ms; --t-snap: 260ms; --t-ui: 220ms;
+}
+
+/* Table texture (spec §1) */
+.felt {
+  background-color: var(--felt);
+  background-image: radial-gradient(rgba(43,38,34,.05) 1px, transparent 1px);
+  background-size: 6px 6px;
+}
+
+/* Focus ring (spec §2) */
+:focus-visible { outline: 3px solid var(--me); outline-offset: 2px; }
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
