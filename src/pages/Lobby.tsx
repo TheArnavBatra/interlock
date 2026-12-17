@@ -118,12 +118,12 @@ function LobbyRoom({ code }: { code: string }) {
             <ul className="players">
               <li className="player">
                 <Avatar name={ME.name} player="me" size={36} />
-                <span className="player-name">{ME.name}{room.host ? ' (host)' : ''}</span>
+                <span className="player-name">{ME.name}</span>
                 <span className="player-state player-state--me"><Icon name="check" />Ready</span>
               </li>
               <li className="player">
                 <Avatar name={PARTNER.name} player="them" size={36} />
-                <span className="player-name">{PARTNER.name}{room.host ? '' : ' (host)'}</span>
+                <span className="player-name">{PARTNER.name}</span>
                 {partnerReady ? (
                   <span className="player-state player-state--them"><Icon name="check" />Ready</span>
                 ) : (
@@ -137,7 +137,6 @@ function LobbyRoom({ code }: { code: string }) {
 
           <Card className="lobby-card">
             <Label as="h2">Pieces</Label>
-            {readOnly && <p className="muted lobby-help">{PARTNER.name} is the host and picks these.</p>}
             <Segmented
               label="Number of pieces"
               options={PIECE_OPTIONS.map((o) => ({ value: o.count, label: String(o.count) }))}
