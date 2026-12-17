@@ -1,6 +1,6 @@
 import {
   forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState,
-  useSyncExternalStore, type CSSProperties, type KeyboardEvent, type PointerEvent as RPointerEvent,
+  useSyncExternalStore, type CSSProperties, type KeyboardEvent, type PointerEvent as RPointerEvent, type ReactNode,
 } from 'react';
 import type { DropResult, PuzzleStore } from '../engine/store';
 import type { Sprite } from '../engine/sprites';
@@ -34,6 +34,10 @@ export interface BoardHandle {
   /** Screen point → table point, for pings and cursors. */
   toTable(clientX: number, clientY: number): { x: number; y: number };
   fit(): void;
+  /** Drop a pickup the database refused (partner got there first); the piece stays put. */
+  cancel(group: number): void;
+  /** Table units per screen pixel, so overlays keep their on-screen size at any zoom. */
+  unitsPerPx(): number;
 }
 
 interface Props {
@@ -58,6 +62,8 @@ interface Props {
   onRelease?: (group: number) => void;
   onPointerTable?: (x: number, y: number) => void;
   onHoldTable?: (x: number, y: number) => void;
+  /** Overlays in table units, drawn above the pieces: cursors, pings, reactions. */
+  children?: ReactNode;
 }
 
 type Drag =
@@ -135,6 +141,14 @@ export const Board = forwardRef<BoardHandle, Props>(function Board(props, ref) {
     settle: (s) => setSettle({ ...s, key: ++settleKey.current }),
     toTable,
     fit,
+    unitsPerPx: () => 1 / (svgRef.current?.getScreenCTM()?.a || 1),
+    cancel: (group) => {
+      const d = drag.current;
+      if (d?.kind === 'piece' && d.group === group) {
+        drag.current = null;
+        setLifted(null);
+      }
+    },
   }), [toTable, fit]);
 
   // Groups → member lists for this version.
@@ -297,7 +311,7 @@ export const Board = forwardRef<BoardHandle, Props>(function Board(props, ref) {
     return (
       <g
         key={idx}
-        data-idx={p.placed || isDim || heldByPartner ? undefined : idx}
+        data-idx={p.placed || isDim ? undefined : idx}
         className={`piece${p.placed ? ' is-placed' : ''}${isDim ? ' is-dim' : ''}${extraClass}`}
         transform={`translate(${p.x} ${p.y})${rot}`}
         role="button"
@@ -341,7 +355,7 @@ export const Board = forwardRef<BoardHandle, Props>(function Board(props, ref) {
       <g className="layer-loose">{looseGroups.map((g) => groupPieces(g))}</g>
 
       {remote && (
-        <g transform={`translate(${remote.dx} ${remote.dy})`} className="layer-remote">
+        <g style={{ transform: `translate(${remote.dx}px, ${remote.dy}px)` }} className="layer-remote">
           <g className="lift-inner is-up">{groupPieces(remote.group, ' is-held-them')}</g>
         </g>
       )}
@@ -364,6 +378,8 @@ export const Board = forwardRef<BoardHandle, Props>(function Board(props, ref) {
           </g>
         </g>
       )}
+
+      <g className="layer-overlay">{props.children}</g>
     </svg>
   );
 });

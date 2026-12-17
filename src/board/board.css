@@ -45,7 +45,9 @@
 .lift-inner.is-up { animation: none; transform: scale(1.06); transform-box: fill-box; transform-origin: center; }
 .is-held-me .piece-outline { stroke: var(--me); stroke-width: 3px; }
 .is-held-them .piece-outline { stroke: var(--them); stroke-width: 3px; }
-.layer-remote { pointer-events: none; transition: transform 80ms linear; }
+.layer-remote { transition: transform 60ms linear; }
+.layer-remote .piece[data-idx] { cursor: not-allowed; }
+.layer-overlay { pointer-events: none; }
 @keyframes piece-lift { from { transform: scale(1); } to { transform: scale(1.06); } }
 
 /* Settle: ease into the slot with a small overshoot, flash the outline (260ms spring).
@@ -71,3 +73,38 @@
 [data-motion='reduce'] .layer-settle,
 [data-motion='reduce'] .layer-settle:not(.flash-me):not(.flash-them) { animation: settle-fade 120ms linear; }
 @keyframes settle-fade { from { opacity: .6; } to { opacity: 1; } }
+
+/* Partner cursor (spec §5) */
+.partner-cursor { transition: opacity var(--t-ui) var(--ease-out); }
+.cursor-arrow { fill: var(--them); stroke: #fff; stroke-width: 1.5px; stroke-linejoin: round; }
+.cursor-pill { fill: var(--them); }
+.cursor-name { fill: #fff; font: 600 13px var(--font-body); }
+
+/* Pings: 80px ring grows 0.3 → 1.6 and fades over 1.3s */
+.fx-ping {
+  fill: none;
+  stroke-width: 3px;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fx-ping 1.3s var(--ease-out) forwards;
+}
+.fx-ping.fx-me { stroke: var(--me); }
+.fx-ping.fx-them { stroke: var(--them); }
+@keyframes fx-ping { from { transform: scale(.3); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
+
+/* Reactions: 44px bubble pops 0.6 → 1.15 → 1 and rises 46px while fading over 1.6s */
+.fx-react { animation: fx-react 1.6s var(--ease-out) forwards; }
+.fx-react circle { fill: var(--me); }
+.fx-react.fx-them circle { fill: var(--them); }
+.fx-react svg { color: #fff; }
+@keyframes fx-react {
+  0% { transform: translateY(0) scale(.6); opacity: 0; }
+  12% { transform: translateY(-4px) scale(1.15); opacity: 1; }
+  24% { transform: translateY(-8px) scale(1); opacity: 1; }
+  100% { transform: translateY(-46px) scale(1); opacity: 0; }
+}
+
+/* Reduced motion: pings and reactions appear and fade without moving */
+[data-motion='reduce'] .fx-ping { animation: fx-fade 1.3s linear forwards; transform: scale(1); }
+[data-motion='reduce'] .fx-react { animation: fx-fade 1.6s linear forwards; }
+@keyframes fx-fade { 0%, 60% { opacity: 1; } 100% { opacity: 0; } }
