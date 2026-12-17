@@ -155,6 +155,148 @@ function cityLights(ctx: CanvasRenderingContext2D, w: number, h: number) {
   ctx.fill();
 }
 
+function harbourDusk(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  const rng = mulberry32(55);
+  const sky = ctx.createLinearGradient(0, 0, 0, h * 0.55);
+  sky.addColorStop(0, '#e7a77c');
+  sky.addColorStop(1, '#f3d3a8');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, h * 0.55);
+  ctx.fillStyle = '#f9e6b8';
+  ctx.beginPath();
+  ctx.arc(w * 0.7, h * 0.34, h * 0.08, 0, Math.PI * 2);
+  ctx.fill();
+  // far hills
+  ctx.fillStyle = '#b98a7a';
+  ctx.beginPath();
+  ctx.moveTo(0, h * 0.55);
+  for (let x = 0; x <= w; x += 30) ctx.lineTo(x, h * (0.47 + Math.sin(x / 210) * 0.03));
+  ctx.lineTo(w, h * 0.55);
+  ctx.fill();
+  // water with watercolour strokes
+  const sea = ctx.createLinearGradient(0, h * 0.55, 0, h);
+  sea.addColorStop(0, '#6f8f93');
+  sea.addColorStop(1, '#2c5559');
+  ctx.fillStyle = sea;
+  ctx.fillRect(0, h * 0.55, w, h * 0.45);
+  for (let i = 0; i < 260; i++) {
+    const y = h * 0.56 + rng() * h * 0.44;
+    ctx.fillStyle = rng() < 0.3 ? 'rgba(249,230,184,0.35)' : 'rgba(255,255,255,0.08)';
+    ctx.fillRect(rng() * w, y, 40 + rng() * 160, 3 + rng() * 4);
+  }
+  // boats
+  for (let i = 0; i < 6; i++) {
+    const x = w * (0.08 + i * 0.15 + rng() * 0.05), y = h * (0.6 + rng() * 0.25), s = 0.6 + rng() * 0.7;
+    ctx.fillStyle = ['#8e3b2e', '#1f3b3f', '#c9824f'][i % 3];
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + 140 * s, y);
+    ctx.lineTo(x + 115 * s, y + 30 * s);
+    ctx.lineTo(x + 25 * s, y + 30 * s);
+    ctx.fill();
+    ctx.fillStyle = '#2b2622';
+    ctx.fillRect(x + 66 * s, y - 120 * s, 5 * s, 120 * s);
+    ctx.fillStyle = 'rgba(251,247,240,0.9)';
+    ctx.beginPath();
+    ctx.moveTo(x + 72 * s, y - 115 * s);
+    ctx.lineTo(x + 72 * s, y - 10 * s);
+    ctx.lineTo(x + 130 * s, y - 10 * s);
+    ctx.fill();
+  }
+}
+
+function paperQuilt(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  const rng = mulberry32(66);
+  const palette = ['#b8561a', '#2f6f66', '#e9c46a', '#f3ede3', '#6b5f53', '#d98e73', '#8ab17d', '#3d405b'];
+  const n = 12, s = w / n;
+  for (let j = 0; j * s < h; j++) {
+    for (let i = 0; i < n; i++) {
+      const x = i * s, y = j * s;
+      const a = palette[Math.floor(rng() * palette.length)];
+      const b = palette[Math.floor(rng() * palette.length)];
+      ctx.fillStyle = a;
+      ctx.fillRect(x, y, s, s);
+      ctx.fillStyle = b;
+      ctx.beginPath();
+      const k = Math.floor(rng() * 4);
+      const corners: [number, number][] = [[x, y], [x + s, y], [x + s, y + s], [x, y + s]];
+      ctx.moveTo(...corners[k]);
+      ctx.lineTo(...corners[(k + 1) % 4]);
+      ctx.lineTo(...corners[(k + 2) % 4]);
+      ctx.fill();
+      if (rng() < 0.3) {
+        ctx.fillStyle = palette[Math.floor(rng() * palette.length)];
+        ctx.beginPath();
+        ctx.arc(x + s / 2, y + s / 2, s * 0.22, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+  ctx.strokeStyle = 'rgba(43,38,34,0.25)';
+  ctx.lineWidth = 3;
+  ctx.setLineDash([10, 8]);
+  for (let i = 1; i < n; i++) {
+    ctx.beginPath(); ctx.moveTo(i * s, 0); ctx.lineTo(i * s, h); ctx.stroke();
+  }
+  for (let j = 1; j * s < h; j++) {
+    ctx.beginPath(); ctx.moveTo(0, j * s); ctx.lineTo(w, j * s); ctx.stroke();
+  }
+}
+
+function lemonGrove(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  const rng = mulberry32(77);
+  ctx.fillStyle = '#2f5d3a';
+  ctx.fillRect(0, 0, w, h);
+  const greens = ['#3f7a48', '#5a9a52', '#2a5233', '#77b06a'];
+  for (let i = 0; i < 420; i++) {
+    ctx.fillStyle = greens[Math.floor(rng() * greens.length)];
+    ctx.beginPath();
+    ctx.ellipse(rng() * w, rng() * h, 30 + rng() * 40, 12 + rng() * 10, rng() * Math.PI, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  for (let i = 0; i < 55; i++) {
+    const x = rng() * w, y = rng() * h, r = 30 + rng() * 25;
+    ctx.fillStyle = rng() < 0.8 ? '#f2c94c' : '#e9a23b';
+    ctx.beginPath();
+    ctx.ellipse(x, y, r * 1.2, r, rng() * 0.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    ctx.beginPath();
+    ctx.ellipse(x - r * 0.4, y - r * 0.35, r * 0.3, r * 0.18, -0.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function tidePools(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  const rng = mulberry32(88);
+  ctx.fillStyle = '#c9b79c';
+  ctx.fillRect(0, 0, w, h);
+  for (let i = 0; i < 26; i++) {
+    const x = rng() * w, y = rng() * h, r = 70 + rng() * 140;
+    ctx.fillStyle = ['#7d6b5d', '#8f7f6f', '#5e5248'][i % 3];
+    ctx.beginPath();
+    ctx.ellipse(x, y, r * 1.3, r, rng() * Math.PI, 0, Math.PI * 2);
+    ctx.fill();
+    const pool = ctx.createRadialGradient(x, y, 5, x, y, r * 0.8);
+    pool.addColorStop(0, '#2f6f66');
+    pool.addColorStop(1, '#7fb3a8');
+    ctx.fillStyle = pool;
+    ctx.beginPath();
+    ctx.ellipse(x, y, r * 0.9, r * 0.6, rng() * Math.PI, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  for (let i = 0; i < 30; i++) {
+    const x = rng() * w, y = rng() * h, r = 18 + rng() * 22, rot = rng() * Math.PI;
+    ctx.fillStyle = ['#e07a5f', '#b8561a', '#f2cc8f', '#9b5de5'][i % 4];
+    ctx.beginPath();
+    for (let k = 0; k < 10; k++) {
+      const a = rot + (k / 10) * Math.PI * 2, rr = k % 2 ? r * 0.45 : r;
+      ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+    }
+    ctx.fill();
+  }
+}
+
 function shade(hex: string, amt: number): string {
   const n = parseInt(hex.slice(1), 16);
   const f = (c: number) => Math.max(0, Math.min(255, Math.round(c * (1 + amt))));
@@ -166,7 +308,23 @@ export const GALLERY: GalleryItem[] = [
   { id: 'stained-glass', name: 'Stained glass', draw: stainedGlass },
   { id: 'night-garden', name: 'Night garden', draw: nightGarden },
   { id: 'city-lights', name: 'City lights', draw: cityLights },
+  { id: 'harbour-dusk', name: 'Harbour at dusk', draw: harbourDusk },
+  { id: 'paper-quilt', name: 'Paper quilt', draw: paperQuilt },
+  { id: 'lemon-grove', name: 'Lemon grove', draw: lemonGrove },
+  { id: 'tide-pools', name: 'Tide pools', draw: tidePools },
 ];
+
+const urls = new Map<string, string>();
+
+/** JPEG data URL of a gallery picture, for <img> previews. */
+export function galleryUrl(id: string): string {
+  let url = urls.get(id);
+  if (!url) {
+    url = galleryImage(id).toDataURL('image/jpeg', 0.82);
+    urls.set(id, url);
+  }
+  return url;
+}
 
 const cache = new Map<string, HTMLCanvasElement>();
 
