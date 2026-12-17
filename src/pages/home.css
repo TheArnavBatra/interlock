@@ -1,0 +1,95 @@
+/* Home (spec §3.1) */
+/* ---------- Home hero ---------- */
+.hero {
+  display: grid;
+  grid-template-columns: minmax(400px, 1fr) minmax(0, 600px);
+  gap: var(--s-14);
+  align-items: center;
+  padding: var(--s-14) 0;
+}
+.display {
+  margin: var(--s-4) 0 var(--s-5);
+  font: 600 var(--fs-display)/var(--lh-tight) var(--font-head);
+  letter-spacing: -0.01em;
+  max-width: 14ch;
+}
+.hero-body { margin: 0 0 var(--s-8); font-size: 18px; line-height: var(--lh-body); color: var(--ink-2); max-width: 34em; }
+.hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-4); }
+.join { display: flex; gap: var(--s-2); }
+.join-input {
+  height: 54px;
+  width: 160px;
+  padding: 0 var(--s-4);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1.5px var(--line);
+  color: var(--ink);
+  font: 600 16px/1 var(--font-body);
+  text-transform: uppercase;
+  letter-spacing: .12em;
+}
+.join-input::placeholder { color: var(--ink-2); letter-spacing: .04em; text-transform: none; font-weight: 500; }
+.join-input[aria-invalid='true'] { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.join-error { margin: var(--s-3) 0 0; color: var(--accent); font-size: var(--fs-small); font-weight: 500; }
+
+.continue { overflow: hidden; width: 100%; max-width: 600px; justify-self: end; }
+.continue-art { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; }
+.continue-body { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); padding: var(--s-6); }
+.continue-body .il-btn { margin-top: var(--s-3); }
+.continue-title { margin: var(--s-1) 0 0; font: 600 var(--fs-h2)/1.2 var(--font-head); }
+.presence-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: 4px 12px 4px 4px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  font-size: var(--fs-small);
+  font-weight: 500;
+}
+
+/* ---------- Library ---------- */
+.library-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-4); margin-bottom: var(--s-6); }
+.chips { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--s-6);
+}
+.puzzle-card { overflow: hidden; height: 100%; }
+.puzzle-art { position: relative; height: 150px; }
+.puzzle-art img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.today-pill {
+  position: absolute;
+  top: var(--s-3);
+  left: var(--s-3);
+  padding: 4px 10px;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--fs-label);
+  font-weight: 600;
+}
+.puzzle-meta { padding: var(--s-4) var(--s-4) var(--s-5); }
+.puzzle-title { margin: 0 0 var(--s-1); font: 600 var(--fs-h3)/1.2 var(--font-head); }
+.empty { margin: 0; padding: var(--s-10) 0; color: var(--ink-2); }
+
+@media (max-width: 1023px) {
+  .hero { grid-template-columns: 1fr; gap: var(--s-10); padding: var(--s-8) 0 var(--s-10); }
+  .continue { justify-self: stretch; max-width: none; }
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-4); }
+}
+@media (max-width: 767px) {
+  .display { font-size: 40px; }
+  .hero-body { font-size: 16px; }
+  .hero-actions, .join { width: 100%; }
+  .hero-actions > .il-btn { width: 100%; }
+  .join-input { flex: 1; width: auto; min-width: 0; }
+}
+@media (max-width: 479px) {
+  .grid { grid-template-columns: 1fr; }
+}
