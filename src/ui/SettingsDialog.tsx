@@ -1,11 +1,11 @@
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { IconButton, Label, Segmented, Switch } from './components';
 import { useSettings, type Settings } from '../settings';
-import { PARTNER } from '../data/mock';
+import { getName, setName } from '../net/identity';
 import './settings.css';
 
 /** Settings (spec §3.5): modal on desktop, bottom sheet on phone (same <dialog>, styled by width). */
-export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function SettingsDialog({ open, onClose, partnerName }: { open: boolean; onClose: () => void; partnerName?: string | null }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [s, update] = useSettings();
 
@@ -28,6 +28,10 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
           <h2 id="settings-title" className="settings-title">Settings</h2>
           <IconButton icon="close" label="Close settings" onClick={onClose} />
         </div>
+
+        <Group title="You">
+          <NameRow />
+        </Group>
 
         <Group title="Feel">
           <Row k="sound" title="Sound" sub="Soft clicks when pieces snap" s={s} update={update} />
@@ -52,7 +56,7 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
         </Group>
 
         <Group title="Together">
-          <Row k="partnerCursor" title={`Show ${PARTNER.name}'s cursor`} s={s} update={update} />
+          <Row k="partnerCursor" title={partnerName ? `Show ${partnerName}'s cursor` : "Show your partner's cursor"} s={s} update={update} />
           <Row k="pings" title="Pings and reactions" s={s} update={update} />
         </Group>
 
@@ -61,6 +65,29 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
         </Group>
       </div>
     </dialog>
+  );
+}
+
+/** The name your partner sees; saved when you leave the field. */
+function NameRow() {
+  const id = useId();
+  const [value, setValue] = useState(getName);
+  const save = () => { if (value.trim()) setName(value); else setValue(getName()); };
+  return (
+    <div className="settings-row">
+      <label className="settings-row-title" htmlFor={id}>Name</label>
+      <input
+        id={id}
+        className="settings-name"
+        value={value}
+        maxLength={24}
+        autoComplete="nickname"
+        placeholder="Your name"
+        onChange={(e) => setValue(e.target.value)}
+        onBlur={save}
+        onKeyDown={(e) => { if (e.key === 'Enter') save(); }}
+      />
+    </div>
   );
 }
 

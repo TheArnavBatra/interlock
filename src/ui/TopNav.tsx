@@ -1,10 +1,11 @@
 import { Link } from 'react-router-dom';
 import { Avatar, IconButton, Logo } from './components';
 import './nav.css';
-import { ME } from '../data/mock';
+import { useName } from '../net/identity';
 
 /** Top nav (spec §3.1): logo, Library / Daily, settings, your avatar. Friends waits for its own spec. */
-export function TopNav({ active, onSettings }: { active?: 'library' | 'daily'; onSettings: () => void }) {
+export function TopNav({ active, onSettings }: { active?: 'library' | 'daily'; onSettings?: () => void }) {
+  const name = useName();
   const links = [
     { id: 'library', label: 'Library', href: '/#library' },
     { id: 'daily', label: 'Daily', href: '/#daily' },
@@ -22,8 +23,8 @@ export function TopNav({ active, onSettings }: { active?: 'library' | 'daily'; o
         ))}
       </nav>
       <div className="nav-right">
-        <IconButton icon="settings" label="Settings" onClick={onSettings} />
-        <Avatar name={ME.name} player="me" size={32} />
+        {onSettings && <IconButton icon="settings" label="Settings" onClick={onSettings} />}
+        <Avatar name={name || 'You'} player="me" size={32} />
       </div>
     </header>
   );

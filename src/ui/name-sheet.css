@@ -1,0 +1,36 @@
+/* Name sheet: same shell as Settings — modal on desktop, bottom sheet on phone. */
+.name-sheet {
+  width: min(440px, calc(100% - 32px));
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-card);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-card);
+  font-family: var(--font-body);
+}
+.name-sheet::backdrop { background: rgba(43,38,34,.35); }
+.name-sheet[open] { animation: settings-in var(--t-ui) var(--ease-out); }
+.name-sheet-inner { display: flex; flex-direction: column; gap: var(--s-3); padding: var(--s-6); }
+.name-sheet-title { margin: 0; font: 600 var(--fs-h2)/1.2 var(--font-head); }
+.name-sheet .muted { margin: 0; }
+.name-input {
+  height: 54px;
+  padding: 0 var(--s-4);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1.5px var(--line);
+  color: var(--ink);
+  font: 500 16px var(--font-body);
+}
+.name-input::placeholder { color: var(--ink-2); }
+.name-input[aria-invalid] { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.name-error { margin: 0; color: var(--accent); font-size: var(--fs-small); font-weight: 500; }
+.name-actions { display: flex; justify-content: flex-end; gap: var(--s-2); margin-top: var(--s-2); }
+
+@media (max-width: 767px) {
+  .name-sheet { width: 100%; max-width: 100%; margin: auto 0 0; border-radius: var(--r-card) var(--r-card) 0 0; }
+  .name-actions .il-btn { flex: 1; }
+}
+[data-motion='reduce'] .name-sheet[open] { animation: il-fade 120ms linear; }
