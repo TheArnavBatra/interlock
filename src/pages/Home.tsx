@@ -5,6 +5,8 @@ import { Icon } from '../ui/Icon';
 import { TopNav } from '../ui/TopNav';
 import { SettingsDialog } from '../ui/SettingsDialog';
 import { NameSheet } from '../ui/NameSheet';
+import { ResumeDialog } from '../ui/ResumeDialog';
+import type { MyRoom } from '../net/types';
 import { artUrl } from '../engine/art';
 import { isValidCode, normalizeCode } from '../lib/code';
 import { downscale, myUploads, rememberUpload } from '../lib/photo';
@@ -48,15 +50,27 @@ export function Home() {
   const toast = useToast();
   const [askName, setAskName] = useState<string | null>(null); // puzzle waiting on a name
   const [busy, setBusy] = useState(false);
+  // Unfinished rooms with the picture you just picked: offer those first.
+  const [going, setGoing] = useState<{ puzzleId: string; rooms: MyRoom[] } | null>(null);
   const [recent, setRecent] = useState<RecentRoom | null>(null);
   const [uploads, setUploads] = useState(myUploads);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => { backend.recentRoom().then(setRecent).catch(() => {}); }, []);
 
-  const createRoom = async (puzzleId: string = DAILY.id) => {
+  const createRoom = async (puzzleId: string = DAILY.id, fresh = false) => {
     if (!getName()) { setAskName(puzzleId); return; }
     setBusy(true);
+    if (!fresh) {
+      // Any piece count counts: it's the same picture.
+      const mine = await backend.myRooms().catch(() => [] as MyRoom[]);
+      const same = mine.filter((r) => r.puzzleId === puzzleId && r.status !== 'finished');
+      if (same.length) {
+        setGoing({ puzzleId, rooms: same });
+        setBusy(false);
+        return;
+      }
+    }
     try {
       const o = pieceOption(120);
       const room = await backend.createRoom({ puzzleId, cols: o.cols, rows: o.rows, rotation: false, edgesFirst: true }, getName());
@@ -216,6 +230,15 @@ export function Home() {
         open={askName !== null}
         onDone={() => { const id = askName!; setAskName(null); createRoom(id); }}
         onCancel={() => setAskName(null)}
+      />
+      <ResumeDialog
+        open={going !== null}
+        title={going ? puzzleById(going.puzzleId).title : ''}
+        rooms={going?.rooms ?? []}
+        busy={busy}
+        onResume={(r) => navigate(`/r/${r.code}`)}
+        onStartNew={async () => { const id = going!.puzzleId; await createRoom(id, true); setGoing(null); }}
+        onCancel={() => setGoing(null)}
       />
       <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </div>
