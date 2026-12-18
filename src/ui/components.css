@@ -231,3 +231,6 @@
     bottom: calc((100% - 44px) / 2);
   }
 }
+
+/* A private photo still loading: keeps the picture's box. */
+.art-loading { display: block; width: 100%; height: 100%; background: var(--surface-2); }

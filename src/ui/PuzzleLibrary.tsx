@@ -2,11 +2,10 @@ import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { Card, Chip } from './components';
 import { Icon } from './Icon';
 import { PhotoNameSheet, type PhotoNameError } from './PhotoNameSheet';
-import { artUrl } from '../engine/art';
 import { downscale, type CropRect } from '../lib/photo';
 import { PUZZLES, puzzleById, type Puzzle } from '../data/library';
 import { backend, isLocalMode, type MyPhoto } from '../net';
-import { rememberPhotoTitles } from '../net/photos';
+import { ArtImg, rememberPhotoTitles } from '../net/photos';
 import './puzzle-library.css';
 
 const FILTERS = ['All', 'Quick', 'under 20 min', 'Your photos'] as const;
@@ -124,7 +123,7 @@ export function PuzzleLibrary({ titleId, title, titleAs: Title = 'h2', intro, on
                   aria-current={isCurrent || undefined}
                 >
                   <div className="puzzle-art">
-                    <img src={artUrl(p.id)} alt="" />
+                    <ArtImg id={p.id} alt="" />
                     {p.daily && <span className="today-pill">Today</span>}
                     {isCurrent && <span className="today-pill current-pill">In this room</span>}
                   </div>

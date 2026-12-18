@@ -8,11 +8,10 @@ import { SettingsDialog } from '../ui/SettingsDialog';
 import { RemovePartner } from '../ui/RemovePartner';
 import { backend } from '../net';
 import type { MyRoom } from '../net/types';
-import { artUrl } from '../engine/art';
 import { lastPlayedPhrase } from '../lib/when';
 import { getName } from '../net/identity';
 import './my-puzzles.css';
-import { usePuzzle } from '../net/photos';
+import { ArtImg, usePuzzle } from '../net/photos';
 
 /** Every room you're in: pick up an unfinished one, or look back at a finished one. */
 export function MyPuzzles() {
@@ -103,7 +102,7 @@ function RoomCard({ room, action, onOpen, onRemoved, onGone }: {
   return (
     <Card className="mine-card">
       <div className="mine-art-wrap">
-        <img className="mine-art" src={artUrl(puzzle.id)} alt="" />
+        <ArtImg className="mine-art" id={puzzle.id} alt="" />
         {onGone && <RemovePuzzle room={room} title={puzzle.title} onGone={onGone} />}
       </div>
       <div className="mine-body">

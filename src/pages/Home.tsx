@@ -4,10 +4,9 @@ import { Avatar, Button, Card, Label, ToastRegion, useToast } from '../ui/compon
 import { Icon } from '../ui/Icon';
 import { TopNav } from '../ui/TopNav';
 import { SettingsDialog } from '../ui/SettingsDialog';
-import { usePuzzle } from '../net/photos';
+import { ArtImg, usePuzzle } from '../net/photos';
 import { PuzzleLibrary } from '../ui/PuzzleLibrary';
 import { useCreateRoom } from './useCreateRoom';
-import { artUrl } from '../engine/art';
 import { isValidCode, normalizeCode } from '../lib/code';
 import { backend, type RecentRoom } from '../net';
 import './home.css';
@@ -97,7 +96,7 @@ export function Home() {
 
           {recent && continuePuzzle && (
             <Card className="continue">
-              <img className="continue-art" src={artUrl(continuePuzzle.id)} alt="" />
+              <ArtImg className="continue-art" id={continuePuzzle.id} alt="" />
               <div className="continue-body">
                 {recent.partnerName && (
                   <span className="presence-pill">

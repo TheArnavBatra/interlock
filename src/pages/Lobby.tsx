@@ -6,7 +6,7 @@ import { TopNav } from '../ui/TopNav';
 import { SettingsDialog } from '../ui/SettingsDialog';
 import { NameSheet } from '../ui/NameSheet';
 import { RemovePartner } from '../ui/RemovePartner';
-import { artUrl, loadArt } from '../engine/art';
+import { loadArt } from '../engine/art';
 import { orientGrid } from '../engine/build';
 import { freshRecords } from '../engine/build';
 import { formatCode, isValidCode, normalizeCode, spokenCode } from '../lib/code';
@@ -16,7 +16,7 @@ import { unlockAudio } from '../lib/feedback';
 import { useRoom } from '../net/useRoom';
 import type { RoomInfo } from '../net/types';
 import './lobby.css';
-import { usePuzzle } from '../net/photos';
+import { ArtImg, usePuzzle } from '../net/photos';
 
 export function Lobby() {
   const params = useParams();
@@ -165,7 +165,7 @@ function LobbyReady({ code, r, settingsOpen, setSettingsOpen, onStarted }: {
           <p className="muted lobby-sub">{room.count} pieces · {option.estimate}</p>
           <figure className="cut-preview">
             <div className="cut-frame">
-              <img src={artUrl(puzzle.id)} alt={`${puzzle.title}, the puzzle picture`} />
+              <ArtImg id={puzzle.id} alt={`${puzzle.title}, the puzzle picture`} />
               <svg
                 className="cut-lines"
                 viewBox={`0 0 ${option.cols} ${option.rows}`}

@@ -2,6 +2,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { PieceRecord } from '../engine/store';
 import type { Backend, GuideMode, PlayerRow, Presence, RoomChannel, RoomEvent, RoomInfo } from './types';
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from './mode';
+import { setUploadFetcher } from '../engine/art';
 
 /** Supabase backend (spec §7): anonymous auth, RLS tables, claim RPC, one realtime channel per room. */
 
@@ -62,6 +63,17 @@ async function rpcRoom(fn: string, args: Record<string, unknown>): Promise<RoomI
   fail(error);
   return toRoom(data as RoomRow);
 }
+
+// Photos are private (migration 0011): fetch one as the signed-in player, which the
+// storage rules allow for its owner and for players in a room that uses it.
+setUploadFetcher(async (stored) => {
+  const path = stored.split('/puzzle-images/')[1];
+  if (!path) return stored;
+  await ensureUser();
+  const { data, error } = await sb().storage.from('puzzle-images').download(decodeURIComponent(path));
+  if (error || !data) throw error ?? new Error('art_failed');
+  return URL.createObjectURL(data);
+});
 
 export const supabaseBackend: Backend = {
   mode: 'supabase',

@@ -11,10 +11,41 @@ export interface Art {
 export const isUpload = (puzzleId: string) => puzzleId.startsWith('upload:');
 export const LOCAL_UPLOAD = 'interlock:local:upload:';
 
-export function artUrl(puzzleId: string): string {
+/** The address stored in the puzzle id: a gallery image, a local photo, or a photo's storage address. */
+function storedUrl(puzzleId: string): string {
   if (!isUpload(puzzleId)) return galleryUrl(puzzleId);
   const rest = puzzleId.slice('upload:'.length);
   return rest.startsWith('local:') ? localStorage.getItem(LOCAL_UPLOAD + rest.slice(6)) ?? '' : rest;
+}
+
+/**
+ * Uploaded photos are private: the backend fetches one as the signed-in player and
+ * hands back a local address for it. Without a backend hook the stored address is used.
+ */
+let fetchUpload: ((storedUrl: string) => Promise<string>) | null = null;
+export function setUploadFetcher(fn: (storedUrl: string) => Promise<string>) { fetchUpload = fn; }
+
+const urls = new Map<string, Promise<string>>();
+const readyUrls = new Map<string, string>();
+
+/** A loadable address for the puzzle's picture. */
+export function artUrlAsync(puzzleId: string): Promise<string> {
+  let p = urls.get(puzzleId);
+  if (!p) {
+    const stored = storedUrl(puzzleId);
+    const remote = isUpload(puzzleId) && fetchUpload && /^https?:/.test(stored);
+    p = (remote ? fetchUpload!(stored) : Promise.resolve(stored)).then((u) => { readyUrls.set(puzzleId, u); return u; });
+    p.catch(() => urls.delete(puzzleId));
+    urls.set(puzzleId, p);
+  }
+  return p;
+}
+
+/** The address if it's ready now ('' for a private photo still loading). */
+export function artUrl(puzzleId: string): string {
+  if (readyUrls.has(puzzleId)) return readyUrls.get(puzzleId)!;
+  const stored = storedUrl(puzzleId);
+  return isUpload(puzzleId) && fetchUpload && /^https?:/.test(stored) ? '' : stored;
 }
 
 const cache = new Map<string, Promise<Art>>();
@@ -23,17 +54,18 @@ export function loadArt(puzzleId: string): Promise<Art> {
   let p = cache.get(puzzleId);
   if (!p) {
     p = isUpload(puzzleId)
-      ? new Promise<Art>((resolve, reject) => {
+      ? artUrlAsync(puzzleId).then((src) => new Promise<Art>((resolve, reject) => {
           const img = new Image();
           img.crossOrigin = 'anonymous';
           img.onload = () => resolve({ source: img, width: img.naturalWidth, height: img.naturalHeight, url: img.src });
-          img.onerror = () => { cache.delete(puzzleId); reject(new Error('art_failed')); };
-          img.src = artUrl(puzzleId);
-        })
+          img.onerror = () => reject(new Error('art_failed'));
+          img.src = src;
+        }))
       : Promise.resolve().then(() => {
           const c = galleryImage(puzzleId);
           return { source: c, width: c.width, height: c.height, url: galleryUrl(puzzleId) };
         });
+    p.catch(() => cache.delete(puzzleId));
     cache.set(puzzleId, p);
   }
   return p;
