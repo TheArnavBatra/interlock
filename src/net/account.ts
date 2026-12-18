@@ -6,10 +6,9 @@ import { getName, onNameChange, setName } from './identity';
 
 /**
  * Signing in (spec §7: anonymous players can upgrade to a full account).
- * A guest who signs in keeps the same player id where possible, so rooms they're
- * in stay theirs: Google is linked to the guest, and an email is added to it.
- * If that Google account or email already has an Interlock account, we sign in
- * to that one instead.
+ * Google, or an email and password. A guest who signs in with Google keeps the
+ * same player id where possible; if that Google account already has its own
+ * Interlock account, we sign in to that one instead.
  */
 
 export interface Account {
@@ -63,16 +62,18 @@ export async function signInWithGoogle(next: string, fresh = false) {
   if (error) throw error;
 }
 
-/** Sends a one-time sign-in link. */
-export async function emailSignInLink(email: string, next: string) {
-  const emailRedirectTo = back(next);
-  if (await isGuest()) {
-    const { error } = await sb().auth.updateUser({ email }, { emailRedirectTo });
-    if (!error) return;
-    if (!/already|exists|registered/i.test(error.message)) throw error;
-  }
-  const { error } = await sb().auth.signInWithOtp({ email, options: { emailRedirectTo } });
+/** Signs in with an email and password. */
+export async function signInWithPassword(email: string, password: string) {
+  const { error } = await sb().auth.signInWithPassword({ email, password });
   if (error) throw error;
+}
+
+/** Makes a new account with an email and password. Email confirmation is off, so it signs in at once. */
+export async function signUpWithPassword(email: string, password: string) {
+  const { data, error } = await sb().auth.signUp({ email, password });
+  if (error) throw error;
+  // Supabase hides "already registered" by returning a user with no identities.
+  if (data.user && data.user.identities?.length === 0) throw new Error('User already registered');
 }
 
 /** Keep the display name on the account too, so it follows the player to other devices. */
