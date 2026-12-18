@@ -67,11 +67,12 @@ deployed yet.
   piece count. A new room opens on the whole picture, which cracks and falls into
   a pile below the board (once per tab, only while nobody has moved a piece).
   "Spread pieces around the board" scatters the pile for both players.
-- **Sign-in** (`src/net/account.ts`, `/sign-in`): Google, or a one-time email link.
-  Everyone starts as an anonymous guest. Signing in links Google, or adds the
-  email, to that guest, so the id and rooms are kept. If the Google account or
-  email already has its own account, it signs in to that one instead. Guests see
-  "Sign in" in the top nav; Settings shows the account and Sign out.
+- **Sign-in** (`src/net/account.ts`, `/sign-in`): required for every screen
+  except `/sign-in` itself. Google, or email + password (one form, with a link to
+  switch to "Create an account"; passwords 8+). No emails are sent: email
+  confirmation and magic links are off, and there's no password reset yet. A
+  signed-out visitor is sent to `/sign-in?next=…` and returned after. Sessions
+  last until Sign out. The nav avatar opens `/profile` (name, account, Sign out).
 - **Picture guide.** The faint art on the board is a room setting (`picture_guide`)
   that either player can toggle. The switch sits under the piece filters, not in
   Settings.
@@ -82,12 +83,13 @@ deployed yet.
 
 - **Supabase:** Site URL `http://localhost:5173`; redirect URLs allow
   `http://localhost:5173/**`; anonymous sign-ins and manual linking are on; the Google
-  provider is on. Add the Vercel URL to both once deployed.
+  provider is on. Email provider: "Confirm email" off, magic links off, minimum
+  password length 8. Add the Vercel URL to the Site URL and redirects once deployed.
 - **Google Cloud:** project "Interlock", OAuth client "Interlock web", redirect URI
   `https://fcyqvgvpxqpatznhhfna.supabase.co/auth/v1/callback`. The app is in testing
   mode: only listed test users can sign in until it's published (Audience page).
-- **Email:** Supabase's built-in sender allows only a few emails an hour. Use a real
-  mail provider (SMTP) before launch.
+- **Email:** the app sends none for now. Emails from Interlock (password reset,
+  confirmation) need a domain the user owns plus an SMTP service such as Resend.
 - **Never paste secrets** (OAuth client secret, service keys) into any form; the user
   does that.
 
@@ -113,9 +115,10 @@ deployed yet.
 
 - **Library card click.** What should clicking a puzzle in the library do? The
   user wants to go over this together before deciding.
-- **Accounts, next steps.** Sign-in is built (Google + email link; the user dropped
-  username/password). Still to do: a profile page and a history of solved puzzles.
-  A `profiles` table exists. The email-link sign-in hasn't been tried end to end.
+- **Accounts, next steps.** Sign-in (Google + email/password) and the profile page
+  are built. Still to do: a history of solved puzzles, and password reset once
+  there's a domain for email. Test account `interlock-test@example.com` exists in
+  Supabase from testing.
 - **Vercel deploy.** Ask the user before deploying.
 - **Phones.** Pinch-to-zoom isn't built; drag empty table to pan.
 - **Not yet tested:** a full accessibility pass, photo upload / rematch / share
