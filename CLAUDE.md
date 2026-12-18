@@ -19,7 +19,7 @@ The design and behaviour follow the **Paper Table spec** at
 - **`.env` is never committed.** It holds the Supabase URL and publishable key.
 - **Database changes go in a new file** in `supabase/migrations/` (`0004_…`). The
   user's Supabase project has to be updated by hand: paste the file into the SQL
-  editor and run it. Already applied: 0001 to 0012. Not yet applied: 0013.
+  editor and run it. Already applied: 0001 to 0013.
 - **Verify changes in the browser** before calling them done (see Testing).
 
 ## Commands
