@@ -125,9 +125,18 @@ export const Board = forwardRef<BoardHandle, Props>(function Board(props, ref) {
     const aspect = cw / chh;
     const pad = 16;
     if (fitMode === 'board') {
+      // The board and the heap below it, fitted on both axes: a tall phone fills
+      // the width, a phone on its side fits the height.
       const b = layout.board;
-      const w = Math.min(layout.w, b.w * 1.3);
-      vb.current = { x: b.x + b.w / 2 - w / 2, y: b.y - w * 0.1, w, h: w / aspect };
+      const rw = Math.min(layout.w, b.w * 1.3);
+      const ry = Math.max(0, b.y - rw * 0.1);
+      const rh = layout.h - ry;
+      if (rw / rh > aspect) {
+        vb.current = { x: b.x + b.w / 2 - rw / 2, y: ry, w: rw, h: rw / aspect };
+      } else {
+        const w = rh * aspect;
+        vb.current = { x: b.x + b.w / 2 - w / 2, y: ry, w, h: rh };
+      }
     } else if (layout.w / layout.h > aspect) {
       const w = layout.w + pad * 2;
       vb.current = { x: -pad, y: (layout.h - w / aspect) / 2, w, h: w / aspect };
@@ -144,9 +153,11 @@ export const Board = forwardRef<BoardHandle, Props>(function Board(props, ref) {
     const svg = svgRef.current!;
     let last = { w: svg.clientWidth, h: svg.clientHeight };
     const ro = new ResizeObserver(() => {
-      // Keep the zoom, match the new shape.
       const w = svg.clientWidth, h = svg.clientHeight;
       if (!w || !h) return;
+      // Turning a phone (or resizing) refits the view, unless the player has
+      // moved it themselves: then keep their zoom and match the new shape.
+      if (!movedRef.current) { last = { w, h }; fit(); return; }
       const v = vb.current;
       v.w = v.w * (w / (last.w || w));
       v.h = v.w * (h / w);

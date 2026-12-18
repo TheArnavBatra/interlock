@@ -41,17 +41,19 @@ export function Play() {
   return <PlayRoom key={code} code={code} />;
 }
 
-function useIsPhone() {
-  const q = '(max-width: 1023px)';
-  const [phone, setPhone] = useState(() => window.matchMedia(q).matches);
+function useMedia(q: string) {
+  const [on, setOn] = useState(() => window.matchMedia(q).matches);
   useEffect(() => {
     const mq = window.matchMedia(q);
-    const on = () => setPhone(mq.matches);
-    mq.addEventListener('change', on);
-    return () => mq.removeEventListener('change', on);
-  }, []);
-  return phone;
+    const change = () => setOn(mq.matches);
+    mq.addEventListener('change', change);
+    return () => mq.removeEventListener('change', change);
+  }, [q]);
+  return on;
 }
+const useIsPhone = () => useMedia('(max-width: 1023px)');
+/** A phone on its side: too short for the tools under the table, so they open from a button. */
+const useIsShort = () => useMedia('(max-height: 560px) and (orientation: landscape)');
 
 /** Calls through at most every `ms` (spec §7: cursor and drag at about 20/s). */
 /** Calls at most every `ms`, sending the latest call late; `.cancel()` drops that late call. */
@@ -131,7 +133,19 @@ function PlayRoom({ code }: { code: string }) {
   const navigate = useNavigate();
   const [settings] = useSettings();
   const isPhone = useIsPhone();
+  const short = useIsShort() && isPhone;
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const toolsRef = useRef<HTMLElement>(null);
+  const toolsWasOpen = useRef(false);
+  // Opening the drawer moves focus into it; closing returns it to the Tools button.
+  useEffect(() => {
+    if (toolsOpen) toolsRef.current?.querySelector<HTMLElement>('button')?.focus();
+    else if (toolsWasOpen.current) document.querySelector<HTMLElement>('.tools-toggle')?.focus();
+    toolsWasOpen.current = toolsOpen;
+  }, [toolsOpen]);
   const [viewMoved, setViewMoved] = useState(false);
+  /** Phone view: the board and its heap until the pieces are spread, then the whole table. */
+  const [phoneView, setPhoneView] = useState<'board' | 'contain'>('board');
   const [playersOpen, setPlayersOpen] = useState(false);
   const toast = useToast();
   const boardRef = useRef<BoardHandle>(null);
@@ -439,6 +453,9 @@ function PlayRoom({ code }: { code: string }) {
   const singles = store?.singles() ?? [];
   const below = store ? singles.filter((i) => store.pieces[i].y > store.layout.board.y + store.layout.board.h).length : 0;
   const piled = !!store && !motion && singles.length >= 2 && below / singles.length > 0.6;
+  // Changes only once the pieces stop moving, so the fall and the spread don't make the view jump.
+  const settledView = !store || motion ? null : piled ? 'board' : 'contain';
+  useEffect(() => { if (settledView) setPhoneView(settledView); }, [settledView]);
 
   const pct = (n: number) => `${total ? (n / total) * 100 : 0}%`;
   const progress = (
@@ -506,25 +523,29 @@ function PlayRoom({ code }: { code: string }) {
   );
 
   return (
-    <div className="il-root play" onPointerDownCapture={unlockAudio}>
+    <div className={`il-root play${short ? ' play--short' : ''}`} onPointerDownCapture={unlockAudio}>
       {isPhone ? (
         <>
           <header className="play-head">
             <IconButton icon="back" label="Back to home" onClick={() => navigate('/')} />
             <div className="play-title-wrap">
               <h1 className="play-title">{title}</h1>
-              <p className="muted">{done} of {total} · Room {formatCode(code)}</p>
+              <p className="muted">
+                {short ? <span aria-live="polite">{done} of {total} · {status}</span> : <>{done} of {total} · Room {formatCode(code)}</>}
+              </p>
             </div>
             <button type="button" className="play-players-btn" onClick={() => setPlayersOpen(true)} aria-label="Players and invite">
               <AvatarStack players={players} size={30} />
             </button>
             <IconButton icon="settings" label="Settings" onClick={() => setSettingsOpen(true)} />
           </header>
-          <div className="status-strip">
-            <span className="status-dot" aria-hidden="true" />
-            <span aria-live="polite">{status}</span>
-            {!r.partner && <button type="button" className="status-invite" onClick={invite}>Invite</button>}
-          </div>
+          {!short && (
+            <div className="status-strip">
+              <span className="status-dot" aria-hidden="true" />
+              <span aria-live="polite">{status}</span>
+              {!r.partner && <button type="button" className="status-invite" onClick={invite}>Invite</button>}
+            </div>
+          )}
           <PlayersSheet open={playersOpen} onClose={() => setPlayersOpen(false)} code={code} hasPartner={!!r.partner} onInvite={invite}>
             {playerList}
           </PlayersSheet>
@@ -560,7 +581,7 @@ function PlayRoom({ code }: { code: string }) {
               snapTolerance={SNAP_TOLERANCE[settings.snap]}
               boldEdges={settings.boldEdges}
               guide={guideMode === 'board'}
-              fitMode={isPhone ? 'board' : 'contain'}
+              fitMode={isPhone ? phoneView : 'contain'}
               motion={motion}
               remote={remote}
               onGrab={onGrab}
@@ -583,9 +604,22 @@ function PlayRoom({ code }: { code: string }) {
             <div className="table-actions">
               {piled && <Button onClick={spreadPieces}>Spread pieces around the board</Button>}
               {viewMoved && (
-                <Button variant="secondary" className="recentre" onClick={() => boardRef.current?.fit()}>Back to the board</Button>
+                <Button variant="secondary" className="recentre" onClick={() => boardRef.current?.fit()}>
+                  {isPhone && phoneView === 'contain' ? 'Show all pieces' : 'Back to the board'}
+                </Button>
               )}
             </div>
+          )}
+          {short && store && sprites && !toolsOpen && (
+            <Button
+              variant="secondary"
+              className="tools-toggle"
+              aria-controls="puzzle-tools"
+              aria-expanded={toolsOpen}
+              onClick={() => setToolsOpen(true)}
+            >
+              Tools
+            </Button>
           )}
           {!(store && sprites) && (
             <p className="cutting" role="status">{room ? `Cutting ${total} pieces…` : 'Opening room…'}</p>
@@ -593,7 +627,20 @@ function PlayRoom({ code }: { code: string }) {
         </div>
 
         {isPhone ? (
-          <section className="sheet" aria-label="Puzzle tools">
+          <section
+            id="puzzle-tools"
+            ref={toolsRef}
+            className={`sheet${short ? ' sheet--drawer' : ''}`}
+            aria-label="Puzzle tools"
+            hidden={short && !toolsOpen}
+            onKeyDown={(e) => { if (e.key === 'Escape') setToolsOpen(false); }}
+          >
+            {short && (
+              <div className="drawer-head">
+                <Label as="h2">Tools</Label>
+                <IconButton icon="close" label="Close tools" onClick={() => setToolsOpen(false)} />
+              </div>
+            )}
             {progress}
             {chips}
             {guide}
