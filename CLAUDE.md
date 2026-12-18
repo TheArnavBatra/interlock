@@ -19,7 +19,7 @@ The design and behaviour follow the **Paper Table spec** at
 - **`.env` is never committed.** It holds the Supabase URL and publishable key.
 - **Database changes go in a new file** in `supabase/migrations/` (`0004_…`). The
   user's Supabase project has to be updated by hand: paste the file into the SQL
-  editor and run it. Already applied: 0001 to 0006.
+  editor and run it. Already applied: 0001 to 0007.
 - **Verify changes in the browser** before calling them done (see Testing).
 
 ## Commands
@@ -48,7 +48,7 @@ deployed yet.
 | `src/lib/` | `rng.ts` (mulberry32), `code.ts` (room codes), `feedback.ts` (WebAudio tones and taps, vibration), `photo.ts` (downscale uploads) |
 | `src/data/library.ts` | Built-in puzzles, the daily puzzle, piece-count options |
 | `src/settings.ts` | Per-player settings in localStorage |
-| `supabase/migrations/` | Schema, RLS, RPCs (`create_room`, `join_room`, `claim_piece`, `release_piece`, `start_room`, `finish_room`, `set_guide`, `my_rooms`, `remove_player`), storage bucket |
+| `supabase/migrations/` | Schema, RLS, RPCs (`create_room`, `join_room`, `claim_piece`, `release_piece`, `start_room`, `finish_room`, `set_guide`, `my_rooms`, `remove_player`, `delete_room`, `leave_room`), storage bucket |
 
 ## How it works
 
@@ -75,7 +75,8 @@ deployed yet.
   last until Sign out. The nav avatar opens `/profile` (name, account, Sign out).
 - **My puzzles** (`/puzzles`, in the top nav): every room you're in, from the
   `my_rooms()` RPC. In progress (Continue) and Finished (opens the finish screen).
-  The Home Continue card links to it.
+  The Home Continue card links to it. The trash button on an in-progress card
+  deletes the room for both (host, `delete_room`) or leaves it (partner, `leave_room`).
 - **Removing a partner.** Only the host can, from the Lobby, the board's side panel
   or a My puzzles card (`remove_player` RPC), after a confirm dialog. A `kick` event
   sends the partner home with a note; the seat opens again for anyone.
