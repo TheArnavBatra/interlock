@@ -34,8 +34,10 @@ export function useCreateRoom(onError: (message: string) => void) {
       const o = pieceOption(count);
       const room = await backend.createRoom({ puzzleId, cols: o.cols, rows: o.rows, rotation: false, edgesFirst: true }, getName());
       navigate(`/r/${room.code}`);
-    } catch {
-      onError("Couldn't create a room. Check your connection and try again.");
+    } catch (e) {
+      onError((e as Error).message === 'photo_not_available'
+        ? "That photo isn't available any more. Pick another puzzle."
+        : "Couldn't create a room. Check your connection and try again.");
       setBusy(false);
     }
   };

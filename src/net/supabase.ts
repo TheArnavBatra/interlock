@@ -51,7 +51,7 @@ const toPlayer = (p: PlayerDbRow): PlayerRow => ({
 
 function fail(error: { message: string } | null): never | void {
   if (!error) return;
-  for (const code of ['room_not_found', 'room_full', 'not_signed_in']) {
+  for (const code of ['room_not_found', 'room_full', 'not_signed_in', 'photo_not_available']) {
     if (error.message.includes(code)) throw new Error(code);
   }
   throw new Error(error.message);
