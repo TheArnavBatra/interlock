@@ -4,6 +4,8 @@ import { Cropper, fullCrop, type Crop } from './Cropper';
 import './name-sheet.css';
 import './photo-name-sheet.css';
 
+const TOUCH = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
+
 export type PhotoNameError = 'taken' | 'failed' | null;
 
 /**
@@ -43,7 +45,10 @@ export function PhotoNameSheet({ file, busy, error, isTaken, onSubmit, onCancel 
 
   useEffect(() => {
     const d = ref.current!;
-    if (file && !d.open) { setValue(''); setLocal(null); d.showModal(); }
+    if (file && !d.open) {
+      setValue(''); setLocal(null); d.showModal();
+      if (TOUCH) (document.activeElement as HTMLElement | null)?.blur();
+    }
     if (!file && d.open) d.close();
   }, [file]);
 
@@ -82,7 +87,8 @@ export function PhotoNameSheet({ file, busy, error, isTaken, onSubmit, onCancel 
           onChange={(e) => { setValue(e.target.value); setLocal(null); }}
           maxLength={40}
           autoComplete="off"
-          autoFocus
+          // On touch screens the keyboard would cover the crop box, so wait for a tap.
+          autoFocus={!TOUCH}
           disabled={busy}
           aria-invalid={shown === 'empty' || shown === 'taken' || undefined}
           aria-describedby={message ? `${id}-e` : undefined}
