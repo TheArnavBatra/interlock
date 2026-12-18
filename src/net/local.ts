@@ -45,6 +45,16 @@ function remember(code: string) {
   write(MINE, [code, ...read<string[]>(MINE, []).filter((c) => c !== code)].slice(0, 20));
 }
 
+/**
+ * Tabs share localStorage, and a change reads, edits and writes it back. Two
+ * players acting at the same moment could each write over the other's change (a
+ * lost piece, two rematch rooms), so changes take turns across tabs.
+ */
+function locked<T>(fn: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
+  return locks ? (locks.request('interlock:local', fn) as Promise<T>) : fn();
+}
+
 function myId(): string {
   let id = sessionStorage.getItem('interlock:local:uid');
   if (!id) {
@@ -54,7 +64,7 @@ function myId(): string {
   return id;
 }
 
-export const localBackend: Backend = {
+const raw: Backend = {
   mode: 'local',
 
   async userId() { return myId(); },
@@ -358,4 +368,15 @@ export const localBackend: Backend = {
       },
     };
   },
+};
+
+type Fn = (...args: unknown[]) => Promise<unknown>;
+const WRITES = [
+  'createRoom', 'joinRoom', 'updateRoom', 'claimRematch', 'setGuide', 'startRoom', 'rename', 'savePieces',
+  'claim', 'release', 'finish', 'removePlayer', 'deleteRoom', 'leaveRoom', 'uploadPhoto', 'deletePhoto',
+] as const;
+
+export const localBackend: Backend = {
+  ...raw,
+  ...Object.fromEntries(WRITES.map((k) => [k, (...args: unknown[]) => locked(() => (raw[k] as Fn)(...args))])),
 };
