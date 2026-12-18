@@ -5,7 +5,10 @@ import { Icon } from '../ui/Icon';
 import { TopNav } from '../ui/TopNav';
 import { SettingsDialog } from '../ui/SettingsDialog';
 import { ArtImg, usePuzzle } from '../net/photos';
-import { PuzzleLibrary } from '../ui/PuzzleLibrary';
+import { PuzzleLibrary, QUICK_COUNT } from '../ui/PuzzleLibrary';
+import { MiniBoard } from '../ui/MiniBoard';
+import { dailyPuzzle } from '../data/library';
+import { useSettings } from '../settings';
 import { useCreateRoom } from './useCreateRoom';
 import { isValidCode, normalizeCode } from '../lib/code';
 import { backend, type RecentRoom } from '../net';
@@ -35,8 +38,14 @@ export function Home() {
   const toast = useToast();
   const { create, dialogs } = useCreateRoom(toast.show);
   const [recent, setRecent] = useState<RecentRoom | null>(null);
+  // Known once the lookup is back, so the preview doesn't flash before a Continue card.
+  const [recentChecked, setRecentChecked] = useState(false);
+  const [settings] = useSettings();
+  const today = dailyPuzzle();
 
-  useEffect(() => { backend.recentRoom().then(setRecent).catch(() => {}); }, []);
+  useEffect(() => {
+    backend.recentRoom().then(setRecent).catch(() => {}).finally(() => setRecentChecked(true));
+  }, []);
 
   const join = (e: FormEvent) => {
     e.preventDefault();
@@ -110,6 +119,17 @@ export function Home() {
                   <Button onClick={() => navigate(`/r/${recent.code}`)}>Jump back in</Button>
                   <Link to="/puzzles" className="continue-all">See all your puzzles</Link>
                 </div>
+              </div>
+            </Card>
+          )}
+
+          {recentChecked && !recent && (
+            <Card className="preview">
+              <MiniBoard puzzleId={today.id} title={today.title} reduce={settings.reduceMotion} />
+              <div className="preview-body">
+                <h2 className="preview-title">Today: {today.title}</h2>
+                <p className="muted">You and a friend share one table and see each other's moves as they happen.</p>
+                <Button onClick={() => create(today.id, QUICK_COUNT)}>Try today's puzzle</Button>
               </div>
             </Card>
           )}
