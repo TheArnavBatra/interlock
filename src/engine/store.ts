@@ -128,6 +128,9 @@ export class PuzzleStore {
    */
   drop(group: number, dx: number, dy: number, by: string, tol: number): DropResult {
     const dragged = this.members(group).map((p) => p.idx);
+    // The group can be gone if an update from the partner or the database relabelled
+    // its pieces mid-drag. Nothing to drop then.
+    if (!dragged.length) return { changed: [], group, snapped: false, snapDx: 0, snapDy: 0, placed: [] };
     const moved = this.moveGroup(group, dx, dy);
     const { cols, rows, cw, ch } = this.cut;
     const dist = tol * Math.min(cw, ch);
@@ -211,7 +214,7 @@ export class PuzzleStore {
   /** Quarter turn clockwise around the group's centre. */
   rotate(group: number) {
     const m = this.members(group);
-    if (m[0].placed) return [];
+    if (!m.length || m[0].placed) return [];
     const { cw, ch } = this.cut;
     const cx = m.reduce((s, p) => s + p.x + cw / 2, 0) / m.length;
     const cy = m.reduce((s, p) => s + p.y + ch / 2, 0) / m.length;
