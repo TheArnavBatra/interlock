@@ -1,11 +1,14 @@
 import { useEffect } from 'react';
-import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import type { ReactNode } from 'react';
 import { Home } from './pages/Home';
 import { Lobby } from './pages/Lobby';
 import { Play } from './pages/Play';
 import { Finish } from './pages/Finish';
 import { Showcase } from './pages/Showcase';
 import { SignIn } from './pages/SignIn';
+import { useAccount } from './net/account';
+import { isLocalMode } from './net/mode';
 import { useSettings } from './settings';
 
 export function App() {
@@ -20,16 +23,26 @@ export function App() {
     <BrowserRouter>
       <ScrollToTop />
       <Routes>
-        <Route path="/" element={<Home />} />
-        <Route path="/r/:code" element={<Lobby />} />
-        <Route path="/r/:code/play" element={<Play />} />
-        <Route path="/r/:code/finish" element={<Finish />} />
         <Route path="/sign-in" element={<SignIn />} />
+        <Route path="/" element={<Gate><Home /></Gate>} />
+        <Route path="/r/:code" element={<Gate><Lobby /></Gate>} />
+        <Route path="/r/:code/play" element={<Gate><Play /></Gate>} />
+        <Route path="/r/:code/finish" element={<Gate><Finish /></Gate>} />
         <Route path="/components" element={<Showcase />} />
-        <Route path="*" element={<Home />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
   );
+}
+
+/** Every screen needs a signed-in player; others go to /sign-in and come back after. */
+function Gate({ children }: { children: ReactNode }) {
+  const { ready, account } = useAccount();
+  const { pathname, search } = useLocation();
+  if (isLocalMode) return <>{children}</>;
+  if (!ready) return null;
+  if (!account) return <Navigate to={`/sign-in?next=${encodeURIComponent(pathname + search)}`} replace />;
+  return <>{children}</>;
 }
 
 /** New screens open at the top (in-page anchors like /#library still jump). */

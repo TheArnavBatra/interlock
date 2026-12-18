@@ -106,7 +106,7 @@ export function Home() {
             <Label>Two players · real time · no download</Label>
             <h1 className="display">Solve a jigsaw together, from anywhere.</h1>
             <p className="hero-body">
-              Make a room, send the link, and you both see every piece move. Your friend doesn't need an account.
+              Make a room, send the link, and you both see every piece move. Sign in with Google or your email to play.
             </p>
             <div className="hero-actions">
               <Button size="hero" onClick={() => createRoom()} disabled={busy}>Create a room</Button>

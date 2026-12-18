@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button, Card } from '../ui/components';
 import { TopNav } from '../ui/TopNav';
 import { isLocalMode } from '../net';
@@ -92,7 +92,7 @@ export function SignIn() {
           ) : (
             <>
               <h1 className="sign-in-title">Sign in</h1>
-              <p className="sign-in-body">Keep your puzzles on every device. You can still play without an account.</p>
+              <p className="sign-in-body">Sign in to make a room or join your partner's. Your puzzles stay with you on every device.</p>
 
               {isLocalMode ? (
                 <p className="sign-in-note" role="status">Sign-in works once the app is connected to Supabase.</p>
@@ -127,7 +127,6 @@ export function SignIn() {
               {error && <p className="sign-in-error" id={`${emailId}-err`} role="alert">{error}</p>}
             </>
           )}
-          <Link to={next} className="sign-in-skip">Keep playing as a guest</Link>
         </Card>
       </main>
     </div>

@@ -23,5 +23,3 @@
 .sign-in-input[aria-invalid='true'] { box-shadow: inset 0 0 0 1.5px var(--accent); }
 .sign-in-error { margin: 0; color: var(--accent); font-size: var(--fs-small); font-weight: 500; }
 .sign-in-note { margin: 0; padding: var(--s-3) var(--s-4); border-radius: var(--r-small); background: var(--surface-2); color: var(--ink-2); }
-.sign-in-skip { align-self: center; margin-top: var(--s-2); color: var(--ink-2); font-size: var(--fs-small); }
-.sign-in-skip:hover { color: var(--ink); }
