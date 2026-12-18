@@ -1,0 +1,19 @@
+/* Profile: one card, centred, like the sign-in page. */
+.profile { display: grid; place-items: start center; padding: var(--s-14) var(--s-4) var(--s-10); }
+.profile-card { width: min(480px, 100%); display: flex; flex-direction: column; gap: var(--s-6); padding: var(--s-8); }
+.profile-head { display: flex; align-items: center; gap: var(--s-4); }
+.profile-title { margin: 0; font: 600 32px/1.15 var(--font-head); color: var(--ink); }
+.profile-field { display: flex; flex-direction: column; gap: var(--s-2); }
+.profile-input {
+  height: 48px;
+  padding: 0 var(--s-4);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1.5px var(--line);
+  color: var(--ink);
+  font: 500 16px/1 var(--font-body);
+}
+.profile-hint { margin: 0; color: var(--ink-2); font-size: var(--fs-small); }
+.profile-value { margin: 0; color: var(--ink); font-weight: 500; }
+.profile-out { align-self: flex-start; }

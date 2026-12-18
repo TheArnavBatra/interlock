@@ -32,7 +32,13 @@ export function TopNav({ active, onSettings }: { active?: 'library' | 'daily'; o
           <Link to={`/sign-in?next=${encodeURIComponent(pathname)}`} className="nav-sign-in">Sign in</Link>
         )}
         {onSettings && <IconButton icon="settings" label="Settings" onClick={onSettings} />}
-        <Avatar name={name || 'You'} player="me" size={32} />
+        {isLocalMode ? (
+          <Avatar name={name || 'You'} player="me" size={32} />
+        ) : !account ? null : (
+          <Link to="/profile" className="nav-avatar" aria-label="Your profile">
+            <Avatar name={name || 'You'} player="me" size={32} />
+          </Link>
+        )}
       </div>
     </header>
   );
