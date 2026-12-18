@@ -82,7 +82,9 @@ interface Props {
 
 type Drag =
   | { kind: 'piece'; group: number; pointer: number; startX: number; startY: number; sx: number; sy: number; dx: number; dy: number; moved: boolean }
-  | { kind: 'pan'; pointer: number; sx: number; sy: number; vbx: number; vby: number; moved: boolean; hold: number; tx: number; ty: number };
+  | { kind: 'pan'; pointer: number; sx: number; sy: number; vbx: number; vby: number; moved: boolean; hold: number; tx: number; ty: number }
+  /** Two fingers on the table: zoom around the point between them, and pan as they move. */
+  | { kind: 'pinch'; pointer: number; other: number; dist: number; w: number; ax: number; ay: number };
 
 const HOLD_MS = 420; // spec §5: hold the empty table to ping
 
@@ -198,11 +200,29 @@ export const Board = forwardRef<BoardHandle, Props>(function Board(props, ref) {
 
   const endHold = (d: Drag | null) => { if (d?.kind === 'pan') window.clearTimeout(d.hold); };
 
+  // Where each finger on the table is, for pinch zoom.
+  const touches = useRef(new Map<number, { x: number; y: number }>());
+  const pinchSpan = () => {
+    const [a, b] = [...touches.current.values()];
+    return { dist: Math.hypot(a.x - b.x, a.y - b.y) || 1, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
+  };
+
   const onPointerDown = (e: RPointerEvent<SVGSVGElement>) => {
+    if (e.pointerType === 'touch') touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    // A second finger while panning the table turns it into a pinch.
+    const cur = drag.current;
+    if (cur?.kind === 'pan' && e.pointerType === 'touch' && touches.current.size === 2) {
+      endHold(cur);
+      try { svgRef.current!.setPointerCapture(e.pointerId); } catch { /* the pointer is already gone */ }
+      const { dist, mx, my } = pinchSpan();
+      const a = toTable(mx, my);
+      drag.current = { kind: 'pinch', pointer: cur.pointer, other: e.pointerId, dist, w: vb.current.w, ax: a.x, ay: a.y };
+      return;
+    }
     if (drag.current || (e.pointerType === 'mouse' && e.button !== 0)) return;
     const target = (e.target as Element).closest('[data-idx]');
     const { x, y } = toTable(e.clientX, e.clientY);
-    svgRef.current!.setPointerCapture(e.pointerId);
+    try { svgRef.current!.setPointerCapture(e.pointerId); } catch { /* the pointer is already gone */ }
 
     if (target) {
       const idx = Number(target.getAttribute('data-idx'));
@@ -222,7 +242,25 @@ export const Board = forwardRef<BoardHandle, Props>(function Board(props, ref) {
   };
 
   const onPointerMove = (e: RPointerEvent<SVGSVGElement>) => {
+    if (touches.current.has(e.pointerId)) touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const d = drag.current;
+    if (d?.kind === 'pinch') {
+      if (e.pointerId !== d.pointer && e.pointerId !== d.other) return;
+      if (touches.current.size < 2) return;
+      const svg = svgRef.current!;
+      const box = svg.getBoundingClientRect();
+      const { dist, mx, my } = pinchSpan();
+      const v = vb.current;
+      v.w = Math.min(layout.w * 2, Math.max(layout.w / 6, d.w * (d.dist / dist)));
+      v.h = v.w * (svg.clientHeight / svg.clientWidth);
+      // Keep the table point that started between the fingers under them.
+      const k = v.w / svg.clientWidth;
+      v.x = d.ax - (mx - box.left) * k;
+      v.y = d.ay - (my - box.top) * k;
+      applyViewBox();
+      viewMoved(true);
+      return;
+    }
     if (!d) {
       const { x, y } = toTable(e.clientX, e.clientY);
       props.onPointerTable?.(x, y);
@@ -250,7 +288,13 @@ export const Board = forwardRef<BoardHandle, Props>(function Board(props, ref) {
   };
 
   const onPointerUp = (e: RPointerEvent<SVGSVGElement>) => {
+    touches.current.delete(e.pointerId);
     const d = drag.current;
+    // Lifting either finger ends a pinch; the other one does nothing until it lifts too.
+    if (d?.kind === 'pinch') {
+      if (e.pointerId === d.pointer || e.pointerId === d.other) drag.current = null;
+      return;
+    }
     if (!d || e.pointerId !== d.pointer) return;
     drag.current = null;
     endHold(d);
