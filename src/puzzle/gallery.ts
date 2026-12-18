@@ -315,13 +315,36 @@ export const GALLERY: GalleryItem[] = [
 ];
 
 const urls = new Map<string, string>();
+const thumbs = new Map<string, string>();
 
-/** JPEG data URL of a gallery picture, for <img> previews. */
+/** JPEG data URL of a gallery picture at full size (the board guide, the finish screen). */
 export function galleryUrl(id: string): string {
   let url = urls.get(id);
   if (!url) {
     url = galleryImage(id).toDataURL('image/jpeg', 0.82);
     urls.set(id, url);
+  }
+  return url;
+}
+
+/**
+ * A smaller copy for <img> previews (library cards, Lobby, My puzzles): drawn at a
+ * third of the size, so the library's first visit doesn't paint and encode eight
+ * full pictures.
+ */
+const THUMB = 1 / 3;
+export function galleryThumbUrl(id: string): string {
+  let url = thumbs.get(id) ?? urls.get(id);
+  if (!url) {
+    const item = GALLERY.find((g) => g.id === id) ?? GALLERY[0];
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(W * THUMB);
+    canvas.height = Math.round(H * THUMB);
+    const ctx = canvas.getContext('2d')!;
+    ctx.scale(THUMB, THUMB);
+    item.draw(ctx, W, H);
+    url = canvas.toDataURL('image/jpeg', 0.85);
+    thumbs.set(id, url);
   }
   return url;
 }

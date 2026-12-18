@@ -1,4 +1,4 @@
-import { galleryImage, galleryUrl } from '../puzzle/gallery';
+import { galleryImage, galleryThumbUrl, galleryUrl } from '../puzzle/gallery';
 
 /** The picture a room is cut from: a built-in gallery id, or "upload:<url>" for a player's photo. */
 export interface Art {
@@ -13,7 +13,7 @@ export const LOCAL_UPLOAD = 'interlock:local:upload:';
 
 /** The address stored in the puzzle id: a gallery image, a local photo, or a photo's storage address. */
 function storedUrl(puzzleId: string): string {
-  if (!isUpload(puzzleId)) return galleryUrl(puzzleId);
+  if (!isUpload(puzzleId)) return galleryThumbUrl(puzzleId);
   const rest = puzzleId.slice('upload:'.length);
   return rest.startsWith('local:') ? localStorage.getItem(LOCAL_UPLOAD + rest.slice(6)) ?? '' : rest;
 }
