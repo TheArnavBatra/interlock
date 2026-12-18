@@ -19,7 +19,7 @@ The design and behaviour follow the **Paper Table spec** at
 - **`.env` is never committed.** It holds the Supabase URL and publishable key.
 - **Database changes go in a new file** in `supabase/migrations/` (`0004_…`). The
   user's Supabase project has to be updated by hand: paste the file into the SQL
-  editor and run it. Already applied: 0001, 0002, 0003.
+  editor and run it. Already applied: 0001 to 0006.
 - **Verify changes in the browser** before calling them done (see Testing).
 
 ## Commands
@@ -41,14 +41,14 @@ deployed yet.
 | Path | What it is |
 | --- | --- |
 | `src/ui/` | Design tokens (`tokens.css`), base components, icons, top nav, Settings dialog, name sheet |
-| `src/pages/` | Home, Lobby, Play (the board screen), Finish, Showcase (`/components`, a dev-only style guide). One CSS file per screen |
+| `src/pages/` | Home, Lobby, Play (the board screen), Finish, MyPuzzles, Profile, SignIn, Showcase (`/components`, a dev-only style guide). One CSS file per screen |
 | `src/board/` | `Board.tsx`: the SVG table (one `<g role=button>` per piece, camera in the viewBox, lift/settle/remote layers, fall and spread motion). `Overlays.tsx`: partner cursor, pings, reactions |
 | `src/engine/` | `cut.ts` (seeded bezier piece outlines), `sprites.ts` (pre-cut PNG per piece), `layout.ts` (table size, starting pile, `spread()`), `store.ts` (pieces, groups, snapping, placing), `build.ts`, `art.ts`, `filters.ts` (colour groups) |
 | `src/net/` | The `Backend` interface (`types.ts`) and two implementations: `supabase.ts` and `local.ts`. `useRoom.ts` is the room hook the screens use |
 | `src/lib/` | `rng.ts` (mulberry32), `code.ts` (room codes), `feedback.ts` (WebAudio tones and taps, vibration), `photo.ts` (downscale uploads) |
 | `src/data/library.ts` | Built-in puzzles, the daily puzzle, piece-count options |
 | `src/settings.ts` | Per-player settings in localStorage |
-| `supabase/migrations/` | Schema, RLS, RPCs (`create_room`, `join_room`, `claim_piece`, `release_piece`, `start_room`, `finish_room`, `set_guide`), storage bucket |
+| `supabase/migrations/` | Schema, RLS, RPCs (`create_room`, `join_room`, `claim_piece`, `release_piece`, `start_room`, `finish_room`, `set_guide`, `my_rooms`, `remove_player`), storage bucket |
 
 ## How it works
 
@@ -73,6 +73,12 @@ deployed yet.
   confirmation and magic links are off, and there's no password reset yet. A
   signed-out visitor is sent to `/sign-in?next=…` and returned after. Sessions
   last until Sign out. The nav avatar opens `/profile` (name, account, Sign out).
+- **My puzzles** (`/puzzles`, in the top nav): every room you're in, from the
+  `my_rooms()` RPC. In progress (Continue) and Finished (opens the finish screen).
+  The Home Continue card links to it.
+- **Removing a partner.** Only the host can, from the Lobby, the board's side panel
+  or a My puzzles card (`remove_player` RPC), after a confirm dialog. A `kick` event
+  sends the partner home with a note; the seat opens again for anyone.
 - **Picture guide.** The faint art on the board is a room setting (`picture_guide`)
   that either player can toggle. The switch sits under the piece filters, not in
   Settings.
