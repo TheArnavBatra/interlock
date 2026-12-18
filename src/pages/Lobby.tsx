@@ -13,7 +13,7 @@ import { formatCode, isValidCode, normalizeCode, spokenCode } from '../lib/code'
 import { PIECE_OPTIONS, pieceOption, type PieceCount } from '../data/library';
 import { backend } from '../net';
 import { unlockAudio } from '../lib/feedback';
-import { useRoom } from '../net/useRoom';
+import { useRoom, type RoomError } from '../net/useRoom';
 import type { RoomInfo } from '../net/types';
 import './lobby.css';
 import { ArtImg, usePuzzle } from '../net/photos';
@@ -60,10 +60,11 @@ function LobbyRoom({ code }: { code: string }) {
 }
 
 /** Room missing, full, or the server can't be reached. */
-function RoomProblem({ error, code }: { error: 'room_not_found' | 'room_full' | 'offline'; code: string }) {
+function RoomProblem({ error, code }: { error: RoomError; code: string }) {
   const text = {
     room_not_found: { title: `There's no room ${formatCode(code)}`, body: 'Check the code with your partner, or create a new room.' },
     room_full: { title: 'This room already has two players', body: 'Rooms are for two. Ask your partner for a new link, or start your own room.' },
+    room_private: { title: 'This puzzle is private', body: "It's someone's puzzle to do on their own. Ask them to start one with you, or start your own." },
     offline: { title: "Interlock can't reach the server", body: 'Check your connection and reload the page.' },
   }[error];
   return (
@@ -102,6 +103,7 @@ function LobbyReady({ code, r, settingsOpen, setSettingsOpen, onStarted }: {
   const option = pieceOption(room.count);
   const link = `${window.location.host}/r/${code}`;
   const readOnly = !r.isHost;
+  const solo = room.capacity === 1;
 
   // Option changes still on their way to the database; Start waits for them.
   const pendingOptions = useRef(new Set<Promise<unknown>>());
@@ -178,7 +180,7 @@ function LobbyReady({ code, r, settingsOpen, setSettingsOpen, onStarted }: {
       <main className="lobby">
         <section className="lobby-art" aria-labelledby="lobby-title">
           <h1 id="lobby-title" className="h1">{puzzle.title}</h1>
-          <p className="muted lobby-sub">{room.count} pieces · {option.estimate}</p>
+          <p className="muted lobby-sub">{solo ? 'On your own · ' : ''}{room.count} pieces · {option.estimate}</p>
           <figure className="cut-preview">
             <div className="cut-frame">
               <ArtImg id={puzzle.id} alt={`${puzzle.title}, the puzzle picture`} />
@@ -204,7 +206,7 @@ function LobbyReady({ code, r, settingsOpen, setSettingsOpen, onStarted }: {
         </section>
 
         <div className="lobby-side">
-          <Card className="lobby-card">
+          {!solo && <Card className="lobby-card">
             <Label as="h2">Room code</Label>
             <p className="room-code">
               <span aria-hidden="true">{formatCode(code)}</span>
@@ -218,9 +220,9 @@ function LobbyReady({ code, r, settingsOpen, setSettingsOpen, onStarted }: {
             {copyFailed && (
               <p className="copy-failed" role="alert">This browser blocked copying. Select the link above and copy it.</p>
             )}
-          </Card>
+          </Card>}
 
-          <Card className="lobby-card">
+          {!solo && <Card className="lobby-card">
             <Label as="h2">Players</Label>
             <ul className="players">
               <li className="player">
@@ -241,7 +243,7 @@ function LobbyReady({ code, r, settingsOpen, setSettingsOpen, onStarted }: {
                 {r.isHost && r.partner && <RemovePartner partnerName={r.partner.name} onRemove={r.removePartner} />}
               </li>
             </ul>
-          </Card>
+          </Card>}
 
           <Card className="lobby-card">
             <Label as="h2">Pieces</Label>
@@ -268,7 +270,7 @@ function LobbyReady({ code, r, settingsOpen, setSettingsOpen, onStarted }: {
           <footer className="lobby-footer">
             {startError && <p className="start-error" role="alert">{startError}</p>}
             {r.isHost ? (
-              partnerReady ? (
+              partnerReady || solo ? (
                 <Button size="big" className="lobby-start" onClick={start} disabled={starting}>Start puzzle</Button>
               ) : (
                 <>

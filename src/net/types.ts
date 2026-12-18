@@ -7,6 +7,9 @@ export type RoomStatus = 'lobby' | 'playing' | 'finished';
 
 export type GuideMode = 'board' | 'side' | 'off';
 
+/** Seats in a room: 1 is a private Solo puzzle, 2 is Duo. Fixed when the room is made. */
+export type Capacity = 1 | 2;
+
 export interface RoomInfo {
   id: string;
   code: string;
@@ -26,6 +29,8 @@ export interface RoomInfo {
   lastPieceBy: string | null;
   /** Once someone asks for a rematch after finishing: the new room's code, the same for both. */
   rematchCode: string | null;
+  /** Seats, not how many are here now. Rooms from before Solo existed are Duo. */
+  capacity: Capacity;
 }
 
 export interface PlayerRow {
@@ -105,13 +110,17 @@ export interface MyRoom {
   /** ISO time of the latest activity in the room. */
   lastPlayed: string;
   finishedAt: string | null;
+  capacity: Capacity;
 }
 
 export interface Backend {
   mode: 'supabase' | 'local';
   userId(): Promise<string>;
-  createRoom(opts: { puzzleId: string; cols: number; rows: number; rotation: boolean; edgesFirst: boolean }, name: string): Promise<RoomInfo>;
-  /** Throws Error('room_not_found') or Error('room_full'). Rejoining your own room is fine. */
+  createRoom(opts: { puzzleId: string; cols: number; rows: number; rotation: boolean; edgesFirst: boolean; capacity: Capacity }, name: string): Promise<RoomInfo>;
+  /**
+   * Throws Error('room_not_found'), Error('room_full'), or Error('room_private') for
+   * someone else's Solo room. Rejoining your own room is fine.
+   */
   joinRoom(code: string, name: string): Promise<RoomInfo>;
   updateRoom(room: RoomInfo, patch: Partial<Pick<RoomInfo, 'puzzleId' | 'cols' | 'rows' | 'rotation' | 'edgesFirst'>>): Promise<void>;
   /** Either player: where the picture guide shows for the room. */

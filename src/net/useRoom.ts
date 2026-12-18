@@ -6,10 +6,12 @@ import { backend } from './index';
 import { useName } from './identity';
 import type { PlayerRow, Presence, RoomChannel, RoomEvent, RoomInfo } from './types';
 
+export type RoomError = 'room_not_found' | 'room_full' | 'room_private' | 'offline';
+
 export type RoomState =
   | { phase: 'need-name' }
   | { phase: 'joining' }
-  | { phase: 'error'; error: 'room_not_found' | 'room_full' | 'offline' }
+  | { phase: 'error'; error: RoomError }
   | { phase: 'ready' };
 
 export interface RoomListeners {
@@ -34,10 +36,15 @@ export function useRoom(code: string, listeners: RoomListeners = {}) {
   live.current = listeners;
 
   useEffect(() => {
-    if (!name) { setState({ phase: 'need-name' }); return; }
     let cancelled = false;
     setState({ phase: 'joining' });
     (async () => {
+      // A name is only for a partner to see. Coming back to your own Solo puzzle needs none.
+      if (!name) {
+        const mine = await backend.myRooms().catch(() => []);
+        if (cancelled) return;
+        if (!mine.some((m) => m.code === code && m.capacity === 1)) { setState({ phase: 'need-name' }); return; }
+      }
       try {
         const uid = await backend.userId();
         const r = await backend.joinRoom(code, name);
@@ -47,7 +54,7 @@ export function useRoom(code: string, listeners: RoomListeners = {}) {
         setRoom(r);
         setPlayers(ps);
         // Keep the stored name in step with the device's name.
-        if (ps.find((p) => p.userId === uid)?.name !== name) backend.rename(r.id, name);
+        if (name && ps.find((p) => p.userId === uid)?.name !== name) backend.rename(r.id, name);
         channel.current = backend.connect(r, { userId: uid, name }, {
           onPresence: setOnline,
           onRoom: setRoom,
@@ -76,7 +83,7 @@ export function useRoom(code: string, listeners: RoomListeners = {}) {
       } catch (e) {
         if (cancelled) return;
         const msg = (e as Error).message;
-        setState({ phase: 'error', error: msg === 'room_not_found' || msg === 'room_full' ? msg : 'offline' });
+        setState({ phase: 'error', error: msg === 'room_not_found' || msg === 'room_full' || msg === 'room_private' ? msg : 'offline' });
       }
     })();
     return () => {

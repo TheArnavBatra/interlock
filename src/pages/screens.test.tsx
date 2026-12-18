@@ -21,7 +21,7 @@ import type { PieceRecord } from '../engine/store';
 const TESS = 'tess-id', SAM = 'sam-id', NIA = 'nia-id';
 const as = <T,>(who: string, fn: () => Promise<T>) => { sessionStorage.setItem('interlock:local:uid', who); return fn(); };
 const viewAs = (who: string, name: string) => { sessionStorage.setItem('interlock:local:uid', who); sessionStorage.setItem('interlock:name', name); };
-const opts = { puzzleId: 'harbour-dusk', cols: 3, rows: 2, rotation: false, edgesFirst: true };
+const opts = { puzzleId: 'harbour-dusk', cols: 3, rows: 2, rotation: false, edgesFirst: true, capacity: 2 as const };
 const pieces = (placed: number): PieceRecord[] =>
   Array.from({ length: 6 }, (_, idx) => ({ idx, x: 0.1, y: 0.9, rot: 0, group: idx, placed: idx < placed, placedBy: idx < placed ? TESS : null, placedAt: idx < placed ? Date.now() : null }));
 
@@ -159,6 +159,26 @@ describe('Lobby', () => {
     viewAs(NIA, 'Nia');
     at(`/r/${room.code}`);
     expect(await screen.findByRole('heading', { name: 'This room already has two players' })).toBeInTheDocument();
+  });
+
+  it('keeps a Solo room private from someone with the code', async () => {
+    const room = await as(TESS, () => b.createRoom({ ...opts, capacity: 1 }, 'Tess'));
+    viewAs(SAM, 'Sam');
+    at(`/r/${room.code}`);
+    expect(await screen.findByRole('heading', { name: 'This puzzle is private' })).toBeInTheDocument();
+  });
+
+  it('shows a Solo owner just the puzzle setup: no code, players or Start anyway', async () => {
+    const room = await as(TESS, () => b.createRoom({ ...opts, capacity: 1 }, 'Tess'));
+    viewAs(TESS, '');
+    at(`/r/${room.code}`);
+    expect(await screen.findByRole('button', { name: 'Start puzzle' })).toBeEnabled();
+    expect(screen.getByText(/^On your own · 6 pieces/)).toBeInTheDocument();
+    expect(screen.queryByText('Room code')).toBeNull();
+    expect(screen.queryByText('Players')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Start anyway' })).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull(); // no name needed
+    expect(screen.getByRole('button', { name: 'Change puzzle' })).toBeEnabled();
   });
 
   it('lets only the host start; the guest sees who can', async () => {

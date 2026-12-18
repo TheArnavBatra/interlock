@@ -11,7 +11,7 @@ import type { RoomEvent, RoomHandlers, RoomInfo } from './types';
 const TESS = 'tess-id', SAM = 'sam-id', NIA = 'nia-id';
 const as = <T,>(who: string, fn: () => Promise<T>) => { sessionStorage.setItem('interlock:local:uid', who); return fn(); };
 
-const opts = { puzzleId: 'harbour-dusk', cols: 3, rows: 2, rotation: false, edgesFirst: true };
+const opts = { puzzleId: 'harbour-dusk', cols: 3, rows: 2, rotation: false, edgesFirst: true, capacity: 2 as const };
 const pieces = (n = 6, placed = false, by: string | null = null): PieceRecord[] =>
   Array.from({ length: n }, (_, idx) => ({ idx, x: 0.1, y: 0.9, rot: 0, group: idx, placed, placedBy: placed ? by : null, placedAt: placed ? 1000 + idx : null }));
 
@@ -428,5 +428,33 @@ describe('live connection', () => {
     await tick();
     expect(seen.slice(-2)).toEqual([false, true]);
     ct.close(); cs.close();
+  });
+});
+
+describe('Solo and Duo seats', () => {
+  const solo = { ...opts, capacity: 1 as const };
+
+  it('makes Solo rooms private: nobody else can join, even with the code', async () => {
+    const room = await as(TESS, () => b.createRoom(solo, 'Tess'));
+    expect(room.capacity).toBe(1);
+    await expect(as(SAM, () => b.joinRoom(room.code, 'Sam'))).rejects.toThrow('room_private');
+    expect((await b.players(room.id)).map((p) => p.userId)).toEqual([TESS]);
+  });
+
+  it('lets the Solo owner come back, and lists it as Solo', async () => {
+    const room = await as(TESS, () => b.createRoom(solo, 'Tess'));
+    expect((await as(TESS, () => b.joinRoom(room.code, 'Tess'))).id).toBe(room.id);
+    const mine = await as(TESS, () => b.myRooms());
+    expect(mine.find((m) => m.roomId === room.id)).toMatchObject({ capacity: 1, partnerName: null });
+  });
+
+  it('treats rooms saved before Solo existed as Duo', async () => {
+    const room = await as(TESS, () => b.createRoom(opts, 'Tess'));
+    const all = JSON.parse(localStorage.getItem('interlock:local:rooms')!);
+    delete all[room.id].capacity;
+    localStorage.setItem('interlock:local:rooms', JSON.stringify(all));
+    const back = await as(SAM, () => b.joinRoom(room.code, 'Sam'));
+    expect(back.capacity).toBe(2);
+    await expect(as(NIA, () => b.joinRoom(room.code, 'Nia'))).rejects.toThrow('room_full');
   });
 });

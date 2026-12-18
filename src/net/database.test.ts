@@ -365,3 +365,48 @@ describe('photos', () => {
     await expect(photo(TESS, 'In use')).resolves.toBeTruthy();
   });
 });
+
+describe('Solo and Duo seats', () => {
+  const solo = async (host = TESS) => (await as(host, `select * from create_room('harbour-dusk', 3, 2, false, true, 'Host', 1)`))[0] as { id: string; code: string; capacity: number };
+
+  it('makes Duo rooms by default, and Solo rooms on request', async () => {
+    expect((await room()) as unknown as Row).toMatchObject({ capacity: 2 });
+    expect(await solo()).toMatchObject({ capacity: 1 });
+    await expect(as(TESS, `select create_room('harbour-dusk', 3, 2, false, true, 'X', 3)`)).rejects.toThrow('bad_capacity');
+    await expect(as(TESS, `select create_room('harbour-dusk', 3, 2, false, true, 'X', 0)`)).rejects.toThrow('bad_capacity');
+  });
+
+  it('keeps a Solo room private, even from someone with the code', async () => {
+    const r = await solo();
+    await expect(as(SAM, `select join_room($1, 'Sam')`, [r.code])).rejects.toThrow('room_private');
+    expect(await as(SAM, `select * from rooms where id = $1`, [r.id])).toEqual([]);
+    expect(await as(SAM, `select * from pieces where room_id = $1`, [r.id])).toEqual([]);
+    expect((await as(TESS, `select user_id from room_players where room_id = $1`, [r.id])).map((p) => p.user_id)).toEqual([TESS]);
+  });
+
+  it('lets the Solo owner come back with the code', async () => {
+    const r = await solo();
+    expect((await as(TESS, `select * from join_room($1, 'Tess')`, [r.code]))[0].id).toBe(r.id);
+  });
+
+  it("doesn't let anyone change a room's seats afterwards", async () => {
+    const r = await solo();
+    await expect(as(TESS, `update rooms set capacity = 2 where id = $1`, [r.id])).rejects.toThrow('capacity_fixed');
+    const d = await room();
+    await expect(as(TESS, `update rooms set capacity = 1 where id = $1`, [d.id])).rejects.toThrow('capacity_fixed');
+  });
+
+  it('a Duo seat opened by removing the partner can be taken again, but only once', async () => {
+    const r = await twoPlayers();
+    await expect(as(NIA, `select join_room($1, 'Nia')`, [r.code])).rejects.toThrow('room_full');
+    await as(TESS, `select remove_player($1, $2)`, [r.id, SAM]);
+    await as(NIA, `select join_room($1, 'Nia')`, [r.code]);
+    await expect(as(SAM, `select join_room($1, 'Sam')`, [r.code])).rejects.toThrow('room_full');
+  });
+
+  it('lists the seat count in My puzzles', async () => {
+    const r = await solo(NIA);
+    const mine = await as(NIA, `select room_id, capacity, partner_id from my_rooms()`);
+    expect(mine.find((m) => m.room_id === r.id)).toMatchObject({ capacity: 1, partner_id: null });
+  });
+});

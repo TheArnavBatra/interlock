@@ -10,6 +10,8 @@ import { backend } from '../net';
 import { useRoom } from '../net/useRoom';
 import { pieceOption } from '../data/library';
 import { formatCode } from '../lib/code';
+import { ModeSwitch, startLabel } from '../ui/ModeSwitch';
+import { useSettings } from '../settings';
 import './new-puzzle.css';
 
 /** /new: pick the picture for a new room. */
@@ -17,19 +19,21 @@ export function NewPuzzle() {
   const toast = useToast();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const { create, dialogs } = useCreateRoom(toast.show);
+  const [{ playMode }] = useSettings();
 
   return (
     <div className="il-root page">
       <TopNav onSettings={() => setSettingsOpen(true)} />
       <main className="new-puzzle">
         <Link to="/" className="new-back"><Icon name="back" />Back</Link>
+        <ModeSwitch />
         <PuzzleLibrary
           titleId="new-title"
           title="Pick a puzzle"
           titleAs="h1"
-          intro="Pick the picture for your room, or turn one of your photos into a puzzle. You choose the number of pieces next."
+          intro="Pick a picture, or turn one of your photos into a puzzle. You choose the number of pieces next."
           onPick={(id, count) => create(id, count)}
-          actionLabel={(t) => `Start a room with ${t}`}
+          actionLabel={startLabel(playMode)}
           onError={toast.show}
         />
       </main>

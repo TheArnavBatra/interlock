@@ -29,6 +29,7 @@ interface RoomRow {
   rotation: boolean; edges_first: boolean; picture_guide?: boolean; guide_mode?: GuideMode; seed: number; host_id: string;
   status: RoomInfo['status']; started_at: string | null; finished_at: string | null; last_piece_by: string | null;
   rematch_code?: string | null;
+  capacity?: number;
 }
 interface PieceRow {
   idx: number; x: number; y: number; rot: number; group_id: number | null;
@@ -40,6 +41,7 @@ const toRoom = (r: RoomRow): RoomInfo => ({
   id: r.id, code: r.code, puzzleId: r.puzzle_id, count: r.cols * r.rows, cols: r.cols, rows: r.rows,
   rotation: r.rotation, edgesFirst: r.edges_first, guide: r.guide_mode ?? (r.picture_guide === false ? 'off' : 'board'), seed: r.seed, hostId: r.host_id, status: r.status,
   startedAt: r.started_at, finishedAt: r.finished_at, lastPieceBy: r.last_piece_by, rematchCode: r.rematch_code ?? null,
+  capacity: r.capacity === 1 ? 1 : 2,
 });
 const toRecord = (p: PieceRow): PieceRecord => ({
   idx: p.idx, x: p.x, y: p.y, rot: p.rot, group: p.group_id ?? p.idx, placed: p.placed, placedBy: p.placed_by,
@@ -51,7 +53,7 @@ const toPlayer = (p: PlayerDbRow): PlayerRow => ({
 
 function fail(error: { message: string } | null): never | void {
   if (!error) return;
-  for (const code of ['room_not_found', 'room_full', 'not_signed_in', 'photo_not_available']) {
+  for (const code of ['room_not_found', 'room_full', 'room_private', 'not_signed_in', 'photo_not_available']) {
     if (error.message.includes(code)) throw new Error(code);
   }
   throw new Error(error.message);
@@ -83,7 +85,7 @@ export const supabaseBackend: Backend = {
   userId: ensureUser,
 
   createRoom: (o, name) => rpcRoom('create_room', {
-    p_puzzle_id: o.puzzleId, p_cols: o.cols, p_rows: o.rows, p_rotation: o.rotation, p_edges_first: o.edgesFirst, p_name: name,
+    p_puzzle_id: o.puzzleId, p_cols: o.cols, p_rows: o.rows, p_rotation: o.rotation, p_edges_first: o.edgesFirst, p_name: name, p_capacity: o.capacity,
   }),
 
   joinRoom: (code, name) => rpcRoom('join_room', { p_code: code, p_name: name }),
@@ -187,7 +189,7 @@ export const supabaseBackend: Backend = {
     fail(error);
     return ((data ?? []) as {
       room_id: string; partner_id: string | null; code: string; puzzle_id: string; status: RoomInfo['status']; total: number; done: number;
-      is_host: boolean; partner_name: string | null; last_played: string; finished_at: string | null;
+      is_host: boolean; partner_name: string | null; last_played: string; finished_at: string | null; capacity?: number;
     }[]).map((r) => ({
       roomId: r.room_id,
       partnerId: r.partner_id,
@@ -200,6 +202,7 @@ export const supabaseBackend: Backend = {
       partnerName: r.partner_name,
       lastPlayed: r.last_played,
       finishedAt: r.finished_at,
+      capacity: r.capacity === 1 ? 1 as const : 2 as const,
     }));
   },
 

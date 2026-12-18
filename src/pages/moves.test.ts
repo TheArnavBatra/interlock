@@ -19,7 +19,7 @@ function scattered(cols: number, rows: number) {
 describe('saving a drop', () => {
   it('saves one row per added piece on a 500-piece solve, through the real save adapter', async () => {
     sessionStorage.setItem('interlock:local:uid', 'tess');
-    const room = await b.createRoom({ puzzleId: 'harbour-dusk', cols: 25, rows: 20, rotation: false, edgesFirst: false }, 'Tess');
+    const room = await b.createRoom({ puzzleId: 'harbour-dusk', cols: 25, rows: 20, rotation: false, edgesFirst: false, capacity: 2 }, 'Tess');
     const s = scattered(25, 20);
     await b.startRoom(room, s.records());
     const saved = vi.spyOn(b, 'savePieces');

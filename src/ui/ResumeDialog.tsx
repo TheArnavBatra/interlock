@@ -51,7 +51,7 @@ export function ResumeDialog({ open, title, rooms, busy, onResume, onStartNew, o
                 ? <Avatar name={r.partnerName} player={r.isHost ? 'them' : 'me'} size={32} />
                 : <span className="resume-empty" aria-hidden="true" />}
               <div className="resume-info">
-                <p className="resume-who">{r.partnerName ? `With ${r.partnerName}` : 'Waiting for a partner'}</p>
+                <p className="resume-who">{who(r)}</p>
                 <p className="resume-meta">{r.done} of {r.total} pieces · last played {lastPlayedPhrase(r.lastPlayed)}</p>
                 {many && <p className="resume-meta">Room {formatCode(r.code)}</p>}
               </div>
@@ -59,7 +59,7 @@ export function ResumeDialog({ open, title, rooms, busy, onResume, onStartNew, o
                 onClick={() => onResume(r)}
                 disabled={busy}
                 autoFocus={r === rooms[0]}
-                aria-label={many ? `Resume the one ${r.partnerName ? `with ${r.partnerName}` : 'waiting for a partner'}` : undefined}
+                aria-label={many ? `Resume the one ${who(r).toLowerCase()}` : undefined}
               >
                 Resume
               </Button>
@@ -74,3 +74,6 @@ export function ResumeDialog({ open, title, rooms, busy, onResume, onStartNew, o
     </dialog>
   );
 }
+
+/** Who a room is with: the partner, nobody (Solo), or an open seat. */
+const who = (r: MyRoom) => (r.partnerName ? `With ${r.partnerName}` : r.capacity === 1 ? 'On your own' : 'Waiting for a partner');

@@ -21,7 +21,7 @@ export async function giveName(page: Page, name: string) {
 /** Tess makes a room with a library puzzle and lands in the Lobby. Returns the room code. */
 export async function hostRoom(page: Page, name = 'Tess', puzzle = 'Night garden', pieces = '48') {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Create a room' }).click();
+  await page.getByRole('button', { name: 'New puzzle' }).click();
   await page.getByRole('button', { name: `Start a room with ${puzzle}` }).click();
   await giveName(page, name);
   await expect(page).toHaveURL(/\/r\/[A-Z0-9]{6}$/);

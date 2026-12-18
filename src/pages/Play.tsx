@@ -234,6 +234,8 @@ function PlayRoom({ code }: { code: string }) {
   const r = useRoom(code, { onEvent, onPieces: applyRemote });
   const room = r.room;
   const partnerName = r.partner?.name ?? 'your partner';
+  // A Solo room: no invite, partner, pings or reactions.
+  const solo = room?.capacity === 1;
   const partnerNameRef = useRef(partnerName);
   partnerNameRef.current = partnerName;
   const guideMode: GuideMode = room?.guide ?? 'board';
@@ -514,8 +516,6 @@ function PlayRoom({ code }: { code: string }) {
 
   /* ---------- screen ---------- */
 
-  if (r.state.phase === 'need-name') return <NameSheet open onDone={() => {}} onCancel={() => navigate('/')} />;
-  if (r.state.phase === 'error') return <Navigate to={`/r/${code}`} replace />;
 
   const total = store?.pieces.length ?? room?.count ?? 0;
   const done = store?.placedCount() ?? 0;
@@ -542,6 +542,10 @@ function PlayRoom({ code }: { code: string }) {
   // pieces happen to sit below the board (zooming back in would hide the others).
   const settledView = !store || motion ? null : piled ? 'board' : 'contain';
   useEffect(() => { if (settledView === 'contain') setPhoneView('contain'); }, [settledView]);
+
+  // After every hook: these screens replace the table.
+  if (r.state.phase === 'need-name') return <NameSheet open onDone={() => {}} onCancel={() => navigate('/')} />;
+  if (r.state.phase === 'error') return <Navigate to={`/r/${code}`} replace />;
 
   const pct = (n: number) => `${total ? (n / total) * 100 : 0}%`;
   const progress = (
@@ -617,36 +621,43 @@ function PlayRoom({ code }: { code: string }) {
             <div className="play-title-wrap">
               <h1 className="play-title">{title}</h1>
               <p className="muted">
-                {short ? <span aria-live="polite">{done} of {total} · {status}</span> : <>{done} of {total} · Room {formatCode(code)}</>}
+                {solo ? <>{done} of {total}</>
+                  : short ? <span aria-live="polite">{done} of {total} · {status}</span> : <>{done} of {total} · Room {formatCode(code)}</>}
               </p>
             </div>
-            <button type="button" className="play-players-btn" onClick={() => setPlayersOpen(true)} aria-label="Players and invite">
-              <AvatarStack players={players} size={30} />
-            </button>
+            {!solo && (
+              <button type="button" className="play-players-btn" onClick={() => setPlayersOpen(true)} aria-label="Players and invite">
+                <AvatarStack players={players} size={30} />
+              </button>
+            )}
             <IconButton icon="settings" label="Settings" onClick={() => setSettingsOpen(true)} />
           </header>
-          {!short && (
+          {!short && !solo && (
             <div className="status-strip">
               <span className="status-dot" aria-hidden="true" />
               <span aria-live="polite">{status}</span>
               {!r.partner && <button type="button" className="status-invite" onClick={invite}>Invite</button>}
             </div>
           )}
-          <PlayersSheet open={playersOpen} onClose={() => setPlayersOpen(false)} code={code} hasPartner={!!r.partner} onInvite={invite}>
+          {!solo && <PlayersSheet open={playersOpen} onClose={() => setPlayersOpen(false)} code={code} hasPartner={!!r.partner} onInvite={invite}>
             {playerList}
-          </PlayersSheet>
+          </PlayersSheet>}
         </>
       ) : (
         <header className="play-bar">
           <IconButton icon="back" label="Back to home" onClick={() => navigate('/')} />
           <div className="play-title-wrap">
             <h1 className="play-title">{title}</h1>
-            <p className="muted">{total} pieces · Room {formatCode(code)}</p>
+            <p className="muted">{total} pieces · {solo ? 'On your own' : `Room ${formatCode(code)}`}</p>
           </div>
           <div className="spacer" />
-          <p className="play-status" aria-live="polite">{status}</p>
-          <AvatarStack players={players} size={32} />
-          <Button variant="secondary" onClick={invite}>Invite</Button>
+          {!solo && (
+            <>
+              <p className="play-status" aria-live="polite">{status}</p>
+              <AvatarStack players={players} size={32} />
+              <Button variant="secondary" onClick={invite}>Invite</Button>
+            </>
+          )}
           <IconButton icon="settings" label="Settings" onClick={() => setSettingsOpen(true)} />
         </header>
       )}
@@ -676,7 +687,7 @@ function PlayRoom({ code }: { code: string }) {
               onRotate={onRotate}
               onRelease={(g) => { sendDrag.cancel(); r.send({ type: 'release', group: g }); }}
               onPointerTable={onPointerTable}
-              onHoldTable={onHoldTable}
+              onHoldTable={solo ? undefined : onHoldTable}
               onViewMoved={setViewMoved}
             >
               {settings.partnerCursor && r.partnerOnline && (
@@ -730,34 +741,40 @@ function PlayRoom({ code }: { code: string }) {
             {progress}
             {chips}
             {guide}
-            <div className="sheet-foot">
-              <p className="muted">Hold the table to ping a spot for {partnerName}</p>
-              {reactions}
-            </div>
+            {!solo && (
+              <div className="sheet-foot">
+                <p className="muted">Hold the table to ping a spot for {partnerName}</p>
+                {reactions}
+              </div>
+            )}
           </section>
         ) : (
           <aside className="panel" aria-label="Puzzle tools">
-            <section>
-              <Label as="h2">Playing now</Label>
-              {playerList}
-            </section>
+            {!solo && (
+              <section>
+                <Label as="h2">Playing now</Label>
+                {playerList}
+              </section>
+            )}
             <section>
               <Label as="h2">Progress</Label>
               <p className="panel-count"><strong>{done}</strong> of {total}</p>
               {progress}
-              <p className="muted">Grey was placed before this session. Colors show who placed what since.</p>
+              <p className="muted">{solo ? 'Grey was placed before this session.' : 'Grey was placed before this session. Colors show who placed what since.'}</p>
             </section>
             <section>
               <Label as="h2">Show pieces</Label>
               {chips}
               {guide}
             </section>
-            <section>
-              <Label as="h2">React</Label>
-              {reactions}
-            </section>
+            {!solo && (
+              <section>
+                <Label as="h2">React</Label>
+                {reactions}
+              </section>
+            )}
             <p className="muted panel-tip">
-              Press and hold on the table to ping a spot for {partnerName}. Focus a piece and press Enter to place it.
+              {solo ? '' : `Press and hold on the table to ping a spot for ${partnerName}. `}Focus a piece and press Enter to place it.
             </p>
           </aside>
         )}
@@ -768,7 +785,7 @@ function PlayRoom({ code }: { code: string }) {
           <Card className="finish-card">
             <Label as="p">All pieces in</Label>
             <h2 className="finish-title">
-              {!r.partner && store?.pieces.every((p) => !p.placedBy || p.placedBy === r.me) ? 'You finished it' : 'You finished it together'}
+              {solo || !r.partner && store?.pieces.every((p) => !p.placedBy || p.placedBy === r.me) ? 'You finished it' : 'You finished it together'}
             </h2>
             {finishSaved ? (
               <Button onClick={() => navigate(`/r/${code}/finish`)}>See the finish</Button>

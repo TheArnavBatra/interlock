@@ -31,7 +31,12 @@ const read = <T,>(key: string, fallback: T): T => {
 };
 const write = (key: string, v: unknown) => localStorage.setItem(key, JSON.stringify(v));
 
-const rooms = () => read<Record<string, StoredRoom>>(ROOMS, {});
+/** Rooms saved before Solo existed have no seat count: they are Duo. */
+const rooms = () => {
+  const all = read<Record<string, StoredRoom>>(ROOMS, {});
+  for (const r of Object.values(all)) r.capacity = r.capacity === 1 ? 1 : 2;
+  return all;
+};
 const saveStored = (r: StoredRoom) => { const all = rooms(); all[r.id] = r; write(ROOMS, all); };
 const strip = ({ players: _p, ...room }: StoredRoom): RoomInfo => room;
 
@@ -88,6 +93,7 @@ const raw: Backend = {
       finishedAt: null,
       lastPieceBy: null,
       rematchCode: null,
+      capacity: opts.capacity === 1 ? 1 : 2,
       players: [{ userId: uid, name, color: 'me', placedCount: 0, bestStreak: 0 }],
     };
     saveStored(room);
@@ -101,7 +107,8 @@ const raw: Backend = {
     if (!room) throw new Error('room_not_found');
     const uid = myId();
     if (!room.players.some((p) => p.userId === uid)) {
-      if (room.players.length >= 2) throw new Error('room_full');
+      if (room.capacity === 1) throw new Error('room_private');
+      if (room.players.length >= room.capacity) throw new Error('room_full');
       room.players.push({ userId: uid, name, color: 'them', placedCount: 0, bestStreak: 0 });
       saveStored(room);
       post(room.id, { kind: 'players', players: room.players });
@@ -238,6 +245,7 @@ const raw: Backend = {
         partnerName: partner?.name ?? null,
         lastPlayed: times.sort().pop() ?? new Date().toISOString(),
         finishedAt: r.finishedAt,
+        capacity: r.capacity,
       }];
     });
   },

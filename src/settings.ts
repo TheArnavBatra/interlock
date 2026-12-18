@@ -9,6 +9,8 @@ export interface Settings {
   partnerCursor: boolean;
   pings: boolean;
   boldEdges: boolean;
+  /** How the last new puzzle was played: on your own (a private Solo room) or with someone. */
+  playMode: 'duo' | 'solo';
 }
 
 /** Snap tolerance as a fraction of piece size. */
@@ -30,6 +32,7 @@ function defaults(): Settings {
     partnerCursor: true,
     pings: true,
     boldEdges: false,
+    playMode: 'duo',
   };
 }
 

@@ -74,7 +74,7 @@ export function puzzleById(id: string | null | undefined): Puzzle {
 
 /** Piece counts and their grids/estimates (spec §3.2). */
 export const PIECE_OPTIONS = [
-  { count: 48, cols: 8, rows: 6, estimate: 'About 10 minutes together' },
+  { count: 48, cols: 8, rows: 6, estimate: 'About 10 minutes' },
   { count: 120, cols: 12, rows: 10, estimate: 'About 25 minutes' },
   { count: 300, cols: 20, rows: 15, estimate: 'About an hour' },
   { count: 500, cols: 25, rows: 20, estimate: 'A long evening' },

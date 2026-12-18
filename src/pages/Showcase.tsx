@@ -97,7 +97,7 @@ export function Showcase() {
 
       <Section title="Buttons">
         <div className="sc-row">
-          <Button size="hero">Create a room</Button>
+          <Button size="hero">New puzzle</Button>
           <Button>Jump back in</Button>
           <Button variant="secondary">Join</Button>
           <Button variant="secondary" onClick={copy}>

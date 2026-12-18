@@ -6,6 +6,7 @@ import { TopNav } from '../ui/TopNav';
 import { SettingsDialog } from '../ui/SettingsDialog';
 import { ArtImg, usePuzzle } from '../net/photos';
 import { PuzzleLibrary, QUICK_COUNT } from '../ui/PuzzleLibrary';
+import { startLabel } from '../ui/ModeSwitch';
 import { MiniBoard } from '../ui/MiniBoard';
 import { dailyPuzzle } from '../data/library';
 import { useSettings } from '../settings';
@@ -81,7 +82,7 @@ export function Home() {
               Make a room, send the link, and you both see every piece move.
             </p>
             <div className="hero-actions">
-              <Button size="hero" onClick={() => navigate('/new')}>Create a room</Button>
+              <Button size="hero" onClick={() => navigate('/new')}>New puzzle</Button>
               <form className="join" onSubmit={join} noValidate>
                 <label htmlFor="room-code" className="visually-hidden">Room code</label>
                 <input
@@ -140,7 +141,7 @@ export function Home() {
             titleId="library-title"
             title="Pick a puzzle"
             onPick={(id, count) => create(id, count)}
-            actionLabel={(t) => `Start a room with ${t}`}
+            actionLabel={startLabel(settings.playMode)}
             onError={toast.show}
           />
         </section>

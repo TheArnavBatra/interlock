@@ -42,7 +42,7 @@ test('a new player is asked for a name once, then remembered', async ({ context 
   const page = await context.newPage();
   await hostRoom(page);
   await page.goto('/');
-  await page.getByRole('button', { name: 'Create a room' }).click();
+  await page.getByRole('button', { name: 'New puzzle' }).click();
   await page.getByRole('button', { name: 'Start a room with Sunset ridge' }).click();
   await expect(page).toHaveURL(/\/r\/[A-Z0-9]{6}$/);
   await expect(page.getByRole('dialog', { name: /call you\?/ })).toHaveCount(0);

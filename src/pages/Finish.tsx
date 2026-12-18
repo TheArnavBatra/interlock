@@ -91,7 +91,7 @@ function FinishRoom({ code }: { code: string }) {
   const myCount = count(me?.userId);
   const theirCount = count(partner?.userId);
   // Nobody else joined or placed a piece: no "together", and Rematch becomes Play again.
-  const solo = !partner && !pieces.some((p) => p.placedBy && p.placedBy !== r.me);
+  const solo = room?.capacity === 1 || (!partner && !pieces.some((p) => p.placedBy && p.placedBy !== r.me));
   const total = room?.count ?? 0;
   const bestStreak = Math.max(0, ...r.players.map((p) => p.bestStreak));
   const lastBy = room?.lastPieceBy === r.me ? 'You' : room?.lastPieceBy ? partner?.name ?? 'Your partner' : null;
@@ -105,8 +105,8 @@ function FinishRoom({ code }: { code: string }) {
     setRematchBusy(true);
     try {
       const next = await backend.createRoom(
-        { puzzleId: room.puzzleId, cols: room.cols, rows: room.rows, rotation: room.rotation, edgesFirst: room.edgesFirst },
-        getName(),
+        { puzzleId: room.puzzleId, cols: room.cols, rows: room.rows, rotation: room.rotation, edgesFirst: room.edgesFirst, capacity: room.capacity },
+        getName() || 'Player',
       );
       // If the partner asked at the same moment, theirs wins and this one goes.
       const won = await backend.claimRematch(room.id, next.code);

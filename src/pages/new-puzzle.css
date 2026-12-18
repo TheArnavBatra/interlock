@@ -9,3 +9,11 @@
 .new-back svg { width: 18px; height: 18px; }
 .new-puzzle h1.h2 { margin: 0; }
 .new-puzzle .library-head { margin-bottom: var(--s-2); }
+
+/* Solo or Duo, above the library on /new. */
+.mode-switch { margin-bottom: var(--s-6); }
+.mode-switch .mode-hint { margin: var(--s-2) 0 0; }
+@media (max-width: 767px) {
+  .mode-switch .il-seg { display: flex; }
+  .mode-switch .il-seg__opt { flex: 1; }
+}

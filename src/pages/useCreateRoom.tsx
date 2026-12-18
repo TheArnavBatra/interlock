@@ -6,6 +6,7 @@ import { pieceOption } from '../data/library';
 import { backend, type MyRoom } from '../net';
 import { getName } from '../net/identity';
 import { usePuzzle } from '../net/photos';
+import { getSettings } from '../settings';
 
 /**
  * Make a room with a picture: asks for your name first if needed, and if you
@@ -19,7 +20,9 @@ export function useCreateRoom(onError: (message: string) => void) {
   const goingPuzzle = usePuzzle(going?.puzzleId);
 
   const create = async (puzzleId: string, count = 120, fresh = false) => {
-    if (!getName()) { setAskName({ puzzleId, count }); return; }
+    // Solo needs no name: nobody else sees it.
+    const solo = getSettings().playMode === 'solo';
+    if (!getName() && !solo) { setAskName({ puzzleId, count }); return; }
     setBusy(true);
     if (!fresh) {
       const mine = await backend.myRooms().catch(() => [] as MyRoom[]);
@@ -32,7 +35,10 @@ export function useCreateRoom(onError: (message: string) => void) {
     }
     try {
       const o = pieceOption(count);
-      const room = await backend.createRoom({ puzzleId, cols: o.cols, rows: o.rows, rotation: false, edgesFirst: true }, getName());
+      const room = await backend.createRoom(
+        { puzzleId, cols: o.cols, rows: o.rows, rotation: false, edgesFirst: true, capacity: solo ? 1 : 2 },
+        getName() || 'Player',
+      );
       navigate(`/r/${room.code}`);
     } catch (e) {
       onError((e as Error).message === 'photo_not_available'

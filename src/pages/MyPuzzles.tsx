@@ -113,7 +113,7 @@ function RoomCard({ room, action, onOpen, onRemoved, onGone }: {
               <Avatar name={room.partnerName} player="them" size={22} />
               With {room.partnerName}
             </>
-          ) : (
+          ) : room.capacity === 1 ? 'On your own' : (
             'Waiting for a partner'
           )}
         </span>
