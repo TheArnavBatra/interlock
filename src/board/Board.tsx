@@ -397,6 +397,8 @@ export const Board = forwardRef<BoardHandle, Props>(function Board(props, ref) {
       '--dx': `${m.dx}px`, '--dy': `${m.dy}px`, '--r': `${m.r}deg`, animationDelay: `${m.delay}ms`,
     } as CSSProperties);
     const state = p.placed ? 'placed' : heldByPartner ? `held by ${partnerName}` : 'loose';
+    // Screen readers hear which pieces need turning (R turns a focused piece).
+    const turned = !p.placed && p.rot ? `, turned ${p.rot * 90}°` : '';
     return (
       <g
         key={idx}
@@ -405,7 +407,7 @@ export const Board = forwardRef<BoardHandle, Props>(function Board(props, ref) {
         transform={`translate(${p.x} ${p.y})`}
         role="button"
         tabIndex={p.placed || isDim || heldByPartner ? -1 : 0}
-        aria-label={`Piece ${idx + 1}, ${state}`}
+        aria-label={`Piece ${idx + 1}, ${state}${turned}`}
         aria-disabled={p.placed || isDim || heldByPartner || undefined}
       >
         <g
