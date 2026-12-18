@@ -6,6 +6,7 @@ export default defineConfig({
   test: {
     // Unit, backend and screen tests. The two-player browser runs in e2e/ use Playwright.
     include: ['src/**/*.test.{ts,tsx}'],
+    setupFiles: ['src/test/setup.ts'],
     // Tests always run in local mode, whatever .env says.
     env: { VITE_SUPABASE_URL: '', VITE_SUPABASE_ANON_KEY: '' },
   },

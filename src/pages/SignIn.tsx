@@ -14,11 +14,14 @@ function returnError(): string | null {
 }
 
 type Mode = 'in' | 'up';
+
+/** Where to go after signing in: a page of this site only. "//x" and "/\\x" are other sites. */
+export const safeNext = (next: string | null) => (next && /^\/(?![/\\])/.test(next) ? next : '/');
 const MIN_PASSWORD = 8;
 
 export function SignIn() {
   const [params] = useSearchParams();
-  const next = params.get('next')?.startsWith('/') ? params.get('next')! : '/';
+  const next = safeNext(params.get('next'));
   const navigate = useNavigate();
   const { ready, account } = useAccount();
   const id = useId();
