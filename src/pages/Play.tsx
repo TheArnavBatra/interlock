@@ -528,10 +528,13 @@ function PlayRoom({ code }: { code: string }) {
 
   const singles = store?.singles() ?? [];
   const below = store ? singles.filter((i) => store.pieces[i].y > store.layout.board.y + store.layout.board.h).length : 0;
-  const piled = !!store && !motion && singles.length >= 2 && below / singles.length > 0.6;
+  // A heap worth spreading: the starting pile, not the last few pieces lying below the board.
+  const piled = !!store && !motion && singles.length >= 8 && below / singles.length > 0.6;
   // Changes only once the pieces stop moving, so the fall and the spread don't make the view jump.
+  // One way only: once the whole table is shown it stays, even if the last few loose
+  // pieces happen to sit below the board (zooming back in would hide the others).
   const settledView = !store || motion ? null : piled ? 'board' : 'contain';
-  useEffect(() => { if (settledView) setPhoneView(settledView); }, [settledView]);
+  useEffect(() => { if (settledView === 'contain') setPhoneView('contain'); }, [settledView]);
 
   const pct = (n: number) => `${total ? (n / total) * 100 : 0}%`;
   const progress = (
