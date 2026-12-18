@@ -1,6 +1,2 @@
-.photo-name-preview {
-  display: block; width: 100%; max-height: 220px; object-fit: cover;
-  margin-bottom: var(--s-2);
-  border-radius: var(--r-small);
-  background: var(--surface-2);
-}
+/* The crop box sits at the top of the naming sheet. */
+.photo-crop-hint { margin: calc(-1 * var(--s-1)) 0 var(--s-2); font-size: var(--fs-small); }

@@ -3,7 +3,7 @@ import { Card, Chip } from './components';
 import { Icon } from './Icon';
 import { PhotoNameSheet, type PhotoNameError } from './PhotoNameSheet';
 import { artUrl } from '../engine/art';
-import { downscale } from '../lib/photo';
+import { downscale, type CropRect } from '../lib/photo';
 import { PUZZLES, puzzleById, type Puzzle } from '../data/library';
 import { backend, isLocalMode, type MyPhoto } from '../net';
 import { rememberPhotoTitles } from '../net/photos';
@@ -64,13 +64,13 @@ export function PuzzleLibrary({ titleId, title, titleAs: Title = 'h2', intro, on
 
   const nameTaken = (name: string) => photos.some((p) => p.name.trim().toLowerCase() === name.trim().toLowerCase());
 
-  const uploadPicked = async (name: string) => {
+  const uploadPicked = async (name: string, crop: CropRect) => {
     if (!picked) return;
     setUploading(true);
     setUploadError(null);
     try {
       // Local mode keeps photos in browser storage, which is small, so they shrink further.
-      const blob = await downscale(picked, isLocalMode ? 1400 : 2400, isLocalMode ? 0.8 : 0.88);
+      const blob = await downscale(picked, isLocalMode ? 1400 : 2400, isLocalMode ? 0.8 : 0.88, crop);
       const puzzleId = await backend.uploadPhoto(blob, name);
       rememberPhotoTitles({ [puzzleId]: name });
       setPhotos((ps) => [{ puzzleId, name }, ...ps]);

@@ -1,12 +1,14 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Button } from './components';
+import { Cropper, fullCrop, type Crop } from './Cropper';
 import './name-sheet.css';
 import './photo-name-sheet.css';
 
 export type PhotoNameError = 'taken' | 'failed' | null;
 
 /**
- * After picking a photo: name it before it becomes a puzzle. The name is the
+ * After picking a photo: crop it to the part to keep, and name it before it
+ * becomes a puzzle. The name is the
  * puzzle's title for both players, and no two of your photos share one.
  */
 export function PhotoNameSheet({ file, busy, error, isTaken, onSubmit, onCancel }: {
@@ -15,15 +17,29 @@ export function PhotoNameSheet({ file, busy, error, isTaken, onSubmit, onCancel 
   busy: boolean;
   error: PhotoNameError;
   isTaken: (name: string) => boolean;
-  onSubmit: (name: string) => void;
+  onSubmit: (name: string, crop: Crop) => void;
   onCancel: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
   const [value, setValue] = useState('');
   const [local, setLocal] = useState<'empty' | 'taken' | null>(null);
+  const [aspect, setAspect] = useState<number | null>(null);
+  const [crop, setCrop] = useState<Crop>({ x: 0, y: 0, w: 1, h: 1 });
   const preview = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+
+  // Read the photo's shape (turned upright) so the crop box starts on the whole photo.
+  useEffect(() => {
+    setAspect(null);
+    if (!preview) return;
+    const img = new Image();
+    img.onload = () => {
+      setAspect(img.naturalWidth / img.naturalHeight);
+      setCrop(fullCrop(img.naturalWidth, img.naturalHeight));
+    };
+    img.src = preview;
+  }, [preview]);
 
   useEffect(() => {
     const d = ref.current!;
@@ -36,7 +52,7 @@ export function PhotoNameSheet({ file, busy, error, isTaken, onSubmit, onCancel 
     const name = value.trim();
     if (!name) { setLocal('empty'); return; }
     if (isTaken(name)) { setLocal('taken'); return; }
-    onSubmit(name);
+    onSubmit(name, crop);
   };
 
   const shown = local ?? error;
@@ -54,7 +70,8 @@ export function PhotoNameSheet({ file, busy, error, isTaken, onSubmit, onCancel 
       onCancel={(e) => { e.preventDefault(); if (!busy) onCancel(); }}
     >
       <form className="name-sheet-inner" onSubmit={submit} noValidate>
-        {preview && <img className="photo-name-preview" src={preview} alt="" />}
+        {preview && aspect && <Cropper src={preview} aspect={aspect} value={crop} onChange={setCrop} />}
+        <p className="muted photo-crop-hint">Drag the box or its corners to keep only part of the photo.</p>
         <h2 id={`${id}-t`} className="name-sheet-title">Name this puzzle</h2>
         <p className="muted">Your partner sees this name too.</p>
         <label htmlFor={`${id}-i`} className="visually-hidden">Puzzle name</label>

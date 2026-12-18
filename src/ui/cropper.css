@@ -1,0 +1,36 @@
+/* Crop box over an uploaded photo, in the naming sheet. */
+.cropper { --crop-h: 300px; display: grid; place-items: center; background: var(--surface-2); border-radius: var(--r-small); overflow: hidden; padding: 14px; }
+.cropper-frame {
+  position: relative;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.cropper-frame img { display: block; width: 100%; height: 100%; pointer-events: none; }
+.cropper-box {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid var(--surface);
+  box-shadow: 0 0 0 9999px rgb(0 0 0 / 0.45);
+  cursor: move;
+  outline: none;
+}
+.cropper-box:focus-visible { border-color: var(--me); }
+.cropper-frame.is-dragging .cropper-box { cursor: grabbing; }
+.cropper-handle {
+  position: absolute;
+  width: 22px; height: 22px;
+  margin: -12px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+  touch-action: none;
+}
+.cropper-handle--nw { left: 0; top: 0; cursor: nwse-resize; }
+.cropper-handle--se { right: 0; bottom: 0; cursor: nwse-resize; }
+.cropper-handle--ne { right: 0; top: 0; cursor: nesw-resize; }
+.cropper-handle--sw { left: 0; bottom: 0; cursor: nesw-resize; }
+
+@media (max-width: 767px) {
+  .cropper { --crop-h: 240px; }
+}
