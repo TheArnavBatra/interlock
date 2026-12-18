@@ -183,7 +183,7 @@ function LobbyReady({ code, r, settingsOpen, setSettingsOpen, onStarted }: {
             <figcaption className="muted">The lines show how the picture will be cut.</figcaption>
           </figure>
           <Button variant="secondary" className="change-puzzle" onClick={() => navigate(`/r/${code}/puzzle`)}>
-            Change puzzle
+            {readOnly ? 'View puzzles' : 'Change puzzle'}
           </Button>
         </section>
 

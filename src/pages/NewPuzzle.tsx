@@ -6,8 +6,8 @@ import { TopNav } from '../ui/TopNav';
 import { SettingsDialog } from '../ui/SettingsDialog';
 import { PuzzleLibrary } from '../ui/PuzzleLibrary';
 import { useCreateRoom } from './useCreateRoom';
-import { backend, type RoomInfo } from '../net';
-import { getName } from '../net/identity';
+import { backend } from '../net';
+import { useRoom } from '../net/useRoom';
 import { formatCode } from '../lib/code';
 import './new-puzzle.css';
 
@@ -39,37 +39,28 @@ export function NewPuzzle() {
   );
 }
 
-/** /r/:code/puzzle: the host swaps the room's picture before starting. */
+/**
+ * /r/:code/puzzle: the host swaps the room's picture before starting; the guest can
+ * browse. Both stay connected to the room here, so the partner still shows as
+ * online, and both move to the board if the host starts.
+ */
 export function ChangePuzzle() {
   const { code = '' } = useParams();
   const navigate = useNavigate();
   const toast = useToast();
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [room, setRoom] = useState<RoomInfo | null>(null);
-  const [isHost, setIsHost] = useState(false);
-  const [hostName, setHostName] = useState('the host');
   const [saving, setSaving] = useState(false);
   const back = `/r/${code}`;
+  const r = useRoom(code, { onEvent: (ev) => { if (ev.type === 'start') navigate(`/r/${code}/play`, { replace: true }); } });
+  const room = r.room;
+  const isHost = r.isHost;
+  const hostName = r.players.find((p) => p.userId === room?.hostId)?.name ?? 'the host';
 
   useEffect(() => {
-    let live = true;
-    Promise.all([backend.joinRoom(code, getName()), backend.userId()])
-      .then(([r, me]) => {
-        if (!live) return;
-        // Only before the puzzle starts. The guest can look but not pick.
-        if (r.status !== 'lobby') { navigate(back, { replace: true }); return; }
-        setIsHost(r.hostId === me);
-        setRoom(r);
-        if (r.hostId !== me) {
-          backend.players(r.id).then((ps) => {
-            const host = ps.find((p) => p.userId === r.hostId);
-            if (live && host) setHostName(host.name);
-          }).catch(() => {});
-        }
-      })
-      .catch(() => { if (live) navigate(back, { replace: true }); });
-    return () => { live = false; };
-  }, [code]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (r.state.phase === 'error' || r.state.phase === 'need-name') navigate(back, { replace: true });
+    if (room?.status === 'playing') navigate(`/r/${code}/play`, { replace: true });
+    if (room?.status === 'finished') navigate(`/r/${code}/finish`, { replace: true });
+  }, [r.state.phase, room?.status]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const pick = async (puzzleId: string) => {
     if (!room || saving || !isHost) return;
