@@ -48,3 +48,5 @@
   }
 }
 [data-motion='reduce'] .settings[open] { animation: il-fade 120ms linear; }
+.settings-link { flex: none; padding: var(--s-2) var(--s-3); border: 0; border-radius: var(--r-pill); background: var(--surface-2); color: var(--ink); font: 600 14px/1 var(--font-body); text-decoration: none; cursor: pointer; }
+.settings-link:hover { box-shadow: inset 0 0 0 1.5px var(--line); }

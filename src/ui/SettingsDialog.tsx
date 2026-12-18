@@ -2,6 +2,9 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { IconButton, Label, Segmented, Switch } from './components';
 import { useSettings, type Settings } from '../settings';
 import { getName, setName } from '../net/identity';
+import { signOut, useAccount } from '../net/account';
+import { isLocalMode } from '../net/mode';
+import { Link, useLocation } from 'react-router-dom';
 import './settings.css';
 
 /** Settings (spec §3.5): modal on desktop, bottom sheet on phone (same <dialog>, styled by width). */
@@ -31,6 +34,7 @@ export function SettingsDialog({ open, onClose, partnerName }: { open: boolean; 
 
         <Group title="You">
           <NameRow />
+          {!isLocalMode && <AccountRow />}
         </Group>
 
         <Group title="Feel">
@@ -87,6 +91,25 @@ function NameRow() {
         onBlur={save}
         onKeyDown={(e) => { if (e.key === 'Enter') save(); }}
       />
+    </div>
+  );
+}
+
+function AccountRow() {
+  const { ready, account } = useAccount();
+  const { pathname } = useLocation();
+  if (!ready) return null;
+  return (
+    <div className="settings-row">
+      <div>
+        <p className="settings-row-title">{account ? 'Signed in' : 'Playing as a guest'}</p>
+        <p className="settings-sub">{account ? account.email ?? account.name : 'Sign in to keep your puzzles on every device'}</p>
+      </div>
+      {account ? (
+        <button type="button" className="settings-link" onClick={() => signOut()}>Sign out</button>
+      ) : (
+        <Link to={`/sign-in?next=${encodeURIComponent(pathname)}`} className="settings-link">Sign in</Link>
+      )}
     </div>
   );
 }

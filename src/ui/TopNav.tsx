@@ -1,11 +1,16 @@
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Avatar, IconButton, Logo } from './components';
 import './nav.css';
 import { useName } from '../net/identity';
+import { useAccount } from '../net/account';
+import { isLocalMode } from '../net/mode';
 
 /** Top nav (spec §3.1): logo, Library / Daily, settings, your avatar. Friends waits for its own spec. */
 export function TopNav({ active, onSettings }: { active?: 'library' | 'daily'; onSettings?: () => void }) {
   const name = useName();
+  const { ready, account } = useAccount();
+  const { pathname } = useLocation();
+  const showSignIn = !isLocalMode && ready && !account && pathname !== '/sign-in';
   const links = [
     { id: 'library', label: 'Library', href: '/#library' },
     { id: 'daily', label: 'Daily', href: '/#daily' },
@@ -23,6 +28,9 @@ export function TopNav({ active, onSettings }: { active?: 'library' | 'daily'; o
         ))}
       </nav>
       <div className="nav-right">
+        {showSignIn && (
+          <Link to={`/sign-in?next=${encodeURIComponent(pathname)}`} className="nav-sign-in">Sign in</Link>
+        )}
         {onSettings && <IconButton icon="settings" label="Settings" onClick={onSettings} />}
         <Avatar name={name || 'You'} player="me" size={32} />
       </div>
