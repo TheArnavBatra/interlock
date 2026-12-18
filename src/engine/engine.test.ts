@@ -45,3 +45,17 @@ describe('keyboard placement', () => {
     expect(spots.size).toBe(s.pieces.length);
   });
 });
+
+describe('saving', () => {
+  it('saves only the pieces that moved, not the whole finished area', () => {
+    const s = looseStore(20, 15);
+    let rows = 0;
+    for (const p of s.pieces) {
+      const [tx, ty] = s.target(p.idx);
+      rows += s.drop(p.group, tx - p.x, ty - p.y, 'me', 0.3).changed.length;
+    }
+    expect(s.isComplete()).toBe(true);
+    // One row per piece, plus a little for groups that merged.
+    expect(rows).toBeLessThan(s.pieces.length * 3);
+  });
+});

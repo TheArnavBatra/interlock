@@ -127,6 +127,7 @@ export class PuzzleStore {
    * within `tol` (fraction of piece size), then lock into the frame if near its slot.
    */
   drop(group: number, dx: number, dy: number, by: string, tol: number): DropResult {
+    const dragged = this.members(group).map((p) => p.idx);
     const moved = this.moveGroup(group, dx, dy);
     const { cols, rows, cw, ch } = this.cut;
     const dist = tol * Math.min(cw, ch);
@@ -185,8 +186,9 @@ export class PuzzleStore {
     const changed = this.pieces
       .filter((p) => before.get(p.idx) !== `${p.x},${p.y},${p.group},${p.placed}`)
       .map((p) => p.idx);
-    // Moving counts as a change even when nothing joined.
-    if (moved.dx || moved.dy) for (const p of this.members(gid)) if (!changed.includes(p.idx)) changed.push(p.idx);
+    // The pieces that were carried changed too, even when nothing joined. Only those:
+    // a group they joined didn't move, so it isn't saved again.
+    if (moved.dx || moved.dy) for (const i of dragged) if (!changed.includes(i)) changed.push(i);
     this.emit();
     return { changed, group: gid, snapped, snapDx, snapDy, placed: newlyPlaced };
   }
