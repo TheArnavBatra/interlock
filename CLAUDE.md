@@ -133,8 +133,8 @@ deployed yet.
 - **Google Cloud:** project "Interlock", OAuth client "Interlock web", redirect URI
   `https://fcyqvgvpxqpatznhhfna.supabase.co/auth/v1/callback`. The app is in testing
   mode: only listed test users can sign in until it's published (Audience page).
-- **Email:** the app sends none for now. Emails from Interlock (password reset,
-  confirmation) need a domain the user owns plus an SMTP service such as Resend.
+- **Email:** the app sends none. There's no domain (see Open items), so there's
+  no email sender and no password reset.
 - **Never paste secrets** (OAuth client secret, service keys) into any form; the user
   does that.
 
@@ -160,15 +160,14 @@ deployed yet.
 ## Open items
 
 - **Accounts, next steps.** Sign-in (Google + email/password) and the profile page
-  are built. Still to do: password reset once
-  there's a domain for email. Test account `interlock-test@example.com` exists in
+  are built. There's no password reset (no domain for email). Test account `interlock-test@example.com` exists in
   Supabase from testing.
-- **Before launch: a domain.** The user will buy one when ready to launch, not before.
-  It's needed for: sending email from Interlock (SMTP, e.g. Resend; then password
-  reset), Google showing "Interlock" instead of `fcyqvgvpxqpatznhhfna.supabase.co`
-  (brand verification with a home page + privacy policy, plus Google's sign-in
-  button on the domain), and the Vercel address. Leave sign-in as is until then.
-- **Vercel deploy.** Ask the user before deploying.
+- **No domain (decided Dec 18).** The user won't buy one; Interlock launches on
+  its free `*.vercel.app` address. So: no email from Interlock and no password
+  reset; Google's sign-in screen keeps showing the Supabase address.
+- **Vercel deploy.** Ask the user before deploying. After it: add the Vercel URL
+  to Supabase (Site URL, redirect URLs) and publish the Google OAuth app
+  (Audience page) so anyone can sign in, not just test users.
 - **Phones.** Tested at 375px in local mode (Dec 18): every screen, two players, drag, snap, spread, rotate, pinch zoom, guide card, finish and replay. On the phone board the header avatars open a Players sheet (Invite, and Remove for the host), and the status strip has Invite until the partner joins. Landscape (844 x 390) and turning the phone tested Dec 18.
 - **Review fixes (Dec 18).** An outside review's bugs are fixed (wrong-slot win,
   rematch split, landscape, save size, crop, portrait shapes, sync edge cases,
