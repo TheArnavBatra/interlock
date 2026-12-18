@@ -384,14 +384,35 @@ function PlayRoom({ code }: { code: string }) {
     setHolding(true);
     feedback.pickUp();
     r.send({ type: 'grab', group });
-    backend.claim(room.id, group).then((ok) => {
+    const claim = backend.claim(room.id, group);
+    claimRef.current = claim;
+    claim.then((ok) => {
       if (ok || heldRef.current !== group) return;
+      if (claimRef.current === claim) claimRef.current = null; // nothing left to wait for
       boardRef.current?.cancel(group);
       heldRef.current = null;
       setHolding(false);
+      r.send({ type: 'release', group });
       toast.show(`${partnerName} is holding that piece`);
     });
     return true;
+  };
+
+  /**
+   * The database's answer to the last grab. A move can end before it arrives (Enter
+   * places a piece at once, a flick is quick), so the move is only shared and saved
+   * once the piece is ours; if the partner had it, the table goes back to what's saved.
+   */
+  const claimRef = useRef<Promise<boolean> | null>(null);
+  const whenClaimed = async (group: number, then: () => void) => {
+    const claim = claimRef.current;
+    claimRef.current = null;
+    if (!claim || (await claim)) { then(); return; }
+    r.send({ type: 'release', group });
+    toast.show(`${partnerName} is holding that piece`);
+    if (!room) return;
+    const saved = await backend.loadPieces(room.id).catch(() => null);
+    if (saved && storeRef.current) storeRef.current.apply(saved);
   };
 
   const save = (records: PieceRecord[]) => {
@@ -421,18 +442,22 @@ function PlayRoom({ code }: { code: string }) {
     } else {
       streak.current.now = 0;
     }
-    // Send every member so the partner sees the group land as one, even unchanged pieces.
-    const members = store!.members(res.group).map((p) => p.idx);
-    share(res.group, [...new Set([...members, ...res.changed])], res.snapped);
-    if (grabbed != null && room) backend.release(room.id, grabbed);
+    whenClaimed(grabbed ?? res.group, () => {
+      // Send every member so the partner sees the group land as one, even unchanged pieces.
+      const members = store!.members(res.group).map((p) => p.idx);
+      share(res.group, [...new Set([...members, ...res.changed])], res.snapped);
+      if (grabbed != null && room) backend.release(room.id, grabbed);
+    });
   };
 
   const onRotate = (idx: number[]) => {
     const grabbed = heldRef.current;
     heldRef.current = null;
     setHolding(false);
-    if (idx.length) share(store!.pieces[idx[0]].group, idx, false);
-    if (grabbed != null && room) backend.release(room.id, grabbed);
+    whenClaimed(grabbed ?? store!.pieces[idx[0]]?.group ?? -1, () => {
+      if (idx.length) share(store!.pieces[idx[0]].group, idx, false);
+      if (grabbed != null && room) backend.release(room.id, grabbed);
+    });
   };
 
   /** Toss every single loose piece to a random spot around the board, for both players. */
