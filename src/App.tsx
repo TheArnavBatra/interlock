@@ -45,10 +45,11 @@ export function App() {
 /** Every screen needs a signed-in player; others go to /sign-in and come back after. */
 function Gate({ children }: { children: ReactNode }) {
   const { ready, account } = useAccount();
-  const { pathname, search } = useLocation();
+  const { pathname, search, hash } = useLocation();
   if (isLocalMode) return <>{children}</>;
   if (!ready) return null;
-  if (!account) return <Navigate to={`/sign-in?next=${encodeURIComponent(pathname + search)}`} replace />;
+  // The hash too, so Library and Daily (/#library, /#daily) land on their section after sign-in.
+  if (!account) return <Navigate to={`/sign-in?next=${encodeURIComponent(pathname + search + hash)}`} replace />;
   return <>{children}</>;
 }
 
