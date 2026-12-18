@@ -12,6 +12,7 @@ import { MyPuzzles } from './pages/MyPuzzles';
 import { useAccount } from './net/account';
 import { isLocalMode } from './net/mode';
 import { useSettings } from './settings';
+import { NewPuzzle } from './pages/NewPuzzle';
 
 export function App() {
   const [settings] = useSettings();
@@ -27,6 +28,7 @@ export function App() {
       <Routes>
         <Route path="/sign-in" element={<SignIn />} />
         <Route path="/" element={<Gate><Home /></Gate>} />
+        <Route path="/new" element={<Gate><NewPuzzle /></Gate>} />
         <Route path="/r/:code" element={<Gate><Lobby /></Gate>} />
         <Route path="/r/:code/play" element={<Gate><Play /></Gate>} />
         <Route path="/r/:code/finish" element={<Gate><Finish /></Gate>} />

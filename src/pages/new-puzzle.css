@@ -1,0 +1,11 @@
+/* Picking a picture: a new room (/new) or changing a room's (/r/:code/puzzle). */
+.new-puzzle { padding-top: var(--s-8); }
+.new-back {
+  display: inline-flex; align-items: center; gap: var(--s-1);
+  margin-bottom: var(--s-4);
+  color: var(--ink-2); font-weight: 500; text-decoration: none;
+}
+.new-back:hover { color: var(--ink); }
+.new-back svg { width: 18px; height: 18px; }
+.new-puzzle h1.h2 { margin: 0; }
+.new-puzzle .library-head { margin-bottom: var(--s-2); }
