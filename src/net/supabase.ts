@@ -160,6 +160,27 @@ export const supabaseBackend: Backend = {
     };
   },
 
+  async myRooms() {
+    const { data, error } = await sb().rpc('my_rooms');
+    fail(error);
+    return ((data ?? []) as {
+      room_id: string; partner_id: string | null; code: string; puzzle_id: string; status: RoomInfo['status']; total: number; done: number;
+      is_host: boolean; partner_name: string | null; last_played: string; finished_at: string | null;
+    }[]).map((r) => ({
+      roomId: r.room_id,
+      partnerId: r.partner_id,
+      code: r.code,
+      puzzleId: r.puzzle_id,
+      status: r.status,
+      total: r.total,
+      done: r.done,
+      isHost: r.is_host,
+      partnerName: r.partner_name,
+      lastPlayed: r.last_played,
+      finishedAt: r.finished_at,
+    }));
+  },
+
   async uploadPhoto(photo) {
     const uid = await ensureUser();
     const path = `${uid}/${crypto.randomUUID()}.jpg`;

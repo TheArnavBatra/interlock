@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Avatar, Button, Card, Chip, Label, ToastRegion, useToast } from '../ui/components';
 import { Icon } from '../ui/Icon';
 import { TopNav } from '../ui/TopNav';
@@ -143,7 +143,10 @@ export function Home() {
                 )}
                 <h2 className="continue-title">{continuePuzzle.title}</h2>
                 <p className="muted">{progressWord(recent.done, recent.total)} · {recent.done} of {recent.total} pieces</p>
-                <Button onClick={() => navigate(`/r/${recent.code}`)}>Jump back in</Button>
+                <div className="continue-actions">
+                  <Button onClick={() => navigate(`/r/${recent.code}`)}>Jump back in</Button>
+                  <Link to="/puzzles" className="continue-all">See all your puzzles</Link>
+                </div>
               </div>
             </Card>
           )}

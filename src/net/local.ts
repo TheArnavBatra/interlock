@@ -1,7 +1,7 @@
 import type { PieceRecord } from '../engine/store';
 import { generateCode, normalizeCode } from '../lib/code';
 import { LOCAL_UPLOAD } from '../engine/art';
-import type { Backend, PlayerRow, Presence, RecentRoom, RoomChannel, RoomEvent, RoomInfo } from './types';
+import type { Backend, MyRoom, PlayerRow, Presence, RecentRoom, RoomChannel, RoomEvent, RoomInfo } from './types';
 
 /**
  * Local mode: no server. Rooms and pieces live in localStorage, and tabs of this
@@ -191,6 +191,32 @@ export const localBackend: Backend = {
       };
     }
     return null;
+  },
+
+  async myRooms(): Promise<MyRoom[]> {
+    const all = Object.values(rooms());
+    const me = myId();
+    return read<string[]>(MINE, []).flatMap((code) => {
+      const r = all.find((x) => x.code === code);
+      if (!r || !r.players.some((p) => p.userId === me)) return [];
+      const pieces = read<PieceRecord[]>(piecesKey(r.id), []);
+      const times = [r.startedAt, r.finishedAt, ...pieces.map((p) => (p.placedAt ? new Date(p.placedAt).toISOString() : null))]
+        .filter((t): t is string => !!t);
+      const partner = r.players.find((p) => p.userId !== me) ?? null;
+      return [{
+        roomId: r.id,
+        code: r.code,
+        puzzleId: r.puzzleId,
+        status: r.status,
+        done: pieces.filter((p) => p.placed).length,
+        total: r.count,
+        isHost: r.hostId === me,
+        partnerId: partner?.userId ?? null,
+        partnerName: partner?.name ?? null,
+        lastPlayed: times.sort().pop() ?? new Date().toISOString(),
+        finishedAt: r.finishedAt,
+      }];
+    });
   },
 
   async uploadPhoto(photo) {

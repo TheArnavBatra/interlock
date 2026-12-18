@@ -1,0 +1,25 @@
+/* My puzzles: in-progress rooms first, finished ones below. */
+.mine { padding-top: var(--s-10); }
+.mine .mine-title { margin-bottom: var(--s-8); }
+.mine-section { margin-bottom: var(--s-10); }
+.mine-section > .h2 { margin-bottom: var(--s-4); }
+.mine-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: var(--s-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mine-card { overflow: hidden; height: 100%; display: flex; flex-direction: column; }
+.mine-art { display: block; width: 100%; height: 150px; object-fit: cover; }
+.mine-body { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); padding: var(--s-4) var(--s-4) var(--s-5); flex: 1; }
+.mine-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin-top: auto; }
+.mine-body > .muted:last-of-type { margin-bottom: var(--s-3); }
+.mine-name { margin: 0; font: 600 20px/1.25 var(--font-head); color: var(--ink); }
+.mine-partner { display: inline-flex; align-items: center; gap: var(--s-2); color: var(--ink-2); font-size: var(--fs-small); font-weight: 500; }
+.mine-progress { width: 100%; display: flex; flex-direction: column; gap: var(--s-1); }
+.mine-bar { height: 6px; border-radius: var(--r-pill); background: var(--surface-2); overflow: hidden; }
+.mine-bar span { display: block; height: 100%; border-radius: inherit; background: var(--me); }
+.mine-empty { max-width: 480px; display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-3); padding: var(--s-8); }
+.mine-note { color: var(--ink-2); }

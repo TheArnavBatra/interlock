@@ -8,6 +8,7 @@ import { Finish } from './pages/Finish';
 import { Showcase } from './pages/Showcase';
 import { SignIn } from './pages/SignIn';
 import { Profile } from './pages/Profile';
+import { MyPuzzles } from './pages/MyPuzzles';
 import { useAccount } from './net/account';
 import { isLocalMode } from './net/mode';
 import { useSettings } from './settings';
@@ -30,6 +31,7 @@ export function App() {
         <Route path="/r/:code/play" element={<Gate><Play /></Gate>} />
         <Route path="/r/:code/finish" element={<Gate><Finish /></Gate>} />
         <Route path="/profile" element={<Gate><Profile /></Gate>} />
+        <Route path="/puzzles" element={<Gate><MyPuzzles /></Gate>} />
         <Route path="/components" element={<Showcase />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

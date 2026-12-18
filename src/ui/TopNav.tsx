@@ -5,8 +5,8 @@ import { useName } from '../net/identity';
 import { useAccount } from '../net/account';
 import { isLocalMode } from '../net/mode';
 
-/** Top nav (spec §3.1): logo, Library / Daily, settings, your avatar. Friends waits for its own spec. */
-export function TopNav({ active, onSettings }: { active?: 'library' | 'daily'; onSettings?: () => void }) {
+/** Top nav (spec §3.1): logo, Library / Daily / My puzzles, settings, your avatar. Friends waits for its own spec. */
+export function TopNav({ active, onSettings }: { active?: 'library' | 'daily' | 'puzzles'; onSettings?: () => void }) {
   const name = useName();
   const { ready, account } = useAccount();
   const { pathname } = useLocation();
@@ -26,6 +26,9 @@ export function TopNav({ active, onSettings }: { active?: 'library' | 'daily'; o
             {l.label}
           </a>
         ))}
+        <Link to="/puzzles" className="nav-link" aria-current={active === 'puzzles' ? 'page' : undefined}>
+          My puzzles
+        </Link>
       </nav>
       <div className="nav-right">
         {showSignIn && (

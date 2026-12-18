@@ -76,6 +76,22 @@ export interface RecentRoom {
   partnerName: string | null;
 }
 
+/** One row of "My puzzles". */
+export interface MyRoom {
+  roomId: string;
+  code: string;
+  puzzleId: string;
+  status: RoomStatus;
+  done: number;
+  total: number;
+  isHost: boolean;
+  partnerId: string | null;
+  partnerName: string | null;
+  /** ISO time of the latest activity in the room. */
+  lastPlayed: string;
+  finishedAt: string | null;
+}
+
 export interface Backend {
   mode: 'supabase' | 'local';
   userId(): Promise<string>;
@@ -96,6 +112,8 @@ export interface Backend {
   release(roomId: string, idx: number): Promise<void>;
   finish(roomId: string, bestStreak: number): Promise<RoomInfo>;
   recentRoom(): Promise<RecentRoom | null>;
+  /** Every room you're in, most recently played first. */
+  myRooms(): Promise<MyRoom[]>;
   /** Store a (downscaled) photo and return its puzzle id, "upload:<url>". */
   uploadPhoto(photo: Blob): Promise<string>;
   connect(room: RoomInfo, me: { userId: string; name: string }, h: RoomHandlers): RoomChannel;

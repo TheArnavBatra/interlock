@@ -36,7 +36,9 @@
 .continue { overflow: hidden; width: 100%; max-width: 600px; justify-self: end; }
 .continue-art { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; }
 .continue-body { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); padding: var(--s-6); }
-.continue-body .il-btn { margin-top: var(--s-3); }
+.continue-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-4); margin-top: var(--s-3); }
+.continue-all { color: var(--ink-2); font-size: var(--fs-small); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.continue-all:hover { color: var(--ink); }
 .continue-title { margin: var(--s-1) 0 0; font: 600 var(--fs-h2)/1.2 var(--font-head); }
 .presence-pill {
   display: inline-flex;
