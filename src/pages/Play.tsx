@@ -551,14 +551,12 @@ function PlayRoom({ code }: { code: string }) {
             </Board>
           ) : null}
           {store && sprites && guideMode === 'side' && <GuideCard artUrl={loaded!.art.url} title={puzzle.title} />}
-          {store && sprites && viewMoved && (
-            <div className="recentre-wrap">
-              <Button variant="secondary" onClick={() => boardRef.current?.fit()}>Back to the board</Button>
-            </div>
-          )}
-          {store && sprites && piled && (
-            <div className="spread-wrap">
-              <Button onClick={spreadPieces}>Spread pieces around the board</Button>
+          {store && sprites && (piled || viewMoved) && (
+            <div className="table-actions">
+              {piled && <Button onClick={spreadPieces}>Spread pieces around the board</Button>}
+              {viewMoved && (
+                <Button variant="secondary" className="recentre" onClick={() => boardRef.current?.fit()}>Back to the board</Button>
+              )}
             </div>
           )}
           {!(store && sprites) && (
