@@ -34,3 +34,8 @@
 @media (max-width: 767px) {
   .cropper { --crop-h: 240px; }
 }
+
+/* A finger-sized grip around each corner handle. */
+@media (pointer: coarse) {
+  .cropper-handle::after { content: ''; position: absolute; inset: -11px; border-radius: 50%; }
+}

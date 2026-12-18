@@ -95,7 +95,8 @@
   flex: none;
 }
 .sheet .progress-bar { height: 8px; }
-.sheet .board-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * var(--s-4)); padding: 0 var(--s-4); }
+/* The 4px above and below leave room for each chip's 44px tap area, which the scrolling row would clip. */
+.sheet .board-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: -4px calc(-1 * var(--s-4)); padding: 4px var(--s-4); }
 .sheet .board-chips .il-chip { flex: none; }
 .sheet-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
 

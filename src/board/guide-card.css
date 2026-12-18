@@ -41,3 +41,8 @@
   .guide-card { width: 150px; }
   .guide-img { max-height: 104px; }
 }
+
+@media (pointer: coarse) {
+  .guide-min { position: relative; }
+  .guide-min::after { content: ''; position: absolute; inset: -6px; }
+}
