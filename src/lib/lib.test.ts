@@ -108,9 +108,13 @@ describe('the library', () => {
     expect(seen.size).toBe(PUZZLES.length);
   });
 
-  it('finds puzzles, and falls back to the daily one for unknown ids', () => {
+  it('finds puzzles, and never shows another puzzle for an unknown id', () => {
     expect(puzzleById(PUZZLES[1].id)).toBe(PUZZLES[1]);
-    for (const id of ['nope', '', null, undefined]) expect(PUZZLES).toContain(puzzleById(id));
+    for (const id of ['nope', 'daily:v9:1', '', null, undefined]) {
+      const p = puzzleById(id);
+      expect(PUZZLES).not.toContain(p);
+      expect(p).toMatchObject({ title: 'Puzzle not available', missing: true });
+    }
   });
 
   it("names uploaded photos, as 'Your photo' until the name loads", () => {

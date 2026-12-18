@@ -7,6 +7,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 // Pictures are drawn on a canvas, which the test page doesn't have.
 vi.mock('../puzzle/gallery', () => ({
   GALLERY: [],
+  findGallery: (id: string) => ({ id, name: id, draw: () => undefined }),
   galleryUrl: () => 'data:,',
   galleryThumbUrl: () => 'data:,',
   galleryImage: () => document.createElement('canvas'),

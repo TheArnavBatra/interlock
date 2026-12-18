@@ -7,7 +7,7 @@ import { SettingsDialog } from '../ui/SettingsDialog';
 import { NameSheet } from '../ui/NameSheet';
 import { Board, type BoardHandle, type Motion, type RemoteHold } from '../board/Board';
 import { Effects, PartnerCursor, type CursorTarget, type Fx } from '../board/Overlays';
-import { loadArt, type Art } from '../engine/art';
+import { isArtGone, loadArt, type Art } from '../engine/art';
 import { buildPuzzle, freshRecords } from '../engine/build';
 import { makeSprites, releaseSprites, type Sprite } from '../engine/sprites';
 import { PuzzleStore, type DropResult, type PieceRecord } from '../engine/store';
@@ -266,7 +266,7 @@ function PlayRoom({ code }: { code: string }) {
       sessionStorage.setItem(seenKey, '1');
       if (intro) setMotion(fallMotion(store));
       setLoaded({ art, store, before: new Set(store.pieces.filter((p) => p.placed).map((p) => p.idx)) });
-    })().catch(() => toast.show("Couldn't load this puzzle. Reload to try again."));
+    })().catch((e) => toast.show(isArtGone(e) ? "This puzzle's picture isn't available, so it can't be played here." : "Couldn't load this puzzle. Reload to try again."));
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [r.state.phase, room?.id, room?.status]);

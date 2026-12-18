@@ -10,6 +10,8 @@ export interface Puzzle {
   quick?: boolean;
   /** "Show pieces" groups after All and Edges. */
   groups: ColorGroup[];
+  /** Set on the stand-in for an id this version doesn't know. */
+  missing?: boolean;
 }
 
 export const PUZZLES: Puzzle[] = [
@@ -61,9 +63,13 @@ const photoTitles = new Map<string, string>();
 export const setPhotoTitle = (id: string, title: string) => { photoTitles.set(id, title); };
 export const hasPhotoTitle = (id: string) => photoTitles.has(id);
 
+/**
+ * The puzzle for an id. An id this version doesn't know (a newer app's picture, a
+ * damaged record) gets a stand-in that says so, never another puzzle's picture.
+ */
 export function puzzleById(id: string | null | undefined): Puzzle {
   if (id && isUpload(id)) return { id, title: photoTitles.get(id) ?? 'Your photo', style: 'Photo', groups: PHOTO_GROUPS };
-  return PUZZLES.find((p) => p.id === id) ?? dailyPuzzle();
+  return PUZZLES.find((p) => p.id === id) ?? { id: id ?? '', title: 'Puzzle not available', style: 'Unavailable', groups: [], missing: true };
 }
 
 /** Piece counts and their grids/estimates (spec §3.2). */

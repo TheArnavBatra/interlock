@@ -314,6 +314,14 @@ export const GALLERY: GalleryItem[] = [
   { id: 'tide-pools', name: 'Tide pools', draw: tidePools },
 ];
 
+/** A built-in picture, or undefined: an unknown id never stands in for another picture. */
+export const findGallery = (id: string) => GALLERY.find((g) => g.id === id);
+function known(id: string): GalleryItem {
+  const item = findGallery(id);
+  if (!item) throw new Error('art_gone');
+  return item;
+}
+
 const urls = new Map<string, string>();
 const thumbs = new Map<string, string>();
 
@@ -336,7 +344,7 @@ const THUMB = 1 / 3;
 export function galleryThumbUrl(id: string): string {
   let url = thumbs.get(id) ?? urls.get(id);
   if (!url) {
-    const item = GALLERY.find((g) => g.id === id) ?? GALLERY[0];
+    const item = known(id);
     const canvas = document.createElement('canvas');
     canvas.width = Math.round(W * THUMB);
     canvas.height = Math.round(H * THUMB);
@@ -354,7 +362,7 @@ const cache = new Map<string, HTMLCanvasElement>();
 export function galleryImage(id: string): HTMLCanvasElement {
   const hit = cache.get(id);
   if (hit) return hit;
-  const item = GALLERY.find((g) => g.id === id) ?? GALLERY[0];
+  const item = known(id);
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;

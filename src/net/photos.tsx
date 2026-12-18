@@ -46,6 +46,9 @@ export function useArtUrl(id: string | null | undefined): { src: string; gone: b
   return { src: now, gone: !!id && gone === id };
 }
 
+/** What shows in place of a picture that can't load: a deleted photo, or one this version doesn't know. */
+export const goneLabel = (id: string) => (isUpload(id) ? 'Photo deleted' : 'Picture not available');
+
 /**
  * A puzzle's picture; stays empty (keeping its box) until a private photo has
  * loaded, and shows "Photo deleted" in its place if the owner deleted it.
@@ -53,6 +56,6 @@ export function useArtUrl(id: string | null | undefined): { src: string; gone: b
 export function ArtImg({ id, ...rest }: { id: string } & Omit<React.ImgHTMLAttributes<HTMLImageElement>, 'src'>) {
   const { src, gone } = useArtUrl(id);
   if (src) return <img src={src} {...rest} />;
-  if (gone) return <span className={`${rest.className ?? ''} art-gone`}><Icon name="image" />Photo deleted</span>;
+  if (gone) return <span className={`${rest.className ?? ''} art-gone`}><Icon name="image" />{goneLabel(id)}</span>;
   return <span className={`${rest.className ?? ''} art-loading`} aria-hidden="true" />;
 }

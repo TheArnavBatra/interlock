@@ -1,4 +1,4 @@
-import { galleryImage, galleryThumbUrl, galleryUrl } from '../puzzle/gallery';
+import { findGallery, galleryImage, galleryThumbUrl, galleryUrl } from '../puzzle/gallery';
 
 /** The picture a room is cut from: a built-in gallery id, or "upload:<url>" for a player's photo. */
 export interface Art {
@@ -11,8 +11,12 @@ export interface Art {
 export const isUpload = (puzzleId: string) => puzzleId.startsWith('upload:');
 export const LOCAL_UPLOAD = 'interlock:local:upload:';
 
-/** The address stored in the puzzle id: a gallery image, a local photo, or a photo's storage address. */
+/** True for a picture this version of the app can draw or fetch. */
+export const isKnownArt = (puzzleId: string) => isUpload(puzzleId) || !!findGallery(puzzleId);
+
+/** The address stored in the puzzle id: a gallery image, a local photo, or a photo's storage address ('' if unknown). */
 function storedUrl(puzzleId: string): string {
+  if (!isKnownArt(puzzleId)) return '';
   if (!isUpload(puzzleId)) return galleryThumbUrl(puzzleId);
   const rest = puzzleId.slice('upload:'.length);
   return rest.startsWith('local:') ? localStorage.getItem(LOCAL_UPLOAD + rest.slice(6)) ?? '' : rest;
@@ -28,7 +32,7 @@ export function setUploadFetcher(fn: (storedUrl: string) => Promise<string>) { f
 const urls = new Map<string, Promise<string>>();
 const readyUrls = new Map<string, string>();
 
-/** True for the error a deleted photo gives ('art_gone'), so screens can say so. */
+/** True for the error a deleted photo or an unknown picture gives ('art_gone'), so screens can say so. */
 export const isArtGone = (e: unknown) => e instanceof Error && e.message === 'art_gone';
 
 /** A loadable address for the puzzle's picture. Rejects with 'art_gone' if the photo was deleted. */
@@ -37,7 +41,7 @@ export function artUrlAsync(puzzleId: string): Promise<string> {
   if (!p) {
     const stored = storedUrl(puzzleId);
     const remote = isUpload(puzzleId) && fetchUpload && /^https?:/.test(stored);
-    p = (!stored && isUpload(puzzleId) ? Promise.reject(new Error('art_gone'))
+    p = (!stored && (isUpload(puzzleId) || !isKnownArt(puzzleId)) ? Promise.reject(new Error('art_gone'))
       : remote ? fetchUpload!(stored) : Promise.resolve(stored)).then((u) => { readyUrls.set(puzzleId, u); return u; });
     p.catch(() => urls.delete(puzzleId));
     urls.set(puzzleId, p);
@@ -57,7 +61,8 @@ const cache = new Map<string, Promise<Art>>();
 export function loadArt(puzzleId: string): Promise<Art> {
   let p = cache.get(puzzleId);
   if (!p) {
-    p = isUpload(puzzleId)
+    p = !isKnownArt(puzzleId) ? Promise.reject(new Error('art_gone'))
+      : isUpload(puzzleId)
       ? artUrlAsync(puzzleId).then((src) => new Promise<Art>((resolve, reject) => {
           const img = new Image();
           img.crossOrigin = 'anonymous';

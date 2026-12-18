@@ -15,7 +15,7 @@ import { backend } from '../net';
 import { useRoom } from '../net/useRoom';
 import { useSettings } from '../settings';
 import './finish.css';
-import { usePuzzle } from '../net/photos';
+import { goneLabel, usePuzzle } from '../net/photos';
 
 export function Finish() {
   const code = normalizeCode(useParams().code ?? '');
@@ -148,7 +148,7 @@ function FinishRoom({ code }: { code: string }) {
       <main className="finish">
         <div className="finish-art" style={{ aspectRatio: String(aspect) }}>
           <div className="finish-frame">
-          {artGone && <span className="art-gone"><Icon name="image" />Photo deleted</span>}
+          {artGone && <span className="art-gone"><Icon name="image" />{goneLabel(room?.puzzleId ?? '')}</span>}
           {art && puzzleShape && (replaying ? (
             <Replay art={art} shape={puzzleShape} pieces={pieces} onDone={() => setReplaying(false)} />
           ) : (
