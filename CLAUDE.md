@@ -19,7 +19,7 @@ The design and behaviour follow the **Paper Table spec** at
 - **`.env` is never committed.** It holds the Supabase URL and publishable key.
 - **Database changes go in a new file** in `supabase/migrations/` (`0004_…`). The
   user's Supabase project has to be updated by hand: paste the file into the SQL
-  editor and run it. Already applied: 0001 to 0008.
+  editor and run it. Already applied: 0001 to 0009.
 - **Verify changes in the browser** before calling them done (see Testing).
 
 ## Commands
@@ -92,9 +92,10 @@ deployed yet.
 - **Your photos** are named on upload (unique per player, any case) and stored in
   the `photos` table, so they follow the account. `usePuzzle()` in
   `src/net/photos.ts` loads a photo's name for screens that show the title.
-- **Picture guide.** The faint art on the board is a room setting (`picture_guide`)
-  that either player can toggle. The switch sits under the piece filters, not in
-  Settings.
+- **Picture guide.** A room setting (`guide_mode`: board, side or off) that either
+  player can change, from the Board / Side / Off control under the piece filters
+  (not in Settings). Board is the faint art on the board; Side is a draggable,
+  minimisable card over the table (`src/board/GuideCard.tsx`), positioned per device.
 - **Sound** comes from short WebAudio tones and noise taps, quiet by design.
   Audio unlocks on the first click in the Lobby or Play.
 
