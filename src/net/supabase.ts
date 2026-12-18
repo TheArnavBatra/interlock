@@ -75,6 +75,7 @@ export const supabaseBackend: Backend = {
 
   async updateRoom(room, patch) {
     const row: Record<string, unknown> = {};
+    if (patch.puzzleId != null) row.puzzle_id = patch.puzzleId;
     if (patch.cols != null) row.cols = patch.cols;
     if (patch.rows != null) row.rows = patch.rows;
     if (patch.rotation != null) row.rotation = patch.rotation;

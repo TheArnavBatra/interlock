@@ -53,3 +53,4 @@
 .lobby-status .muted { margin: 0; }
 .toggle-text { display: flex; flex-direction: column; gap: 2px; padding: var(--s-2) var(--s-4) var(--s-2) 0; }
 .toggle-hint { color: var(--ink-2); font-size: var(--fs-small); }
+.change-puzzle { margin-top: var(--s-4); }

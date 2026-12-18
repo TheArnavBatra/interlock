@@ -83,6 +83,7 @@ function LobbyReady({ code, r, settingsOpen, setSettingsOpen }: {
   settingsOpen: boolean;
   setSettingsOpen: (v: boolean) => void;
 }) {
+  const navigate = useNavigate();
   const room = r.room!;
   const partnerReady = r.partnerOnline;
   const partnerName = r.partner?.name ?? 'your partner';
@@ -155,6 +156,11 @@ function LobbyReady({ code, r, settingsOpen, setSettingsOpen }: {
             </div>
             <figcaption className="muted">The lines show how the picture will be cut.</figcaption>
           </figure>
+          {r.isHost && (
+            <Button variant="secondary" className="change-puzzle" onClick={() => navigate(`/r/${code}/puzzle`)}>
+              Change puzzle
+            </Button>
+          )}
         </section>
 
         <div className="lobby-side">

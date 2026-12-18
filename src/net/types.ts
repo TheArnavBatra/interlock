@@ -109,7 +109,7 @@ export interface Backend {
   createRoom(opts: { puzzleId: string; cols: number; rows: number; rotation: boolean; edgesFirst: boolean }, name: string): Promise<RoomInfo>;
   /** Throws Error('room_not_found') or Error('room_full'). Rejoining your own room is fine. */
   joinRoom(code: string, name: string): Promise<RoomInfo>;
-  updateRoom(room: RoomInfo, patch: Partial<Pick<RoomInfo, 'cols' | 'rows' | 'rotation' | 'edgesFirst'>>): Promise<void>;
+  updateRoom(room: RoomInfo, patch: Partial<Pick<RoomInfo, 'puzzleId' | 'cols' | 'rows' | 'rotation' | 'edgesFirst'>>): Promise<void>;
   /** Either player: show or hide the picture guide for the room. */
   setGuide(room: RoomInfo, on: boolean): Promise<void>;
   /** Host only: lay out the pieces (if not already) and set the room playing. */

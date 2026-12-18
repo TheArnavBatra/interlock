@@ -1,11 +1,14 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ToastRegion, useToast } from '../ui/components';
 import { Icon } from '../ui/Icon';
 import { TopNav } from '../ui/TopNav';
 import { SettingsDialog } from '../ui/SettingsDialog';
 import { PuzzleLibrary } from '../ui/PuzzleLibrary';
 import { useCreateRoom } from './useCreateRoom';
+import { backend, type RoomInfo } from '../net';
+import { getName } from '../net/identity';
+import { formatCode } from '../lib/code';
 import './new-puzzle.css';
 
 /** /new: pick the picture for a new room. */
@@ -31,6 +34,67 @@ export function NewPuzzle() {
       </main>
       <ToastRegion message={toast.message} />
       {dialogs}
+      <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+    </div>
+  );
+}
+
+/** /r/:code/puzzle: the host swaps the room's picture before starting. */
+export function ChangePuzzle() {
+  const { code = '' } = useParams();
+  const navigate = useNavigate();
+  const toast = useToast();
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [room, setRoom] = useState<RoomInfo | null>(null);
+  const [saving, setSaving] = useState(false);
+  const back = `/r/${code}`;
+
+  useEffect(() => {
+    let live = true;
+    Promise.all([backend.joinRoom(code, getName()), backend.userId()])
+      .then(([r, me]) => {
+        if (!live) return;
+        // Only the host, and only before the puzzle starts.
+        if (r.hostId !== me || r.status !== 'lobby') navigate(back, { replace: true });
+        else setRoom(r);
+      })
+      .catch(() => { if (live) navigate(back, { replace: true }); });
+    return () => { live = false; };
+  }, [code]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const pick = async (puzzleId: string) => {
+    if (!room || saving) return;
+    setSaving(true);
+    try {
+      await backend.updateRoom(room, { puzzleId });
+      navigate(back);
+    } catch {
+      toast.show("Couldn't change the puzzle. Check your connection and try again.");
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="il-root page">
+      <TopNav onSettings={() => setSettingsOpen(true)} />
+      <main className="new-puzzle">
+        <Link to={back} className="new-back"><Icon name="back" />Back to the room</Link>
+        {room && (
+          <>
+            <PuzzleLibrary
+              titleId="change-title"
+              title="Change the puzzle"
+              titleAs="h1"
+              intro={`Pick a new picture for room ${formatCode(code)}. Your partner sees it straight away.`}
+              current={room.puzzleId}
+              onPick={pick}
+              actionLabel={(t) => `Use ${t} for this room`}
+              onError={toast.show}
+            />
+          </>
+        )}
+      </main>
+      <ToastRegion message={toast.message} />
       <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </div>
   );
