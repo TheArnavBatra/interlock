@@ -109,3 +109,47 @@ test('a Daily finished after midnight counts as practice', async ({ page, contex
   await expect(heading(page)).toHaveText(`Interlock Daily #${edition + 1}`);
   await expect(page.getByRole('button', { name: 'Play solo' })).toBeVisible();
 });
+
+/** Phones and full motion: the Daily fits, every piece is on screen, and it plays to the result. */
+for (const [name, viewport, motion] of [
+  ['375px phone, reduced motion', { width: 375, height: 812 }, 'reduce'],
+  ['390 × 844 phone, full motion', { width: 390, height: 844 }, 'full'],
+  ['phone on its side', { width: 844, height: 390 }, 'reduce'],
+  ['desktop, full motion', { width: 1280, height: 800 }, 'full'],
+] as const) {
+  test(`the Daily on a ${name}`, async ({ browser }) => {
+    test.setTimeout(90_000);
+    const mobile = viewport.width < 900 || viewport.height < 500;
+    const context = await browser.newContext({ viewport, isMobile: mobile, hasTouch: mobile });
+    await context.addInitScript((reduce) => {
+      localStorage.setItem('interlock:settings', JSON.stringify({ sound: false, haptics: false, reduceMotion: reduce }));
+    }, motion === 'reduce');
+    const page = await context.newPage();
+    const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    await page.goto('/');
+    await expect(heading(page)).toBeVisible();
+    await fits();
+    await page.goto('/daily');
+    await fits();
+    await page.getByRole('button', { name: 'Play solo' }).click();
+    await loosePieces(page).first().waitFor();
+    await fits();
+    // All 24 start inside the visible table, so nothing needs finding first.
+    const outside = await page.evaluate(() => {
+      const svg = document.querySelector('svg[aria-label^="Puzzle table"]')!.getBoundingClientRect();
+      return [...document.querySelectorAll('g.piece[data-idx]')].filter((g) => {
+        const r = g.getBoundingClientRect();
+        return r.right < svg.left || r.left > svg.right || r.bottom < svg.top || r.top > svg.bottom;
+      }).length;
+    });
+    expect(outside).toBe(0);
+    if (viewport.height < 500) await page.getByRole('button', { name: 'Tools' }).click();
+    await expect(page.getByRole('button', { name: 'Hint' })).toBeVisible();
+    if (viewport.height < 500) await page.getByRole('button', { name: 'Close tools' }).click();
+    await solveByKeyboard(page);
+    await page.getByRole('button', { name: 'See your result' }).click();
+    await expect(page.getByText(/^24\/24 · Solo · /)).toBeVisible();
+    await fits();
+    await context.close();
+  });
+}
