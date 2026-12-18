@@ -118,3 +118,14 @@
 .guide-row { display: flex; flex-direction: column; align-items: stretch; gap: var(--s-2); margin-top: var(--s-4); }
 .guide-row > span { font-weight: 600; }
 .panel-players .remove-partner { margin-left: auto; align-self: center; }
+
+/* Shows once the view has been moved; puts the board back in view. */
+.recentre-wrap {
+  position: absolute;
+  right: var(--s-4);
+  bottom: var(--s-4);
+  z-index: 3;
+  animation: il-fade var(--dur-base, 200ms) ease-out both;
+}
+.recentre-wrap .il-btn { box-shadow: var(--shadow-card); }
+[data-motion='reduce'] .recentre-wrap { animation: none; }

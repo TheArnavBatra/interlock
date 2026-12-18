@@ -122,6 +122,7 @@ function PlayRoom({ code }: { code: string }) {
   const navigate = useNavigate();
   const [settings] = useSettings();
   const isPhone = useIsPhone();
+  const [viewMoved, setViewMoved] = useState(false);
   const toast = useToast();
   const boardRef = useRef<BoardHandle>(null);
 
@@ -528,6 +529,7 @@ function PlayRoom({ code }: { code: string }) {
               onRelease={(g) => r.send({ type: 'release', group: g })}
               onPointerTable={onPointerTable}
               onHoldTable={onHoldTable}
+              onViewMoved={setViewMoved}
             >
               {settings.partnerCursor && r.partnerOnline && (
                 <PartnerCursor target={cursorRef} name={partnerName} unitsPerPx={unitsPerPx} />
@@ -536,6 +538,11 @@ function PlayRoom({ code }: { code: string }) {
             </Board>
           ) : null}
           {store && sprites && guideMode === 'side' && <GuideCard artUrl={loaded!.art.url} title={puzzle.title} />}
+          {store && sprites && viewMoved && (
+            <div className="recentre-wrap">
+              <Button variant="secondary" onClick={() => boardRef.current?.fit()}>Back to the board</Button>
+            </div>
+          )}
           {store && sprites && piled && (
             <div className="spread-wrap">
               <Button onClick={spreadPieces}>Spread pieces around the board</Button>

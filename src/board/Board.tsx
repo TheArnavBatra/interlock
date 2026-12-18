@@ -74,6 +74,8 @@ interface Props {
   onRelease?: (group: number) => void;
   onPointerTable?: (x: number, y: number) => void;
   onHoldTable?: (x: number, y: number) => void;
+  /** True once the player pans or zooms away from the starting view; false when it's fitted again. */
+  onViewMoved?: (moved: boolean) => void;
   /** Overlays in table units, drawn above the pieces: cursors, pings, reactions. */
   children?: ReactNode;
 }
@@ -105,6 +107,15 @@ export const Board = forwardRef<BoardHandle, Props>(function Board(props, ref) {
     svgRef.current?.setAttribute('viewBox', `${v.x} ${v.y} ${v.w} ${v.h}`);
   };
 
+  const movedRef = useRef(false);
+  const onViewMovedRef = useRef(props.onViewMoved);
+  onViewMovedRef.current = props.onViewMoved;
+  const viewMoved = (moved: boolean) => {
+    if (movedRef.current === moved) return;
+    movedRef.current = moved;
+    onViewMovedRef.current?.(moved);
+  };
+
   const fit = useCallback(() => {
     const svg = svgRef.current;
     if (!svg) return;
@@ -123,6 +134,7 @@ export const Board = forwardRef<BoardHandle, Props>(function Board(props, ref) {
       vb.current = { x: (layout.w - h * aspect) / 2, y: -pad, w: h * aspect, h };
     }
     applyViewBox();
+    viewMoved(false);
   }, [fitMode, layout]);
 
   useLayoutEffect(() => {
@@ -233,6 +245,7 @@ export const Board = forwardRef<BoardHandle, Props>(function Board(props, ref) {
       vb.current.x = d.vbx - (e.clientX - d.sx) * k;
       vb.current.y = d.vby - (e.clientY - d.sy) * k;
       applyViewBox();
+      viewMoved(true);
     }
   };
 
@@ -282,6 +295,7 @@ export const Board = forwardRef<BoardHandle, Props>(function Board(props, ref) {
       v.y += e.deltaY * k;
     }
     applyViewBox();
+    viewMoved(true);
   };
 
   // Wheel must be non-passive to stop page scroll / browser zoom.
