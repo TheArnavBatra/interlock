@@ -89,7 +89,7 @@ deployed yet.
 - **Starting a puzzle you already have going.** If any unfinished room of yours
   uses the same picture (any piece count), Home lists them with Resume buttons
   before making a new one.
-- **Your photos** are named on upload (unique per player, any case) and stored in
+- **Your photos** are cropped (`src/ui/Cropper.tsx`, free shape, at most 2:1) and named on upload (unique per player, any case) and stored in
   the `photos` table, so they follow the account. `usePuzzle()` in
   `src/net/photos.ts` loads a photo's name for screens that show the title.
 - **Picture guide.** A room setting (`guide_mode`: board, side or off) that either
