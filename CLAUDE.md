@@ -41,7 +41,7 @@ deployed yet.
 | Path | What it is |
 | --- | --- |
 | `src/ui/` | Design tokens (`tokens.css`), base components, icons, top nav, Settings dialog, name sheet |
-| `src/pages/` | Home, Lobby, Play (the board screen), Finish, MyPuzzles, Profile, SignIn, Showcase (`/components`, a dev-only style guide). One CSS file per screen |
+| `src/pages/` | Home, NewPuzzle (`/new` and `/r/:code/puzzle`), Lobby, Play (the board screen), Finish, MyPuzzles, Profile, SignIn, Showcase (`/components`, a dev-only style guide). One CSS file per screen |
 | `src/board/` | `Board.tsx`: the SVG table (one `<g role=button>` per piece, camera in the viewBox, lift/settle/remote layers, fall and spread motion). `Overlays.tsx`: partner cursor, pings, reactions |
 | `src/engine/` | `cut.ts` (seeded bezier piece outlines), `sprites.ts` (pre-cut PNG per piece), `layout.ts` (table size, starting pile, `spread()`), `store.ts` (pieces, groups, snapping, placing), `build.ts`, `art.ts`, `filters.ts` (colour groups) |
 | `src/net/` | The `Backend` interface (`types.ts`) and two implementations: `supabase.ts` and `local.ts`. `useRoom.ts` is the room hook the screens use |
@@ -80,6 +80,11 @@ deployed yet.
 - **Removing a partner.** Only the host can, from the Lobby, the board's side panel
   or a My puzzles card (`remove_player` RPC), after a confirm dialog. A `kick` event
   sends the partner home with a note; the seat opens again for anyone.
+- **Picking a puzzle.** Create a room opens `/new` (the library and your photos);
+  clicking a picture on Home also starts a room with it. The library grid is
+  `src/ui/PuzzleLibrary.tsx`; `useCreateRoom` makes the room. In the Lobby the
+  host can Change puzzle (`/r/:code/puzzle`) until the game starts, with no
+  in-progress warning.
 - **Starting a puzzle you already have going.** If any unfinished room of yours
   uses the same picture (any piece count), Home lists them with Resume buttons
   before making a new one.
@@ -127,10 +132,8 @@ deployed yet.
 
 ## Open items
 
-- **Library card click.** What should clicking a puzzle in the library do? The
-  user wants to go over this together before deciding.
 - **Accounts, next steps.** Sign-in (Google + email/password) and the profile page
-  are built. Still to do: a history of solved puzzles, and password reset once
+  are built. Still to do: password reset once
   there's a domain for email. Test account `interlock-test@example.com` exists in
   Supabase from testing.
 - **Before launch: a domain.** The user will buy one when ready to launch, not before.
