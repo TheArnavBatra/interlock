@@ -19,7 +19,7 @@ The design and behaviour follow the **Paper Table spec** at
 - **`.env` is never committed.** It holds the Supabase URL and publishable key.
 - **Database changes go in a new file** in `supabase/migrations/` (`0004_…`). The
   user's Supabase project has to be updated by hand: paste the file into the SQL
-  editor and run it. Already applied: 0001 to 0009.
+  editor and run it. Already applied: 0001 to 0011.
 - **Verify changes in the browser** before calling them done (see Testing).
 
 ## Commands
@@ -27,6 +27,7 @@ The design and behaviour follow the **Paper Table spec** at
 ```bash
 npm run dev      # http://localhost:5173
 npm run build    # tsc + vite build; must pass before committing
+npm test         # Vitest: engine tests in src/engine/engine.test.ts
 ```
 
 ## Stack
@@ -84,17 +85,32 @@ deployed yet.
   clicking a picture on Home also starts a room with it. The library grid is
   `src/ui/PuzzleLibrary.tsx`; `useCreateRoom` makes the room. In the Lobby the
   host can Change puzzle (`/r/:code/puzzle`) until the game starts, with no
-  in-progress warning. The guest sees the same button and page to browse only,
-  and a greyed-out Start.
+  in-progress warning. The guest sees the same page as View puzzles, to browse
+  only (it stays connected to the room, so they move to the board when the host
+  starts), and a greyed-out Start. Picking under the Quick filter starts at 48
+  pieces. Daily rotates through the library by date (midnight UTC).
+- **Tall pictures.** Starting a tall photo turns the grid (10 x 12, not 12 x 10),
+  and tab size comes from a cell's shorter side, so pieces keep their shape.
 - **Starting a puzzle you already have going.** If any unfinished room of yours
   uses the same picture (any piece count), Home lists them with Resume buttons
   before making a new one.
 - **Your photos** are cropped (`src/ui/Cropper.tsx`, free shape, at most 2:1) and named on upload (unique per player, any case) and stored in
   the `photos` table, so they follow the account. `usePuzzle()` in
-  `src/net/photos.ts` loads a photo's name for screens that show the title.
+  `src/net/photos.tsx` loads a photo's name for screens that show the title.
+  The photo bucket is private (0011): only the owner and players in a room using
+  a photo can read it, and the app downloads it as the signed-in player
+  (`setUploadFetcher` in `supabase.ts`; show pictures with `<ArtImg>`).
+- **Rematch.** The first player to ask creates the room and records it on the
+  finished room (`rematch_code`, `claim_rematch`, 0010), so both always land in
+  the same one. Finishing alone says You finished it and offers Play this one again.
+- **Finishing safely.** Finishing waits for pending saves and retries (saving the
+  whole table) until the database agrees. A partner's hold clears when they go
+  offline or are silent for 10s.
 - **Moving the view.** Drag empty table or scroll to pan; pinch with two fingers
   or ctrl+scroll to zoom. The view can't leave the table, and a "Back to the board" button shows
-  once you've moved it.
+  once you've moved it. Phones show the board and heap until Spread, then the whole
+  table ("Show all pieces"); turning the phone refits unless you moved the view.
+  On a phone on its side the tools open from a Tools button as a drawer.
 - **Picture guide.** A room setting (`guide_mode`: board, side or off) that either
   player can change, from the Board / Side / Off control under the piece filters
   (not in Settings). Board is the faint art on the board; Side is a draggable,
@@ -147,9 +163,14 @@ deployed yet.
   (brand verification with a home page + privacy policy, plus Google's sign-in
   button on the domain), and the Vercel address. Leave sign-in as is until then.
 - **Vercel deploy.** Ask the user before deploying.
-- **Phones.** Tested at 375px in local mode (Dec 18): every screen, two players, drag, snap, spread, rotate, pinch zoom, guide card, finish and replay. On the phone board the header avatars open a Players sheet (Invite, and Remove for the host), and the status strip has Invite until the partner joins.
-- **Not yet tested:** a full accessibility pass, photo upload / rematch / share
-  image on Supabase, and reduced motion on screen.
+- **Phones.** Tested at 375px in local mode (Dec 18): every screen, two players, drag, snap, spread, rotate, pinch zoom, guide card, finish and replay. On the phone board the header avatars open a Players sheet (Invite, and Remove for the host), and the status strip has Invite until the partner joins. Landscape (844 x 390) and turning the phone tested Dec 18.
+- **Review fixes (Dec 18).** An outside review's bugs are fixed (wrong-slot win,
+  rematch split, landscape, save size, crop, portrait shapes, sync edge cases,
+  public photos). Not taken up: letting signed-out visitors browse first (the
+  user kept sign-in first), merging Create a room with the Home gallery, a puzzle
+  preview for first-time visitors, and a delete button for photos.
+- **Not yet tested:** a full accessibility pass, a real two-account rematch and
+  photo upload on Supabase, share image on Supabase, and reduced motion on screen.
 - **Test data.** Rooms EWQJR4, 73GYEX, DRCCA3 and TATNHD and the photo "Beach day"
   belong to the test account (`interlock-test@example.com`, shown as Tess) and can
   be deleted with it.
