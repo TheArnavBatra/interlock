@@ -84,7 +84,8 @@ deployed yet.
   clicking a picture on Home also starts a room with it. The library grid is
   `src/ui/PuzzleLibrary.tsx`; `useCreateRoom` makes the room. In the Lobby the
   host can Change puzzle (`/r/:code/puzzle`) until the game starts, with no
-  in-progress warning.
+  in-progress warning. The guest sees the same button and page to browse only,
+  and a greyed-out Start.
 - **Starting a puzzle you already have going.** If any unfinished room of yours
   uses the same picture (any piece count), Home lists them with Resume buttons
   before making a new one.
@@ -127,7 +128,7 @@ deployed yet.
 - Players can upload their own photo; it is shrunk to 2400px (1400px in local mode)
   and must be named.
 - The Friends link was removed until there's a spec for it.
-- In the Lobby only the host starts; the guest sees "Waiting for … to start".
+- In the Lobby only the host starts; the guest sees a greyed-out Start puzzle.
 - Share links use whatever host the app runs on.
 
 ## Open items
