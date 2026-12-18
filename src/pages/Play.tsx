@@ -157,7 +157,8 @@ function PlayRoom({ code }: { code: string }) {
   const [holding, setHolding] = useState(false);
   const [remote, setRemoteState] = useState<RemoteHold | null>(null);
   const remoteRef = useRef<RemoteHold | null>(null);
-  const setRemote = (r: RemoteHold | null) => { remoteRef.current = r; setRemoteState(r); };
+  const remoteAt = useRef(0);
+  const setRemote = (r: RemoteHold | null) => { remoteRef.current = r; remoteAt.current = Date.now(); setRemoteState(r); };
   const cursorRef = useRef<CursorTarget | null>(null);
   const myPointer = useRef<{ x: number; y: number } | null>(null);
   const [fx, setFx] = useState<Fx[]>([]);
@@ -165,6 +166,10 @@ function PlayRoom({ code }: { code: string }) {
   const streak = useRef({ now: 0, best: 0 });
   const [motion, setMotion] = useState<Motion | null>(null);
   const finishedSent = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  /** Saves still on their way to the database. */
+  const pendingSaves = useRef(new Set<Promise<unknown>>());
 
   const unitsPerPx = useCallback(() => boardRef.current?.unitsPerPx() ?? 1, []);
   const addFx = (f: Omit<Fx, 'id' | 'k'>) => setFx((list) => [...list, { ...f, id: ++fxId.current, k: unitsPerPx() }]);
@@ -301,12 +306,43 @@ function PlayRoom({ code }: { code: string }) {
   const complete = !!store?.isComplete();
 
   // Both players report the finish; the database marks it once and counts who placed what.
+  // The last piece's save may still be on its way (or have failed), so wait for this
+  // player's saves, check the answer, and if the database still sees a loose piece,
+  // save the whole finished table and ask again.
   useEffect(() => {
-    if (!complete || !room || finishedSent.current) return;
+    if (!complete || !room || !store || finishedSent.current) return;
     finishedSent.current = true;
     feedback.finish();
-    backend.finish(room.id, streak.current.best).catch(() => {});
-  }, [complete, room]);
+    (async () => {
+      await Promise.allSettled([...pendingSaves.current]);
+      for (let attempt = 0; attempt < 5 && mounted.current; attempt++) {
+        try {
+          if (attempt > 0) await backend.savePieces(room.id, store.records());
+          const res = await backend.finish(room.id, streak.current.best);
+          if (res.status === 'finished') return;
+        } catch { /* try again */ }
+        await new Promise((ok) => setTimeout(ok, 1000 * (attempt + 1)));
+      }
+      if (mounted.current) toast.show("Couldn't save the finish. Check your connection and reload.");
+    })();
+  }, [complete, room?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A partner who vanished mid-drag (closed the tab, lost signal) must not leave their
+  // piece locked: drop the hold when they go offline or go quiet for as long as the
+  // database keeps a claim (10s), and put the piece back where it was last saved.
+  useEffect(() => {
+    const clear = async () => {
+      const rem = remoteRef.current;
+      if (!rem || !room || !storeRef.current) return;
+      setRemote(null);
+      const members = new Set(storeRef.current.members(rem.group).map((p) => p.idx));
+      const saved = await backend.loadPieces(room.id).catch(() => []);
+      applyRemote(saved.filter((rec) => members.has(rec.idx)));
+    };
+    if (!r.partnerOnline) { clear(); return; }
+    const t = window.setInterval(() => { if (remoteRef.current && Date.now() - remoteAt.current > 10_000) clear(); }, 2000);
+    return () => window.clearInterval(t);
+  }, [r.partnerOnline, room?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const dimmed = useMemo(() => {
     const out = new Set<number>();
@@ -351,12 +387,20 @@ function PlayRoom({ code }: { code: string }) {
     return true;
   };
 
+  const save = (records: PieceRecord[]) => {
+    if (!room) return;
+    const p = backend.savePieces(room.id, records)
+      .catch(() => toast.show("Couldn't save that move. Check your connection."))
+      .finally(() => pendingSaves.current.delete(p));
+    pendingSaves.current.add(p);
+  };
+
   const share = (group: number, idx: number[], snapped: boolean) => {
     if (!store || !room) return;
     const records = idx.map((i) => store.record(i));
     sendDrag.cancel(); // a late drag message would arrive after the drop
     r.send({ type: 'drop', group, records, snapped });
-    backend.savePieces(room.id, records).catch(() => toast.show("Couldn't save that move. Check your connection."));
+    save(records);
   };
 
   const onDrop = (res: DropResult) => {
@@ -395,7 +439,7 @@ function PlayRoom({ code }: { code: string }) {
     setMotion(spreadMotion(store, before));
     const records = moved.map((i) => store.record(i));
     r.send({ type: 'spread', records });
-    backend.savePieces(room.id, records).catch(() => toast.show("Couldn't save that move. Check your connection."));
+    save(records);
   };
 
   const onPointerTable = (x: number, y: number) => {
