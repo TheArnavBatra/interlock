@@ -77,7 +77,7 @@ deployed yet.
   `my_rooms()` RPC. In progress (Continue) and Finished (opens the finish screen).
   The Home Continue card links to it. The trash button on an in-progress card
   deletes the room for both (host, `delete_room`) or leaves it (partner, `leave_room`).
-- **Removing a partner.** Only the host can, from the Lobby, the board's side panel
+- **Removing a partner.** Only the host can, from the Lobby, the board's side panel (the Players sheet on phones)
   or a My puzzles card (`remove_player` RPC), after a confirm dialog. A `kick` event
   sends the partner home with a note; the seat opens again for anyone.
 - **Picking a puzzle.** Create a room opens `/new` (the library and your photos);
@@ -147,7 +147,7 @@ deployed yet.
   (brand verification with a home page + privacy policy, plus Google's sign-in
   button on the domain), and the Vercel address. Leave sign-in as is until then.
 - **Vercel deploy.** Ask the user before deploying.
-- **Phones.** Tested at 375px in local mode (Dec 18): every screen, two players, drag, snap, spread, rotate, pinch zoom, guide card, finish and replay. On the phone board there's no Invite button or Remove partner (the spec's phone header has neither).
+- **Phones.** Tested at 375px in local mode (Dec 18): every screen, two players, drag, snap, spread, rotate, pinch zoom, guide card, finish and replay. On the phone board the header avatars open a Players sheet (Invite, and Remove for the host), and the status strip has Invite until the partner joins.
 - **Not yet tested:** a full accessibility pass, photo upload / rematch / share
   image on Supabase, and reduced motion on screen.
 - **Test data.** Rooms EWQJR4, 73GYEX, DRCCA3 and TATNHD and the photo "Beach day"
