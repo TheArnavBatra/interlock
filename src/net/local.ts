@@ -219,6 +219,21 @@ export const localBackend: Backend = {
     });
   },
 
+  async removePlayer(roomId, userId) {
+    const r = rooms()[roomId];
+    if (!r || r.hostId !== myId()) throw new Error('not_host');
+    r.players = r.players.filter((p) => p.userId !== userId);
+    saveStored(r);
+    write(heldKey(roomId), Object.fromEntries(
+      Object.entries(read<Record<string, { by: string; at: number }>>(heldKey(roomId), {})).filter(([, h]) => h.by !== userId),
+    ));
+    post(roomId, { kind: 'players', players: r.players });
+  },
+
+  async notify(roomId, ev) {
+    post(roomId, { kind: 'event', from: myId(), ev });
+  },
+
   async uploadPhoto(photo) {
     const url = await new Promise<string>((res, rej) => {
       const fr = new FileReader();

@@ -5,6 +5,7 @@ import { Icon } from '../ui/Icon';
 import { TopNav } from '../ui/TopNav';
 import { SettingsDialog } from '../ui/SettingsDialog';
 import { NameSheet } from '../ui/NameSheet';
+import { RemovePartner } from '../ui/RemovePartner';
 import { artUrl, loadArt } from '../engine/art';
 import { freshRecords } from '../engine/build';
 import { formatCode, isValidCode, normalizeCode, spokenCode } from '../lib/code';
@@ -190,6 +191,7 @@ function LobbyReady({ code, r, settingsOpen, setSettingsOpen }: {
                     {r.partner ? 'Away' : 'Joining'}<span className="dots" aria-hidden="true"><i /><i /><i /></span>
                   </span>
                 )}
+                {r.isHost && r.partner && <RemovePartner partnerName={r.partner.name} onRemove={r.removePartner} />}
               </li>
             </ul>
           </Card>

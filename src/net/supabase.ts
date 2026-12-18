@@ -181,6 +181,21 @@ export const supabaseBackend: Backend = {
     }));
   },
 
+  async removePlayer(roomId, userId) {
+    fail((await sb().rpc('remove_player', { p_room: roomId, p_user: userId })).error);
+  },
+
+  async notify(roomId, ev) {
+    const uid = await ensureUser();
+    const ch = sb().channel(`room:${roomId}`, { config: { broadcast: { self: false } } });
+    await new Promise<void>((done) => {
+      const t = window.setTimeout(done, 3000);
+      ch.subscribe((status) => { if (status === 'SUBSCRIBED') { window.clearTimeout(t); done(); } });
+    });
+    await ch.send({ type: 'broadcast', event: 'ev', payload: { from: uid, ev } });
+    sb().removeChannel(ch);
+  },
+
   async uploadPhoto(photo) {
     const uid = await ensureUser();
     const path = `${uid}/${crypto.randomUUID()}.jpg`;

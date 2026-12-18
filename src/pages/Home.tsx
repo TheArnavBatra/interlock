@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Avatar, Button, Card, Chip, Label, ToastRegion, useToast } from '../ui/components';
 import { Icon } from '../ui/Icon';
 import { TopNav } from '../ui/TopNav';
@@ -34,6 +34,12 @@ function progressWord(done: number, total: number): string {
 
 export function Home() {
   const navigate = useNavigate();
+  const location = useLocation();
+  // A message from another screen, e.g. "Alex removed you from Harbour at dusk."
+  const [notice, setNotice] = useState<string | null>(() => (location.state as { notice?: string } | null)?.notice ?? null);
+  useEffect(() => {
+    if (notice) navigate('.', { replace: true, state: null }); // don't show it again on reload
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [filter, setFilter] = useState<Filter>('All');
   const [code, setCode] = useState('');
@@ -101,6 +107,14 @@ export function Home() {
       <TopNav active="library" onSettings={() => setSettingsOpen(true)} />
 
       <main>
+        {notice && (
+          <div className="home-notice" role="status">
+            <p>{notice}</p>
+            <button type="button" className="home-notice-close" onClick={() => setNotice(null)} aria-label="Dismiss">
+              <Icon name="close" />
+            </button>
+          </div>
+        )}
         <section className="hero">
           <div className="hero-copy">
             <Label>Two players · real time · no download</Label>

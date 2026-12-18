@@ -51,7 +51,9 @@ export type RoomEvent =
   | { type: 'ping'; x: number; y: number }
   | { type: 'react'; kind: 'heart' | 'sparkle' | 'smile'; x: number; y: number }
   | { type: 'start' }
-  | { type: 'rematch'; code: string };
+  | { type: 'rematch'; code: string }
+  /** The host removed a player. `by` is the host's name, `title` the puzzle's. */
+  | { type: 'kick'; userId: string; by: string; title: string };
 
 export interface RoomHandlers {
   onPresence(list: Presence[]): void;
@@ -114,6 +116,10 @@ export interface Backend {
   recentRoom(): Promise<RecentRoom | null>;
   /** Every room you're in, most recently played first. */
   myRooms(): Promise<MyRoom[]>;
+  /** Host only: take the partner out of the room. Their seat opens again. */
+  removePlayer(roomId: string, userId: string): Promise<void>;
+  /** Send one event to a room you aren't connected to (My puzzles uses it for 'kick'). */
+  notify(roomId: string, ev: RoomEvent): Promise<void>;
   /** Store a (downscaled) photo and return its puzzle id, "upload:<url>". */
   uploadPhoto(photo: Blob): Promise<string>;
   connect(room: RoomInfo, me: { userId: string; name: string }, h: RoomHandlers): RoomChannel;

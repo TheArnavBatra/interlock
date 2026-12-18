@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { puzzleById } from '../data/library';
 import type { PieceRecord } from '../engine/store';
 import { backend } from './index';
 import { useName } from './identity';
@@ -21,6 +23,7 @@ export interface RoomListeners {
  */
 export function useRoom(code: string, listeners: RoomListeners = {}) {
   const name = useName();
+  const navigate = useNavigate();
   const [state, setState] = useState<RoomState>(name ? { phase: 'joining' } : { phase: 'need-name' });
   const [room, setRoom] = useState<RoomInfo | null>(null);
   const [players, setPlayers] = useState<PlayerRow[]>([]);
@@ -49,7 +52,16 @@ export function useRoom(code: string, listeners: RoomListeners = {}) {
           onPresence: setOnline,
           onRoom: setRoom,
           onPlayers: setPlayers,
-          onEvent: (ev, from) => live.current.onEvent?.(ev, from),
+          onEvent: (ev, from) => {
+            if (ev.type === 'kick') {
+              if (ev.userId === uid) {
+                // The host took us out: go home and say so.
+                navigate('/', { replace: true, state: { notice: `${ev.by} removed you from ${ev.title}.` } });
+              }
+              return;
+            }
+            live.current.onEvent?.(ev, from);
+          },
           onPieces: (recs) => live.current.onPieces?.(recs),
         });
         setState({ phase: 'ready' });
@@ -64,7 +76,7 @@ export function useRoom(code: string, listeners: RoomListeners = {}) {
       channel.current?.close();
       channel.current = null;
     };
-  }, [code, name]);
+  }, [code, name, navigate]);
 
   const send = useCallback((ev: RoomEvent) => channel.current?.send(ev), []);
 
@@ -72,5 +84,13 @@ export function useRoom(code: string, listeners: RoomListeners = {}) {
   const partnerOnline = !!partner && online.some((p) => p.userId === partner.userId);
   const isHost = !!room && room.hostId === me;
 
-  return { state, room, setRoom, players, me, partner, partnerOnline, isHost, send, name };
+  /** Host only: take the partner out, tell them, and drop them from the list here. */
+  const removePartner = useCallback(async () => {
+    if (!room || !partner) return;
+    await backend.removePlayer(room.id, partner.userId);
+    channel.current?.send({ type: 'kick', userId: partner.userId, by: name, title: puzzleById(room.puzzleId).title });
+    setPlayers((ps) => ps.filter((p) => p.userId !== partner.userId));
+  }, [room, partner, name]);
+
+  return { state, room, setRoom, players, me, partner, partnerOnline, isHost, send, name, removePartner };
 }

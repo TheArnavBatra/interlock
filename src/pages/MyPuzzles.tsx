@@ -3,11 +3,13 @@ import { useNavigate } from 'react-router-dom';
 import { Avatar, Button, Card } from '../ui/components';
 import { TopNav } from '../ui/TopNav';
 import { SettingsDialog } from '../ui/SettingsDialog';
+import { RemovePartner } from '../ui/RemovePartner';
 import { backend } from '../net';
 import type { MyRoom } from '../net/types';
 import { puzzleById } from '../data/library';
 import { artUrl } from '../engine/art';
 import { lastPlayedPhrase } from '../lib/when';
+import { getName } from '../net/identity';
 import './my-puzzles.css';
 
 /** Every room you're in: pick up an unfinished one, or look back at a finished one. */
@@ -20,6 +22,10 @@ export function MyPuzzles() {
   useEffect(() => {
     backend.myRooms().then(setRooms).catch(() => setFailed(true));
   }, []);
+
+  // The partner is gone from this room: show it as waiting for a partner.
+  const removed = (roomId: string) =>
+    setRooms((rs) => rs?.map((x) => (x.roomId === roomId ? { ...x, partnerId: null, partnerName: null } : x)) ?? rs);
 
   const open = rooms?.filter((r) => r.status !== 'finished') ?? [];
   const done = rooms?.filter((r) => r.status === 'finished') ?? [];
@@ -47,7 +53,7 @@ export function MyPuzzles() {
             <ul className="mine-grid" role="list">
               {open.map((r) => (
                 <li key={r.code}>
-                  <RoomCard room={r} action="Continue" onOpen={() => navigate(`/r/${r.code}`)} />
+                  <RoomCard room={r} action="Continue" onOpen={() => navigate(`/r/${r.code}`)} onRemoved={() => removed(r.roomId)} />
                 </li>
               ))}
             </ul>
@@ -60,7 +66,7 @@ export function MyPuzzles() {
             <ul className="mine-grid" role="list">
               {done.map((r) => (
                 <li key={r.code}>
-                  <RoomCard room={r} action="See the finish" onOpen={() => navigate(`/r/${r.code}/finish`)} />
+                  <RoomCard room={r} action="See the finish" onOpen={() => navigate(`/r/${r.code}/finish`)} onRemoved={() => removed(r.roomId)} />
                 </li>
               ))}
             </ul>
@@ -72,7 +78,7 @@ export function MyPuzzles() {
   );
 }
 
-function RoomCard({ room, action, onOpen }: { room: MyRoom; action: string; onOpen: () => void }) {
+function RoomCard({ room, action, onOpen, onRemoved }: { room: MyRoom; action: string; onOpen: () => void; onRemoved: () => void }) {
   const puzzle = puzzleById(room.puzzleId);
   const finished = room.status === 'finished';
   const pct = room.total ? Math.round((room.done / room.total) * 100) : 0;
@@ -115,6 +121,19 @@ function RoomCard({ room, action, onOpen }: { room: MyRoom; action: string; onOp
           <Button variant={finished ? 'secondary' : 'primary'} onClick={onOpen} aria-label={`${action}: ${puzzle.title}`}>
             {action}
           </Button>
+          {room.isHost && room.partnerId && room.partnerName && (
+            <RemovePartner
+              partnerName={room.partnerName}
+              label={`Remove ${room.partnerName}`}
+              onRemove={async () => {
+                await backend.removePlayer(room.roomId, room.partnerId!);
+                await backend.notify(room.roomId, {
+                  type: 'kick', userId: room.partnerId!, by: getName() || 'The host', title: puzzle.title,
+                }).catch(() => {});
+                onRemoved();
+              }}
+            />
+          )}
         </div>
       </div>
     </Card>

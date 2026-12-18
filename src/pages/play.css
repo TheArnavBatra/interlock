@@ -113,3 +113,4 @@
 
 /* "Picture guide" switch under the piece filters. */
 .guide-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); margin-top: var(--s-3); }
+.panel-players .remove-partner { margin-left: auto; align-self: center; }

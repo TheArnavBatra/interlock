@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { Avatar, AvatarStack, Button, Card, Chip, IconButton, Label, Switch, ToastRegion, useToast } from '../ui/components';
+import { RemovePartner } from '../ui/RemovePartner';
 import { SettingsDialog } from '../ui/SettingsDialog';
 import { NameSheet } from '../ui/NameSheet';
 import { Board, type BoardHandle, type Motion, type RemoteHold } from '../board/Board';
@@ -554,6 +555,7 @@ function PlayRoom({ code }: { code: string }) {
                     </p>
                     <p className="muted">{r.partner ? `${theirs} placed this session` : 'Not here yet'}</p>
                   </div>
+                  {r.isHost && r.partner && <RemovePartner partnerName={r.partner.name} onRemove={r.removePartner} />}
                 </li>
               </ul>
             </section>
