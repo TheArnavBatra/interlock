@@ -180,5 +180,3 @@ deployed yet.
 - **Test data.** Rooms EWQJR4, 73GYEX, DRCCA3 and TATNHD and the photo "Beach day"
   belong to the test account (`interlock-test@example.com`, shown as Tess) and can
   be deleted with it.
-- **Dead code.** `src/data/mock.ts` is unused (replaced by `library.ts`) and can be
-  deleted.
