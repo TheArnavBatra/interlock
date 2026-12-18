@@ -5,6 +5,7 @@ import { Lobby } from './pages/Lobby';
 import { Play } from './pages/Play';
 import { Finish } from './pages/Finish';
 import { Showcase } from './pages/Showcase';
+import { SignIn } from './pages/SignIn';
 import { useSettings } from './settings';
 
 export function App() {
@@ -23,6 +24,7 @@ export function App() {
         <Route path="/r/:code" element={<Lobby />} />
         <Route path="/r/:code/play" element={<Play />} />
         <Route path="/r/:code/finish" element={<Finish />} />
+        <Route path="/sign-in" element={<SignIn />} />
         <Route path="/components" element={<Showcase />} />
         <Route path="*" element={<Home />} />
       </Routes>

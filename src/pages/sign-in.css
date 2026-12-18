@@ -1,0 +1,27 @@
+/* Sign-in page: one card, centred, in the Paper Table style. */
+.sign-in { display: grid; place-items: start center; padding: var(--s-14) var(--s-4) var(--s-10); }
+.sign-in-card { width: min(440px, 100%); display: flex; flex-direction: column; gap: var(--s-4); padding: var(--s-8); }
+.sign-in-title { margin: 0; font: 600 32px/1.15 var(--font-head); color: var(--ink); }
+.sign-in-body { margin: 0 0 var(--s-2); color: var(--ink-2); line-height: var(--lh-body); }
+.sign-in-google { width: 100%; }
+.sign-in-or { display: flex; align-items: center; gap: var(--s-3); margin: 0; color: var(--ink-2); font-size: var(--fs-small); }
+.sign-in-or::before, .sign-in-or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.sign-in-form { display: flex; flex-direction: column; gap: var(--s-3); }
+.sign-in-form .il-btn { width: 100%; }
+.sign-in-label { font-weight: 600; font-size: 15px; color: var(--ink); }
+.sign-in-input {
+  height: 48px;
+  padding: 0 var(--s-4);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1.5px var(--line);
+  color: var(--ink);
+  font: 500 16px/1 var(--font-body);
+}
+.sign-in-input::placeholder { color: var(--ink-2); }
+.sign-in-input[aria-invalid='true'] { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.sign-in-error { margin: 0; color: var(--accent); font-size: var(--fs-small); font-weight: 500; }
+.sign-in-note { margin: 0; padding: var(--s-3) var(--s-4); border-radius: var(--r-small); background: var(--surface-2); color: var(--ink-2); }
+.sign-in-skip { align-self: center; margin-top: var(--s-2); color: var(--ink-2); font-size: var(--fs-small); }
+.sign-in-skip:hover { color: var(--ink); }

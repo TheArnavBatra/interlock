@@ -6,7 +6,7 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL } from './mode';
 /** Supabase backend (spec §7): anonymous auth, RLS tables, claim RPC, one realtime channel per room. */
 
 let client: SupabaseClient | null = null;
-const sb = () => (client ??= createClient(SUPABASE_URL!, SUPABASE_ANON_KEY!));
+export const sb = () => (client ??= createClient(SUPABASE_URL!, SUPABASE_ANON_KEY!));
 
 let session: Promise<string> | null = null;
 function ensureUser(): Promise<string> {
