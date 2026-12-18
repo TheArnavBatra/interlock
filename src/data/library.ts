@@ -8,13 +8,12 @@ export interface Puzzle {
   style: string;
   quick?: boolean;
   under20?: boolean;
-  daily?: boolean;
   /** "Show pieces" groups after All and Edges. */
   groups: ColorGroup[];
 }
 
 export const PUZZLES: Puzzle[] = [
-  { id: 'harbour-dusk', title: 'Harbour at dusk', style: 'Watercolor', daily: true, groups: [
+  { id: 'harbour-dusk', title: 'Harbour at dusk', style: 'Watercolor', groups: [
     { name: 'Sky', rule: { by: 'area', from: 0, to: 0.46 } },
     { name: 'Water', rule: { by: 'area', from: 0.56, to: 1 } },
   ] },
@@ -48,7 +47,14 @@ export const PUZZLES: Puzzle[] = [
   ] },
 ];
 
-export const DAILY = PUZZLES.find((p) => p.daily)!;
+/**
+ * Today's puzzle: the library takes turns, one a day, changing at midnight UTC so
+ * partners in different time zones see the same one.
+ */
+export function dailyPuzzle(now = new Date()): Puzzle {
+  const day = Math.floor(now.getTime() / 86_400_000);
+  return PUZZLES[day % PUZZLES.length];
+}
 
 /** Names of uploaded photos seen so far (see usePuzzle in net/photos.ts). */
 const photoTitles = new Map<string, string>();
@@ -57,7 +63,7 @@ export const hasPhotoTitle = (id: string) => photoTitles.has(id);
 
 export function puzzleById(id: string | null | undefined): Puzzle {
   if (id && isUpload(id)) return { id, title: photoTitles.get(id) ?? 'Your photo', style: 'Photo', groups: PHOTO_GROUPS };
-  return PUZZLES.find((p) => p.id === id) ?? DAILY;
+  return PUZZLES.find((p) => p.id === id) ?? dailyPuzzle();
 }
 
 /** Piece counts and their grids/estimates (spec §3.2). */
