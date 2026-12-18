@@ -77,6 +77,7 @@ export const localBackend: Backend = {
       startedAt: null,
       finishedAt: null,
       lastPieceBy: null,
+      rematchCode: null,
       players: [{ userId: uid, name, color: 'me', placedCount: 0, bestStreak: 0 }],
     };
     saveStored(room);
@@ -106,6 +107,15 @@ export const localBackend: Backend = {
     r.count = r.cols * r.rows;
     saveStored(r);
     post(r.id, { kind: 'room', room: strip(r) });
+  },
+
+  async claimRematch(roomId, code) {
+    const r = rooms()[roomId];
+    if (!r) throw new Error('room_not_found');
+    r.rematchCode ??= code;
+    saveStored(r);
+    post(r.id, { kind: 'room', room: strip(r) });
+    return r.rematchCode;
   },
 
   async setGuide(room, mode) {

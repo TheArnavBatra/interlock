@@ -27,6 +27,7 @@ interface RoomRow {
   id: string; code: string; puzzle_id: string; cols: number; rows: number;
   rotation: boolean; edges_first: boolean; picture_guide?: boolean; guide_mode?: GuideMode; seed: number; host_id: string;
   status: RoomInfo['status']; started_at: string | null; finished_at: string | null; last_piece_by: string | null;
+  rematch_code?: string | null;
 }
 interface PieceRow {
   idx: number; x: number; y: number; rot: number; group_id: number | null;
@@ -37,7 +38,7 @@ interface PlayerDbRow { user_id: string; display_name: string; color: 'me' | 'th
 const toRoom = (r: RoomRow): RoomInfo => ({
   id: r.id, code: r.code, puzzleId: r.puzzle_id, count: r.cols * r.rows, cols: r.cols, rows: r.rows,
   rotation: r.rotation, edgesFirst: r.edges_first, guide: r.guide_mode ?? (r.picture_guide === false ? 'off' : 'board'), seed: r.seed, hostId: r.host_id, status: r.status,
-  startedAt: r.started_at, finishedAt: r.finished_at, lastPieceBy: r.last_piece_by,
+  startedAt: r.started_at, finishedAt: r.finished_at, lastPieceBy: r.last_piece_by, rematchCode: r.rematch_code ?? null,
 });
 const toRecord = (p: PieceRow): PieceRecord => ({
   idx: p.idx, x: p.x, y: p.y, rot: p.rot, group: p.group_id ?? p.idx, placed: p.placed, placedBy: p.placed_by,
@@ -81,6 +82,12 @@ export const supabaseBackend: Backend = {
     if (patch.rotation != null) row.rotation = patch.rotation;
     if (patch.edgesFirst != null) row.edges_first = patch.edgesFirst;
     fail((await sb().from('rooms').update(row).eq('id', room.id)).error);
+  },
+
+  async claimRematch(roomId, code) {
+    const { data, error } = await sb().rpc('claim_rematch', { p_room: roomId, p_code: code });
+    fail(error);
+    return data as string;
   },
 
   async setGuide(room, mode) {

@@ -37,9 +37,12 @@ function FinishRoom({ code }: { code: string }) {
   const navigate = useNavigate();
   const toast = useToast();
   const [settings] = useSettings();
-  const [rematch, setRematch] = useState<string | null>(null);
-  const r = useRoom(code, { onEvent: (ev) => { if (ev.type === 'rematch') setRematch(ev.code); } });
+  const [rematchEvent, setRematchEvent] = useState<string | null>(null);
+  const [rematchBusy, setRematchBusy] = useState(false);
+  const r = useRoom(code, { onEvent: (ev) => { if (ev.type === 'rematch') setRematchEvent(ev.code); } });
   const room = r.room;
+  // Saved on the room, so it survives reloads and reaches a partner who wasn't on this screen yet.
+  const rematch = room?.rematchCode ?? rematchEvent;
   const puzzle = usePuzzle(room?.puzzleId);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [art, setArt] = useState<Art | null>(null);
@@ -94,13 +97,22 @@ function FinishRoom({ code }: { code: string }) {
 
   const startRematch = async () => {
     if (rematch) { navigate(`/r/${rematch}`); return; }
-    if (!room) return;
-    const next = await backend.createRoom(
-      { puzzleId: room.puzzleId, cols: room.cols, rows: room.rows, rotation: room.rotation, edgesFirst: room.edgesFirst },
-      getName(),
-    );
-    r.send({ type: 'rematch', code: next.code });
-    navigate(`/r/${next.code}`);
+    if (!room || rematchBusy) return;
+    setRematchBusy(true);
+    try {
+      const next = await backend.createRoom(
+        { puzzleId: room.puzzleId, cols: room.cols, rows: room.rows, rotation: room.rotation, edgesFirst: room.edgesFirst },
+        getName(),
+      );
+      // If the partner asked at the same moment, theirs wins and this one goes.
+      const won = await backend.claimRematch(room.id, next.code);
+      if (won !== next.code) await backend.deleteRoom(next.id).catch(() => {});
+      else r.send({ type: 'rematch', code: won });
+      navigate(`/r/${won}`);
+    } catch {
+      toast.show('Couldn’t start the rematch. Try again.');
+      setRematchBusy(false);
+    }
   };
 
   const shareImage = async () => {
@@ -190,8 +202,8 @@ function FinishRoom({ code }: { code: string }) {
 
           <div className="finish-actions">
             <Button onClick={() => navigate('/')}>Play another</Button>
-            <Button variant="secondary" onClick={startRematch}>
-              {rematch ? `Join ${partner?.name ?? 'the'} rematch` : `Rematch with ${partner?.name ?? 'your partner'}`}
+            <Button variant="secondary" onClick={startRematch} disabled={rematchBusy}>
+              {rematch ? 'Join the rematch' : `Rematch with ${partner?.name ?? 'your partner'}`}
             </Button>
             <Button variant="secondary" onClick={shareImage}><Icon name="share" />Share image</Button>
             <Button variant="secondary" onClick={() => setReplaying(true)} disabled={replaying || !pieces.some((p) => p.placedAt)}>

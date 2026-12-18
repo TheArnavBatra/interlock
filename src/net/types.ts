@@ -24,6 +24,8 @@ export interface RoomInfo {
   startedAt: string | null;
   finishedAt: string | null;
   lastPieceBy: string | null;
+  /** Once someone asks for a rematch after finishing: the new room's code, the same for both. */
+  rematchCode: string | null;
 }
 
 export interface PlayerRow {
@@ -124,6 +126,8 @@ export interface Backend {
   claim(roomId: string, idx: number): Promise<boolean>;
   release(roomId: string, idx: number): Promise<void>;
   finish(roomId: string, bestStreak: number): Promise<RoomInfo>;
+  /** Records `code` as this finished room's rematch unless one is set; returns the one that stands. */
+  claimRematch(roomId: string, code: string): Promise<string>;
   recentRoom(): Promise<RecentRoom | null>;
   /** Every room you're in, most recently played first. */
   myRooms(): Promise<MyRoom[]>;
