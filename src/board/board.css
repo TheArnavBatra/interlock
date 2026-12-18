@@ -31,6 +31,9 @@
 .bold-edges .piece-outline { stroke-width: 2.5px; } /* Help → Bold piece edges */
 .piece[data-idx] { cursor: grab; }
 .piece.is-placed, .piece.is-placed .piece-outline { pointer-events: none; }
+/* Loose pieces rest on the table with a soft shadow; placed ones lie flat, so a
+   loose piece dropped over the finished picture still stands out. */
+.piece:not(.is-placed) .piece-body { filter: var(--shadow-piece); }
 .piece.is-dim { opacity: .28; }
 .piece.is-dim .piece-outline { pointer-events: none; }
 .piece:focus-visible .piece-outline { stroke: var(--me); stroke-width: 3px; }
