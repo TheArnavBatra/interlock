@@ -92,6 +92,9 @@ deployed yet.
 - **Your photos** are cropped (`src/ui/Cropper.tsx`, free shape, at most 2:1) and named on upload (unique per player, any case) and stored in
   the `photos` table, so they follow the account. `usePuzzle()` in
   `src/net/photos.ts` loads a photo's name for screens that show the title.
+- **Moving the view.** Drag empty table or scroll to pan, pinch or ctrl+scroll to
+  zoom. The view can't leave the table, and a "Back to the board" button shows
+  once you've moved it.
 - **Picture guide.** A room setting (`guide_mode`: board, side or off) that either
   player can change, from the Board / Side / Off control under the piece filters
   (not in Settings). Board is the faint art on the board; Side is a draggable,
