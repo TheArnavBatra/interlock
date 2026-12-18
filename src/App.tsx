@@ -6,6 +6,7 @@ import { Lobby } from './pages/Lobby';
 import { Play } from './pages/Play';
 import { Finish } from './pages/Finish';
 import { Showcase } from './pages/Showcase';
+import { DailySheet } from './pages/DailySheet';
 import { SignIn } from './pages/SignIn';
 import { Profile } from './pages/Profile';
 import { MyPuzzles } from './pages/MyPuzzles';
@@ -36,6 +37,7 @@ export function App() {
         <Route path="/profile" element={<Gate><Profile /></Gate>} />
         <Route path="/puzzles" element={<Gate><MyPuzzles /></Gate>} />
         <Route path="/components" element={<Showcase />} />
+        {import.meta.env.DEV && <Route path="/daily-sheet" element={<DailySheet />} />}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>

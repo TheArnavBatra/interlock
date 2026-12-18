@@ -1,0 +1,6 @@
+.daily-sheet { padding: var(--s-6); }
+.sheet-grid { list-style: none; margin: var(--s-4) 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--s-4); }
+.sheet-card img { width: 100%; aspect-ratio: 3 / 2; display: block; border-radius: 8px; }
+.sheet-title { margin: var(--s-2) 0 0; font-size: 15px; }
+.sheet-meta { margin: 2px 0 0; font-size: 12px; color: var(--ink-2); }
+.sheet-clue { margin: 2px 0 0; font-size: 13px; font-style: italic; }

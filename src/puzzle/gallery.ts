@@ -1,4 +1,7 @@
 import { mulberry32 } from '../lib/rng';
+import { editionOfId } from '../lib/daily';
+import { dailySpec } from './daily-spec';
+import { drawDaily } from './daily-art';
 
 /**
  * Built-in puzzle images, drawn in code so both players get identical pixels
@@ -314,8 +317,18 @@ export const GALLERY: GalleryItem[] = [
   { id: 'tide-pools', name: 'Tide pools', draw: tidePools },
 ];
 
-/** A built-in picture, or undefined: an unknown id never stands in for another picture. */
-export const findGallery = (id: string) => GALLERY.find((g) => g.id === id);
+/**
+ * A built-in picture: a library one, or a Daily edition ("daily:42"). Undefined
+ * for anything else: an unknown id never stands in for another picture.
+ */
+export function findGallery(id: string): GalleryItem | undefined {
+  const edition = editionOfId(id);
+  if (edition) {
+    const spec = dailySpec(edition);
+    return { id, name: spec.title, draw: (ctx, w, h) => drawDaily(ctx, w, h, spec) };
+  }
+  return GALLERY.find((g) => g.id === id);
+}
 function known(id: string): GalleryItem {
   const item = findGallery(id);
   if (!item) throw new Error('art_gone');

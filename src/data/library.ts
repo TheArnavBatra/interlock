@@ -1,5 +1,6 @@
 import { PHOTO_GROUPS, type ColorGroup } from '../engine/filters';
 import { isUpload } from '../engine/art';
+import { editionOfId } from '../lib/daily';
 
 /** The built-in puzzle library and piece-count options. */
 export interface Puzzle {
@@ -12,6 +13,8 @@ export interface Puzzle {
   groups: ColorGroup[];
   /** Set on the stand-in for an id this version doesn't know. */
   missing?: boolean;
+  /** A Daily edition: its title is "Daily #42" so it doesn't give the picture away. */
+  edition?: number;
 }
 
 export const PUZZLES: Puzzle[] = [
@@ -69,6 +72,8 @@ export const hasPhotoTitle = (id: string) => photoTitles.has(id);
  */
 export function puzzleById(id: string | null | undefined): Puzzle {
   if (id && isUpload(id)) return { id, title: photoTitles.get(id) ?? 'Your photo', style: 'Photo', groups: PHOTO_GROUPS };
+  const edition = id ? editionOfId(id) : null;
+  if (edition) return { id: id!, title: `Daily #${edition}`, style: 'Daily', groups: PHOTO_GROUPS, edition };
   return PUZZLES.find((p) => p.id === id) ?? { id: id ?? '', title: 'Puzzle not available', style: 'Unavailable', groups: [], missing: true };
 }
 

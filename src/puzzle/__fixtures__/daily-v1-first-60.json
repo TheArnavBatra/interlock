@@ -1,0 +1,902 @@
+[
+ {
+  "edition": 1,
+  "era": "v1",
+  "scene": "garden",
+  "subject": "tree",
+  "palette": "lemon sorbet",
+  "comp": {
+   "x": 0.5,
+   "horizon": 0.66,
+   "size": 1
+  },
+  "clue": "Leaves catch the light.",
+  "title": "Old tree in the garden",
+  "seed": 2654414684
+ },
+ {
+  "edition": 2,
+  "era": "v1",
+  "scene": "harbour",
+  "subject": "lighthouse",
+  "palette": "sage",
+  "comp": {
+   "x": 0.5,
+   "horizon": 0.58,
+   "size": 1.15
+  },
+  "clue": "Tall, striped and watchful.",
+  "title": "Lighthouse in the harbour",
+  "seed": 1013886351
+ },
+ {
+  "edition": 3,
+  "era": "v1",
+  "scene": "beach",
+  "subject": "bird",
+  "palette": "apricot",
+  "comp": {
+   "x": 0.5,
+   "horizon": 0.66,
+   "size": 1.15
+  },
+  "clue": "Someone has stopped for a rest.",
+  "title": "Songbird at the beach",
+  "seed": 3668325374
+ },
+ {
+  "edition": 4,
+  "era": "v1",
+  "scene": "sill",
+  "subject": "lemons",
+  "palette": "storm",
+  "comp": {
+   "x": 0.3,
+   "horizon": 0.58,
+   "size": 1
+  },
+  "clue": "Something sour is shining bright.",
+  "title": "Lemons by the window",
+  "seed": 2027796521
+ },
+ {
+  "edition": 5,
+  "era": "v1",
+  "scene": "street",
+  "subject": "balloon",
+  "palette": "rose clay",
+  "comp": {
+   "x": 0.7,
+   "horizon": 0.58,
+   "size": 1
+  },
+  "clue": "Something is drifting up and away.",
+  "title": "Hot-air balloon over the street",
+  "seed": 387268248
+ },
+ {
+  "edition": 6,
+  "era": "v1",
+  "scene": "table",
+  "subject": "teapot",
+  "palette": "terracotta",
+  "comp": {
+   "x": 0.7,
+   "horizon": 0.66,
+   "size": 1
+  },
+  "clue": "Steam is on its way.",
+  "title": "Teapot on the table",
+  "seed": 3041690827
+ },
+ {
+  "edition": 7,
+  "era": "v1",
+  "scene": "roofs",
+  "subject": "cat",
+  "palette": "lemon sorbet",
+  "comp": {
+   "x": 0.7,
+   "horizon": 0.66,
+   "size": 1
+  },
+  "clue": "A quiet visitor with a long tail.",
+  "title": "Cat on the rooftops",
+  "seed": 1401163066
+ },
+ {
+  "edition": 8,
+  "era": "v1",
+  "scene": "beach",
+  "subject": "kite",
+  "palette": "apricot",
+  "comp": {
+   "x": 0.7,
+   "horizon": 0.66,
+   "size": 1.15
+  },
+  "clue": "Someone below is holding on tight.",
+  "title": "Kite over the beach",
+  "seed": 4055602021
+ },
+ {
+  "edition": 9,
+  "era": "v1",
+  "scene": "harbour",
+  "subject": "boat",
+  "palette": "sage",
+  "comp": {
+   "x": 0.5,
+   "horizon": 0.66,
+   "size": 1
+  },
+  "clue": "Something is waiting for the breeze.",
+  "title": "Sailboat in the harbour",
+  "seed": 2415073748
+ },
+ {
+  "edition": 10,
+  "era": "v1",
+  "scene": "sill",
+  "subject": "vase",
+  "palette": "meadow",
+  "comp": {
+   "x": 0.7,
+   "horizon": 0.66,
+   "size": 1.15
+  },
+  "clue": "Fill it with water and flowers.",
+  "title": "Blue vase by the window",
+  "seed": 774544903
+ },
+ {
+  "edition": 11,
+  "era": "v1",
+  "scene": "garden",
+  "subject": "bird",
+  "palette": "storm",
+  "comp": {
+   "x": 0.5,
+   "horizon": 0.5,
+   "size": 0.85
+  },
+  "clue": "Feathers, and a song.",
+  "title": "Songbird in the garden",
+  "seed": 3429000310
+ },
+ {
+  "edition": 12,
+  "era": "v1",
+  "scene": "hills",
+  "subject": "tree",
+  "palette": "harbour blue",
+  "comp": {
+   "x": 0.7,
+   "horizon": 0.58,
+   "size": 1.15
+  },
+  "clue": "Something has been growing here for years.",
+  "title": "Old tree in the hills",
+  "seed": 1788471969
+ },
+ {
+  "edition": 13,
+  "era": "v1",
+  "scene": "table",
+  "subject": "lemons",
+  "palette": "rose clay",
+  "comp": {
+   "x": 0.7,
+   "horizon": 0.66,
+   "size": 0.85
+  },
+  "clue": "Squeeze them for a drink.",
+  "title": "Lemons on the table",
+  "seed": 147944208
+ },
+ {
+  "edition": 14,
+  "era": "v1",
+  "scene": "harbour",
+  "subject": "moon",
+  "palette": "night teal",
+  "comp": {
+   "x": 0.7,
+   "horizon": 0.5,
+   "size": 0.85
+  },
+  "clue": "Something round keeps watch tonight.",
+  "title": "Moon over the harbour",
+  "seed": 2802383171
+ },
+ {
+  "edition": 15,
+  "era": "v1",
+  "scene": "roofs",
+  "subject": "balloon",
+  "palette": "meadow",
+  "comp": {
+   "x": 0.5,
+   "horizon": 0.66,
+   "size": 0.85
+  },
+  "clue": "It rises on warm air.",
+  "title": "Hot-air balloon over the rooftops",
+  "seed": 1161854898
+ },
+ {
+  "edition": 16,
+  "era": "v1",
+  "scene": "garden",
+  "subject": "umbrella",
+  "palette": "terracotta",
+  "comp": {
+   "x": 0.5,
+   "horizon": 0.5,
+   "size": 0.85
+  },
+  "clue": "Something is opened against the sky.",
+  "title": "Parasol in the garden",
+  "seed": 3816277501
+ },
+ {
+  "edition": 17,
+  "era": "v1",
+  "scene": "beach",
+  "subject": "lighthouse",
+  "palette": "harbour blue",
+  "comp": {
+   "x": 0.3,
+   "horizon": 0.66,
+   "size": 0.85
+  },
+  "clue": "Its light turns all night.",
+  "title": "Lighthouse at the beach",
+  "seed": 2175748652
+ },
+ {
+  "edition": 18,
+  "era": "v1",
+  "scene": "sill",
+  "subject": "flower",
+  "palette": "sage",
+  "comp": {
+   "x": 0.7,
+   "horizon": 0.5,
+   "size": 1.15
+  },
+  "clue": "Petals turn toward the light.",
+  "title": "Sunflower by the window",
+  "seed": 535220383
+ },
+ {
+  "edition": 19,
+  "era": "v1",
+  "scene": "harbour",
+  "subject": "bird",
+  "palette": "storm",
+  "comp": {
+   "x": 0.3,
+   "horizon": 0.58,
+   "size": 1
+  },
+  "clue": "Feathers, and a song.",
+  "title": "Songbird in the harbour",
+  "seed": 3189659342
+ },
+ {
+  "edition": 20,
+  "era": "v1",
+  "scene": "hills",
+  "subject": "kite",
+  "palette": "apricot",
+  "comp": {
+   "x": 0.3,
+   "horizon": 0.5,
+   "size": 0.85
+  },
+  "clue": "Someone below is holding on tight.",
+  "title": "Kite over the hills",
+  "seed": 1549131577
+ },
+ {
+  "edition": 21,
+  "era": "v1",
+  "scene": "garden",
+  "subject": "cat",
+  "palette": "terracotta",
+  "comp": {
+   "x": 0.3,
+   "horizon": 0.5,
+   "size": 1
+  },
+  "clue": "Whiskers, and not a care in the world.",
+  "title": "Cat in the garden",
+  "seed": 4203521384
+ },
+ {
+  "edition": 22,
+  "era": "v1",
+  "scene": "table",
+  "subject": "vase",
+  "palette": "sage",
+  "comp": {
+   "x": 0.7,
+   "horizon": 0.58,
+   "size": 1
+  },
+  "clue": "Something is holding a bouquet.",
+  "title": "Blue vase on the table",
+  "seed": 2562993115
+ },
+ {
+  "edition": 23,
+  "era": "v1",
+  "scene": "street",
+  "subject": "house",
+  "palette": "lemon sorbet",
+  "comp": {
+   "x": 0.3,
+   "horizon": 0.5,
+   "size": 0.85
+  },
+  "clue": "A door, a roof and a chimney.",
+  "title": "Little house on the street",
+  "seed": 922464266
+ },
+ {
+  "edition": 24,
+  "era": "v1",
+  "scene": "roofs",
+  "subject": "moon",
+  "palette": "plum dusk",
+  "comp": {
+   "x": 0.3,
+   "horizon": 0.58,
+   "size": 1
+  },
+  "clue": "A pale light hangs above it all.",
+  "title": "Moon over the rooftops",
+  "seed": 3576903285
+ },
+ {
+  "edition": 25,
+  "era": "v1",
+  "scene": "hills",
+  "subject": "windmill",
+  "palette": "terracotta",
+  "comp": {
+   "x": 0.7,
+   "horizon": 0.66,
+   "size": 0.85
+  },
+  "clue": "Four arms against the sky.",
+  "title": "Windmill in the hills",
+  "seed": 1936374948
+ },
+ {
+  "edition": 26,
+  "era": "v1",
+  "scene": "sill",
+  "subject": "teapot",
+  "palette": "sage",
+  "comp": {
+   "x": 0.7,
+   "horizon": 0.58,
+   "size": 0.85
+  },
+  "clue": "A spout, a lid and a handle.",
+  "title": "Teapot by the window",
+  "seed": 295830807
+ },
+ {
+  "edition": 27,
+  "era": "v1",
+  "scene": "garden",
+  "subject": "flower",
+  "palette": "storm",
+  "comp": {
+   "x": 0.5,
+   "horizon": 0.66,
+   "size": 1.15
+  },
+  "clue": "A bee would like this spot.",
+  "title": "Sunflower in the garden",
+  "seed": 2950269766
+ },
+ {
+  "edition": 28,
+  "era": "v1",
+  "scene": "beach",
+  "subject": "boat",
+  "palette": "apricot",
+  "comp": {
+   "x": 0.7,
+   "horizon": 0.58,
+   "size": 0.85
+  },
+  "clue": "It floats, and it has somewhere to be.",
+  "title": "Sailboat at the beach",
+  "seed": 1309741489
+ },
+ {
+  "edition": 29,
+  "era": "v1",
+  "scene": "street",
+  "subject": "cat",
+  "palette": "lemon sorbet",
+  "comp": {
+   "x": 0.5,
+   "horizon": 0.5,
+   "size": 0.85
+  },
+  "clue": "Whiskers, and not a care in the world.",
+  "title": "Cat on the street",
+  "seed": 3964180448
+ },
+ {
+  "edition": 30,
+  "era": "v1",
+  "scene": "roofs",
+  "subject": "bird",
+  "palette": "sage",
+  "comp": {
+   "x": 0.5,
+   "horizon": 0.58,
+   "size": 1.15
+  },
+  "clue": "It could fly off any moment.",
+  "title": "Songbird on the rooftops",
+  "seed": 2323651667
+ },
+ {
+  "edition": 31,
+  "era": "v1",
+  "scene": "hills",
+  "subject": "balloon",
+  "palette": "storm",
+  "comp": {
+   "x": 0.5,
+   "horizon": 0.66,
+   "size": 1.15
+  },
+  "clue": "A basket hangs below it.",
+  "title": "Hot-air balloon over the hills",
+  "seed": 683139714
+ },
+ {
+  "edition": 32,
+  "era": "v1",
+  "scene": "garden",
+  "subject": "tree",
+  "palette": "harbour blue",
+  "comp": {
+   "x": 0.3,
+   "horizon": 0.58,
+   "size": 1
+  },
+  "clue": "Something has been growing here for years.",
+  "title": "Old tree in the garden",
+  "seed": 3337578701
+ },
+ {
+  "edition": 33,
+  "era": "v1",
+  "scene": "beach",
+  "subject": "umbrella",
+  "palette": "terracotta",
+  "comp": {
+   "x": 0.5,
+   "horizon": 0.66,
+   "size": 1.15
+  },
+  "clue": "Shade is open for business.",
+  "title": "Parasol at the beach",
+  "seed": 1697050940
+ },
+ {
+  "edition": 34,
+  "era": "v1",
+  "scene": "harbour",
+  "subject": "lighthouse",
+  "palette": "lemon sorbet",
+  "comp": {
+   "x": 0.5,
+   "horizon": 0.5,
+   "size": 0.85
+  },
+  "clue": "Its light turns all night.",
+  "title": "Lighthouse in the harbour",
+  "seed": 56522607
+ },
+ {
+  "edition": 35,
+  "era": "v1",
+  "scene": "street",
+  "subject": "moon",
+  "palette": "storm",
+  "comp": {
+   "x": 0.5,
+   "horizon": 0.66,
+   "size": 0.85
+  },
+  "clue": "Look up: it grows and shrinks each month.",
+  "title": "Moon over the street",
+  "seed": 2710961630
+ },
+ {
+  "edition": 36,
+  "era": "v1",
+  "scene": "hills",
+  "subject": "house",
+  "palette": "harbour blue",
+  "comp": {
+   "x": 0.5,
+   "horizon": 0.66,
+   "size": 1
+  },
+  "clue": "Someone lives just here.",
+  "title": "Little house in the hills",
+  "seed": 1070416393
+ },
+ {
+  "edition": 37,
+  "era": "v1",
+  "scene": "sill",
+  "subject": "lemons",
+  "palette": "apricot",
+  "comp": {
+   "x": 0.3,
+   "horizon": 0.58,
+   "size": 0.85
+  },
+  "clue": "Something sour is shining bright.",
+  "title": "Lemons by the window",
+  "seed": 3724855416
+ },
+ {
+  "edition": 38,
+  "era": "v1",
+  "scene": "beach",
+  "subject": "bird",
+  "palette": "lemon sorbet",
+  "comp": {
+   "x": 0.5,
+   "horizon": 0.5,
+   "size": 1
+  },
+  "clue": "Feathers, and a song.",
+  "title": "Songbird at the beach",
+  "seed": 2084327083
+ },
+ {
+  "edition": 39,
+  "era": "v1",
+  "scene": "roofs",
+  "subject": "cat",
+  "palette": "plum dusk",
+  "comp": {
+   "x": 0.3,
+   "horizon": 0.5,
+   "size": 1
+  },
+  "clue": "Someone is keeping an eye on things.",
+  "title": "Cat on the rooftops",
+  "seed": 443799322
+ },
+ {
+  "edition": 40,
+  "era": "v1",
+  "scene": "harbour",
+  "subject": "boat",
+  "palette": "sage",
+  "comp": {
+   "x": 0.5,
+   "horizon": 0.58,
+   "size": 1
+  },
+  "clue": "Something is waiting for the breeze.",
+  "title": "Sailboat in the harbour",
+  "seed": 3098238277
+ },
+ {
+  "edition": 41,
+  "era": "v1",
+  "scene": "street",
+  "subject": "balloon",
+  "palette": "harbour blue",
+  "comp": {
+   "x": 0.7,
+   "horizon": 0.58,
+   "size": 0.85
+  },
+  "clue": "A basket hangs below it.",
+  "title": "Hot-air balloon over the street",
+  "seed": 1457660852
+ },
+ {
+  "edition": 42,
+  "era": "v1",
+  "scene": "sill",
+  "subject": "vase",
+  "palette": "apricot",
+  "comp": {
+   "x": 0.3,
+   "horizon": 0.5,
+   "size": 1.15
+  },
+  "clue": "Something is holding a bouquet.",
+  "title": "Blue vase by the window",
+  "seed": 4112099815
+ },
+ {
+  "edition": 43,
+  "era": "v1",
+  "scene": "table",
+  "subject": "teapot",
+  "palette": "storm",
+  "comp": {
+   "x": 0.7,
+   "horizon": 0.58,
+   "size": 1
+  },
+  "clue": "Something is ready to pour.",
+  "title": "Teapot on the table",
+  "seed": 2471571030
+ },
+ {
+  "edition": 44,
+  "era": "v1",
+  "scene": "roofs",
+  "subject": "kite",
+  "palette": "lemon sorbet",
+  "comp": {
+   "x": 0.7,
+   "horizon": 0.58,
+   "size": 1
+  },
+  "clue": "Something is tugging on a string.",
+  "title": "Kite over the rooftops",
+  "seed": 831042689
+ },
+ {
+  "edition": 45,
+  "era": "v1",
+  "scene": "hills",
+  "subject": "tree",
+  "palette": "terracotta",
+  "comp": {
+   "x": 0.3,
+   "horizon": 0.58,
+   "size": 1.15
+  },
+  "clue": "Something has been growing here for years.",
+  "title": "Old tree in the hills",
+  "seed": 3485481712
+ },
+ {
+  "edition": 46,
+  "era": "v1",
+  "scene": "garden",
+  "subject": "bird",
+  "palette": "sage",
+  "comp": {
+   "x": 0.7,
+   "horizon": 0.58,
+   "size": 1.15
+  },
+  "clue": "Feathers, and a song.",
+  "title": "Songbird in the garden",
+  "seed": 1844937507
+ },
+ {
+  "edition": 47,
+  "era": "v1",
+  "scene": "sill",
+  "subject": "cat",
+  "palette": "meadow",
+  "comp": {
+   "x": 0.7,
+   "horizon": 0.58,
+   "size": 1
+  },
+  "clue": "Whiskers, and not a care in the world.",
+  "title": "Cat by the window",
+  "seed": 204409234
+ },
+ {
+  "edition": 48,
+  "era": "v1",
+  "scene": "harbour",
+  "subject": "moon",
+  "palette": "storm",
+  "comp": {
+   "x": 0.5,
+   "horizon": 0.66,
+   "size": 1.15
+  },
+  "clue": "A pale light hangs above it all.",
+  "title": "Moon over the harbour",
+  "seed": 2858848221
+ },
+ {
+  "edition": 49,
+  "era": "v1",
+  "scene": "beach",
+  "subject": "lighthouse",
+  "palette": "lemon sorbet",
+  "comp": {
+   "x": 0.7,
+   "horizon": 0.58,
+   "size": 1
+  },
+  "clue": "Something stands guard by the water.",
+  "title": "Lighthouse at the beach",
+  "seed": 1218319372
+ },
+ {
+  "edition": 50,
+  "era": "v1",
+  "scene": "roofs",
+  "subject": "balloon",
+  "palette": "rose clay",
+  "comp": {
+   "x": 0.3,
+   "horizon": 0.66,
+   "size": 1
+  },
+  "clue": "It rises on warm air.",
+  "title": "Hot-air balloon over the rooftops",
+  "seed": 3872758399
+ },
+ {
+  "edition": 51,
+  "era": "v1",
+  "scene": "table",
+  "subject": "lemons",
+  "palette": "harbour blue",
+  "comp": {
+   "x": 0.3,
+   "horizon": 0.58,
+   "size": 1.15
+  },
+  "clue": "A little sunshine you can hold.",
+  "title": "Lemons on the table",
+  "seed": 2232246446
+ },
+ {
+  "edition": 52,
+  "era": "v1",
+  "scene": "sill",
+  "subject": "flower",
+  "palette": "terracotta",
+  "comp": {
+   "x": 0.3,
+   "horizon": 0.5,
+   "size": 0.85
+  },
+  "clue": "A bee would like this spot.",
+  "title": "Sunflower by the window",
+  "seed": 591718681
+ },
+ {
+  "edition": 53,
+  "era": "v1",
+  "scene": "hills",
+  "subject": "kite",
+  "palette": "sage",
+  "comp": {
+   "x": 0.7,
+   "horizon": 0.5,
+   "size": 0.85
+  },
+  "clue": "It rides the wind with a long tail.",
+  "title": "Kite over the hills",
+  "seed": 3246157640
+ },
+ {
+  "edition": 54,
+  "era": "v1",
+  "scene": "garden",
+  "subject": "umbrella",
+  "palette": "lemon sorbet",
+  "comp": {
+   "x": 0.5,
+   "horizon": 0.58,
+   "size": 1
+  },
+  "clue": "It folds away when the day is done.",
+  "title": "Parasol in the garden",
+  "seed": 1605629371
+ },
+ {
+  "edition": 55,
+  "era": "v1",
+  "scene": "harbour",
+  "subject": "bird",
+  "palette": "meadow",
+  "comp": {
+   "x": 0.7,
+   "horizon": 0.58,
+   "size": 0.85
+  },
+  "clue": "It could fly off any moment.",
+  "title": "Songbird in the harbour",
+  "seed": 4260068330
+ },
+ {
+  "edition": 56,
+  "era": "v1",
+  "scene": "table",
+  "subject": "vase",
+  "palette": "terracotta",
+  "comp": {
+   "x": 0.5,
+   "horizon": 0.58,
+   "size": 1
+  },
+  "clue": "It keeps the stems standing.",
+  "title": "Blue vase on the table",
+  "seed": 2619523157
+ },
+ {
+  "edition": 57,
+  "era": "v1",
+  "scene": "sill",
+  "subject": "teapot",
+  "palette": "apricot",
+  "comp": {
+   "x": 0.5,
+   "horizon": 0.5,
+   "size": 0.85
+  },
+  "clue": "Steam is on its way.",
+  "title": "Teapot by the window",
+  "seed": 978994820
+ },
+ {
+  "edition": 58,
+  "era": "v1",
+  "scene": "hills",
+  "subject": "windmill",
+  "palette": "sage",
+  "comp": {
+   "x": 0.3,
+   "horizon": 0.5,
+   "size": 0.85
+  },
+  "clue": "Something turns when the wind does.",
+  "title": "Windmill in the hills",
+  "seed": 3633433847
+ },
+ {
+  "edition": 59,
+  "era": "v1",
+  "scene": "street",
+  "subject": "house",
+  "palette": "harbour blue",
+  "comp": {
+   "x": 0.3,
+   "horizon": 0.66,
+   "size": 0.85
+  },
+  "clue": "A door, a roof and a chimney.",
+  "title": "Little house on the street",
+  "seed": 1992906022
+ },
+ {
+  "edition": 60,
+  "era": "v1",
+  "scene": "roofs",
+  "subject": "moon",
+  "palette": "night teal",
+  "comp": {
+   "x": 0.3,
+   "horizon": 0.66,
+   "size": 1.15
+  },
+  "clue": "A pale light hangs above it all.",
+  "title": "Moon over the rooftops",
+  "seed": 352377745
+ }
+]
