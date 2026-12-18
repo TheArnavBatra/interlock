@@ -99,6 +99,9 @@ export const Board = forwardRef<BoardHandle, Props>(function Board(props, ref) {
 
   const applyViewBox = () => {
     const v = vb.current;
+    // Panning can't lose the table: the middle of the screen always stays over it.
+    v.x = Math.min(Math.max(v.x, -v.w / 2), layout.w - v.w / 2);
+    v.y = Math.min(Math.max(v.y, -v.h / 2), layout.h - v.h / 2);
     svgRef.current?.setAttribute('viewBox', `${v.x} ${v.y} ${v.w} ${v.h}`);
   };
 
