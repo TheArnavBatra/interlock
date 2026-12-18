@@ -11,11 +11,11 @@ import { inGroup } from '../engine/filters';
 import type { PieceRecord } from '../engine/store';
 import { isValidCode, normalizeCode } from '../lib/code';
 import { getName } from '../net/identity';
-import { puzzleById } from '../data/library';
 import { backend } from '../net';
 import { useRoom } from '../net/useRoom';
 import { useSettings } from '../settings';
 import './finish.css';
+import { usePuzzle } from '../net/photos';
 
 export function Finish() {
   const code = normalizeCode(useParams().code ?? '');
@@ -40,7 +40,7 @@ function FinishRoom({ code }: { code: string }) {
   const [rematch, setRematch] = useState<string | null>(null);
   const r = useRoom(code, { onEvent: (ev) => { if (ev.type === 'rematch') setRematch(ev.code); } });
   const room = r.room;
-  const puzzle = puzzleById(room?.puzzleId);
+  const puzzle = usePuzzle(room?.puzzleId);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [art, setArt] = useState<Art | null>(null);
   const [pieces, setPieces] = useState<PieceRecord[]>([]);

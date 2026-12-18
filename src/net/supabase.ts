@@ -204,12 +204,36 @@ export const supabaseBackend: Backend = {
     sb().removeChannel(ch);
   },
 
-  async uploadPhoto(photo) {
+  async uploadPhoto(photo, name) {
     const uid = await ensureUser();
     const path = `${uid}/${crypto.randomUUID()}.jpg`;
     const bucket = sb().storage.from('puzzle-images');
-    fail((await bucket.upload(path, photo, { contentType: 'image/jpeg', upsert: false })).error);
-    return `upload:${bucket.getPublicUrl(path).data.publicUrl}`;
+    const puzzleId = `upload:${bucket.getPublicUrl(path).data.publicUrl}`;
+    // Claim the name first, so a taken name leaves no stray file behind.
+    const named = await sb().from('photos').insert({ puzzle_id: puzzleId, owner: uid, name: name.trim() });
+    if (named.error?.code === '23505') throw new Error('name_taken');
+    fail(named.error);
+    const up = await bucket.upload(path, photo, { contentType: 'image/jpeg', upsert: false });
+    if (up.error) {
+      await sb().from('photos').delete().eq('puzzle_id', puzzleId);
+      fail(up.error);
+    }
+    return puzzleId;
+  },
+
+  async myPhotos() {
+    const uid = await ensureUser();
+    const { data, error } = await sb().from('photos').select('puzzle_id, name')
+      .eq('owner', uid).order('created_at', { ascending: false });
+    fail(error);
+    return (data ?? []).map((p) => ({ puzzleId: p.puzzle_id as string, name: p.name as string }));
+  },
+
+  async photoNames(puzzleIds) {
+    if (!puzzleIds.length) return {};
+    const { data, error } = await sb().from('photos').select('puzzle_id, name').in('puzzle_id', puzzleIds);
+    fail(error);
+    return Object.fromEntries((data ?? []).map((p) => [p.puzzle_id as string, p.name as string]));
   },
 
   connect(room, me, h): RoomChannel {

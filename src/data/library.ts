@@ -50,8 +50,13 @@ export const PUZZLES: Puzzle[] = [
 
 export const DAILY = PUZZLES.find((p) => p.daily)!;
 
+/** Names of uploaded photos seen so far (see usePuzzle in net/photos.ts). */
+const photoTitles = new Map<string, string>();
+export const setPhotoTitle = (id: string, title: string) => { photoTitles.set(id, title); };
+export const hasPhotoTitle = (id: string) => photoTitles.has(id);
+
 export function puzzleById(id: string | null | undefined): Puzzle {
-  if (id && isUpload(id)) return { id, title: 'Your photo', style: 'Photo', groups: PHOTO_GROUPS };
+  if (id && isUpload(id)) return { id, title: photoTitles.get(id) ?? 'Your photo', style: 'Photo', groups: PHOTO_GROUPS };
   return PUZZLES.find((p) => p.id === id) ?? DAILY;
 }
 

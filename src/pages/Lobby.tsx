@@ -9,12 +9,13 @@ import { RemovePartner } from '../ui/RemovePartner';
 import { artUrl, loadArt } from '../engine/art';
 import { freshRecords } from '../engine/build';
 import { formatCode, isValidCode, normalizeCode, spokenCode } from '../lib/code';
-import { PIECE_OPTIONS, pieceOption, puzzleById, type PieceCount } from '../data/library';
+import { PIECE_OPTIONS, pieceOption, type PieceCount } from '../data/library';
 import { backend } from '../net';
 import { unlockAudio } from '../lib/feedback';
 import { useRoom } from '../net/useRoom';
 import type { RoomInfo } from '../net/types';
 import './lobby.css';
+import { usePuzzle } from '../net/photos';
 
 export function Lobby() {
   const params = useParams();
@@ -94,7 +95,7 @@ function LobbyReady({ code, r, settingsOpen, setSettingsOpen }: {
     return () => window.clearTimeout(t);
   }, [copied]);
 
-  const puzzle = puzzleById(room.puzzleId);
+  const puzzle = usePuzzle(room.puzzleId);
   const option = pieceOption(room.count);
   const link = `${window.location.host}/r/${code}`;
   const readOnly = !r.isHost;

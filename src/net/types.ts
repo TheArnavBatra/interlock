@@ -83,6 +83,11 @@ export interface RecentRoom {
 }
 
 /** One row of "My puzzles". */
+export interface MyPhoto {
+  puzzleId: string;
+  name: string;
+}
+
 export interface MyRoom {
   roomId: string;
   code: string;
@@ -128,8 +133,15 @@ export interface Backend {
   leaveRoom(roomId: string): Promise<void>;
   /** Send one event to a room you aren't connected to (My puzzles uses it for 'kick'). */
   notify(roomId: string, ev: RoomEvent): Promise<void>;
-  /** Store a (downscaled) photo and return its puzzle id, "upload:<url>". */
-  uploadPhoto(photo: Blob): Promise<string>;
+  /**
+   * Store a (downscaled) photo under a name and return its puzzle id, "upload:<url>".
+   * Throws 'name_taken' if you already have a photo with that name.
+   */
+  uploadPhoto(photo: Blob, name: string): Promise<string>;
+  /** Your uploaded photos, newest first. */
+  myPhotos(): Promise<MyPhoto[]>;
+  /** Names of uploaded photos you can see (yours, or used in your rooms), by puzzle id. */
+  photoNames(puzzleIds: string[]): Promise<Record<string, string>>;
   connect(room: RoomInfo, me: { userId: string; name: string }, h: RoomHandlers): RoomChannel;
 }
 

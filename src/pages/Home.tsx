@@ -6,10 +6,12 @@ import { TopNav } from '../ui/TopNav';
 import { SettingsDialog } from '../ui/SettingsDialog';
 import { NameSheet } from '../ui/NameSheet';
 import { ResumeDialog } from '../ui/ResumeDialog';
-import type { MyRoom } from '../net/types';
+import { PhotoNameSheet, type PhotoNameError } from '../ui/PhotoNameSheet';
+import type { MyPhoto, MyRoom } from '../net/types';
+import { rememberPhotoTitles, usePuzzle } from '../net/photos';
 import { artUrl } from '../engine/art';
 import { isValidCode, normalizeCode } from '../lib/code';
-import { downscale, myUploads, rememberUpload } from '../lib/photo';
+import { downscale } from '../lib/photo';
 import { DAILY, PUZZLES, pieceOption, puzzleById, type Puzzle } from '../data/library';
 import { backend, isLocalMode, type RecentRoom } from '../net';
 import { getName } from '../net/identity';
@@ -53,10 +55,20 @@ export function Home() {
   // Unfinished rooms with the picture you just picked: offer those first.
   const [going, setGoing] = useState<{ puzzleId: string; rooms: MyRoom[] } | null>(null);
   const [recent, setRecent] = useState<RecentRoom | null>(null);
-  const [uploads, setUploads] = useState(myUploads);
+  const [photos, setPhotos] = useState<MyPhoto[]>([]);
+  // A picked photo waiting for its name.
+  const [picked, setPicked] = useState<File | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<PhotoNameError>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => { backend.recentRoom().then(setRecent).catch(() => {}); }, []);
+  useEffect(() => {
+    backend.myPhotos().then((ps) => {
+      rememberPhotoTitles(Object.fromEntries(ps.map((p) => [p.puzzleId, p.name])));
+      setPhotos(ps);
+    }).catch(() => {});
+  }, []);
 
   const createRoom = async (puzzleId: string = DAILY.id, fresh = false) => {
     if (!getName()) { setAskName(puzzleId); return; }
@@ -81,23 +93,33 @@ export function Home() {
     }
   };
 
-  const addPhoto = async (e: ChangeEvent<HTMLInputElement>) => {
+  const addPhoto = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
     if (!file.type.startsWith('image/')) { toast.show('Pick a photo: JPEG, PNG or HEIC.'); return; }
-    setBusy(true);
+    setUploadError(null);
+    setPicked(file);
+  };
+
+  const nameTaken = (name: string) => photos.some((p) => p.name.trim().toLowerCase() === name.trim().toLowerCase());
+
+  const uploadPicked = async (name: string) => {
+    if (!picked) return;
+    setUploading(true);
+    setUploadError(null);
     try {
       // Local mode keeps photos in browser storage, which is small, so they shrink further.
-      const blob = await downscale(file, isLocalMode ? 1400 : 2400, isLocalMode ? 0.8 : 0.88);
-      const puzzleId = await backend.uploadPhoto(blob);
-      rememberUpload(puzzleId);
-      setUploads(myUploads());
-      setBusy(false);
+      const blob = await downscale(picked, isLocalMode ? 1400 : 2400, isLocalMode ? 0.8 : 0.88);
+      const puzzleId = await backend.uploadPhoto(blob, name);
+      rememberPhotoTitles({ [puzzleId]: name });
+      setPhotos((ps) => [{ puzzleId, name }, ...ps]);
+      setPicked(null);
       createRoom(puzzleId);
-    } catch {
-      toast.show("Couldn't upload that photo. Try a smaller one.");
-      setBusy(false);
+    } catch (err) {
+      setUploadError((err as Error).message === 'name_taken' ? 'taken' : 'failed');
+    } finally {
+      setUploading(false);
     }
   };
 
@@ -111,9 +133,11 @@ export function Home() {
     navigate(`/r/${c}`);
   };
 
-  const continuePuzzle = recent && puzzleById(recent.puzzleId);
-  const photos = uploads.map((id) => puzzleById(id));
-  const shown = filter === 'Your photos' ? photos : PUZZLES.filter((p) => matches(p, filter));
+  const recentPuzzle = usePuzzle(recent?.puzzleId);
+  const continuePuzzle = recent && recentPuzzle;
+  const goingPuzzle = usePuzzle(going?.puzzleId);
+  const photoPuzzles = photos.map((p) => puzzleById(p.puzzleId));
+  const shown = filter === 'Your photos' ? photoPuzzles : PUZZLES.filter((p) => matches(p, filter));
   const showAdd = filter === 'All' || filter === 'Your photos';
 
   return (
@@ -233,12 +257,20 @@ export function Home() {
       />
       <ResumeDialog
         open={going !== null}
-        title={going ? puzzleById(going.puzzleId).title : ''}
+        title={goingPuzzle.title}
         rooms={going?.rooms ?? []}
         busy={busy}
         onResume={(r) => navigate(`/r/${r.code}`)}
         onStartNew={async () => { const id = going!.puzzleId; await createRoom(id, true); setGoing(null); }}
         onCancel={() => setGoing(null)}
+      />
+      <PhotoNameSheet
+        file={picked}
+        busy={uploading}
+        error={uploadError}
+        isTaken={nameTaken}
+        onSubmit={uploadPicked}
+        onCancel={() => setPicked(null)}
       />
       <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </div>

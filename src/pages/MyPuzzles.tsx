@@ -8,11 +8,11 @@ import { SettingsDialog } from '../ui/SettingsDialog';
 import { RemovePartner } from '../ui/RemovePartner';
 import { backend } from '../net';
 import type { MyRoom } from '../net/types';
-import { puzzleById } from '../data/library';
 import { artUrl } from '../engine/art';
 import { lastPlayedPhrase } from '../lib/when';
 import { getName } from '../net/identity';
 import './my-puzzles.css';
+import { usePuzzle } from '../net/photos';
 
 /** Every room you're in: pick up an unfinished one, or look back at a finished one. */
 export function MyPuzzles() {
@@ -97,7 +97,7 @@ function RoomCard({ room, action, onOpen, onRemoved, onGone }: {
   /** Set on in-progress cards: shows the trash button. */
   onGone?: () => void;
 }) {
-  const puzzle = puzzleById(room.puzzleId);
+  const puzzle = usePuzzle(room.puzzleId);
   const finished = room.status === 'finished';
   const pct = room.total ? Math.round((room.done / room.total) * 100) : 0;
   return (

@@ -15,11 +15,11 @@ import { inGroup } from '../engine/filters';
 import { feedback, unlockAudio } from '../lib/feedback';
 import { formatCode, isValidCode, normalizeCode } from '../lib/code';
 import { useSettings, SNAP_TOLERANCE } from '../settings';
-import { puzzleById } from '../data/library';
 import { backend } from '../net';
 import { useRoom } from '../net/useRoom';
 import type { RoomEvent } from '../net/types';
 import './play.css';
+import { usePuzzle } from '../net/photos';
 
 export function Play() {
   const code = normalizeCode(useParams().code ?? '');
@@ -255,7 +255,7 @@ function PlayRoom({ code }: { code: string }) {
   const [finishedSeen, setFinishedSeen] = useState(false);
 
   const store = loaded?.store;
-  const puzzle = puzzleById(room?.puzzleId);
+  const puzzle = usePuzzle(room?.puzzleId);
   const complete = !!store?.isComplete();
 
   // Both players report the finish; the database marks it once and counts who placed what.

@@ -9,12 +9,3 @@ export async function downscale(file: File, max: number, quality = 0.88): Promis
   bitmap.close();
   return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('encode_failed'))), 'image/jpeg', quality));
 }
-
-/** Photos this device uploaded, newest first, for "Your photos". */
-const KEY = 'interlock:uploads';
-export function myUploads(): string[] {
-  try { return JSON.parse(localStorage.getItem(KEY) ?? '[]'); } catch { return []; }
-}
-export function rememberUpload(puzzleId: string) {
-  localStorage.setItem(KEY, JSON.stringify([puzzleId, ...myUploads().filter((p) => p !== puzzleId)].slice(0, 24)));
-}

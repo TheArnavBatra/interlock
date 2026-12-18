@@ -19,6 +19,9 @@ type Msg =
 
 const ROOMS = 'interlock:local:rooms';
 const MINE = 'interlock:local:mine';
+const PHOTOS = 'interlock:local:photos';
+type StoredPhoto = { puzzleId: string; owner: string; name: string; at: number };
+const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 const piecesKey = (id: string) => `interlock:local:pieces:${id}`;
 const heldKey = (id: string) => `interlock:local:held:${id}`;
 const channelName = (id: string) => `interlock:${id}`;
@@ -252,7 +255,9 @@ export const localBackend: Backend = {
     post(roomId, { kind: 'event', from: myId(), ev });
   },
 
-  async uploadPhoto(photo) {
+  async uploadPhoto(photo, name) {
+    const photos = read<StoredPhoto[]>(PHOTOS, []);
+    if (photos.some((p) => p.owner === myId() && sameName(p.name, name))) throw new Error('name_taken');
     const url = await new Promise<string>((res, rej) => {
       const fr = new FileReader();
       fr.onload = () => res(fr.result as string);
@@ -265,7 +270,21 @@ export const localBackend: Backend = {
     } catch {
       throw new Error('too_big'); // localStorage is small; Supabase mode has no such limit
     }
-    return `upload:local:${id}`;
+    const puzzleId = `upload:local:${id}`;
+    write(PHOTOS, [{ puzzleId, owner: myId(), name: name.trim(), at: Date.now() }, ...photos]);
+    return puzzleId;
+  },
+
+  async myPhotos() {
+    return read<StoredPhoto[]>(PHOTOS, [])
+      .filter((p) => p.owner === myId())
+      .map(({ puzzleId, name }) => ({ puzzleId, name }));
+  },
+
+  async photoNames(puzzleIds) {
+    return Object.fromEntries(
+      read<StoredPhoto[]>(PHOTOS, []).filter((p) => puzzleIds.includes(p.puzzleId)).map((p) => [p.puzzleId, p.name]),
+    );
   },
 
   connect(room, me, h): RoomChannel {
