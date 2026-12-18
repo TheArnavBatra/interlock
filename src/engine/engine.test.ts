@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { cutPuzzle } from './cut';
 import { makeLayout } from './layout';
 import { PuzzleStore } from './store';
+import { fullCrop } from '../ui/Cropper';
 
 /** A store with every piece loose, in a row below the board. */
 function looseStore(cols: number, rows: number, w = 800, h = 600, seed = 7) {
@@ -57,5 +58,18 @@ describe('saving', () => {
     expect(s.isComplete()).toBe(true);
     // One row per piece, plus a little for groups that merged.
     expect(rows).toBeLessThan(s.pieces.length * 3);
+  });
+});
+
+describe('photo crop', () => {
+  it('keeps the whole photo up to 2:1', () => {
+    expect(fullCrop(1000, 2000)).toEqual({ x: 0, y: 0, w: 1, h: 1 });
+    expect(fullCrop(2000, 1000)).toEqual({ x: 0, y: 0, w: 1, h: 1 });
+  });
+
+  it('trims a photo just past 2:1 by a sliver, not to a strip', () => {
+    expect(fullCrop(1000, 2001).h).toBeCloseTo(2000 / 2001);
+    expect(fullCrop(2001, 1000).w).toBeCloseTo(2000 / 2001);
+    expect(fullCrop(1000, 4000).h).toBeCloseTo(0.5);
   });
 });

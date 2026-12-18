@@ -16,7 +16,7 @@ const CORNERS: Corner[] = ['nw', 'ne', 'sw', 'se'];
 export function fullCrop(width: number, height: number): Crop {
   const r = width / height;
   if (r > MAX_RATIO) { const w = (MAX_RATIO * height) / width; return { x: (1 - w) / 2, y: 0, w, h: 1 }; }
-  if (r < 1 / MAX_RATIO) { const h = width / (MAX_RATIO * height); return { x: 0, y: (1 - h) / 2, w: 1, h }; }
+  if (r < 1 / MAX_RATIO) { const h = (MAX_RATIO * width) / height; return { x: 0, y: (1 - h) / 2, w: 1, h }; }
   return { x: 0, y: 0, w: 1, h: 1 };
 }
 
