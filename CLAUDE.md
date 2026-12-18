@@ -19,7 +19,7 @@ The design and behaviour follow the **Paper Table spec** at
 - **`.env` is never committed.** It holds the Supabase URL and publishable key.
 - **Database changes go in a new file** in `supabase/migrations/` (`0004_…`). The
   user's Supabase project has to be updated by hand: paste the file into the SQL
-  editor and run it. Already applied: 0001 to 0007.
+  editor and run it. Already applied: 0001 to 0008.
 - **Verify changes in the browser** before calling them done (see Testing).
 
 ## Commands
@@ -80,6 +80,12 @@ deployed yet.
 - **Removing a partner.** Only the host can, from the Lobby, the board's side panel
   or a My puzzles card (`remove_player` RPC), after a confirm dialog. A `kick` event
   sends the partner home with a note; the seat opens again for anyone.
+- **Starting a puzzle you already have going.** If any unfinished room of yours
+  uses the same picture (any piece count), Home lists them with Resume buttons
+  before making a new one.
+- **Your photos** are named on upload (unique per player, any case) and stored in
+  the `photos` table, so they follow the account. `usePuzzle()` in
+  `src/net/photos.ts` loads a photo's name for screens that show the title.
 - **Picture guide.** The faint art on the board is a room setting (`picture_guide`)
   that either player can toggle. The switch sits under the piece filters, not in
   Settings.
@@ -113,7 +119,8 @@ deployed yet.
 - Names are asked for once, in a small sheet, and can be edited in Settings.
 - Rotation: when the room turns it on, tap or click a piece to turn it 90°, or
   press R on a focused piece.
-- Players can upload their own photo; it is shrunk to 2400px (1400px in local mode).
+- Players can upload their own photo; it is shrunk to 2400px (1400px in local mode)
+  and must be named.
 - The Friends link was removed until there's a spec for it.
 - In the Lobby only the host starts; the guest sees "Waiting for … to start".
 - Share links use whatever host the app runs on.
