@@ -18,6 +18,12 @@ export function setName(name: string) {
   listeners.forEach((l) => l());
 }
 
+/** Forget the name on this device (on sign-out, or when another account signs in). */
+export function clearName() {
+  store().removeItem(KEY);
+  listeners.forEach((l) => l());
+}
+
 /** Called whenever the name changes. */
 export function onNameChange(fn: () => void) {
   listeners.add(fn);

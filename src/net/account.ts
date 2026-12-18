@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { User } from '@supabase/supabase-js';
 import { isLocalMode } from './mode';
 import { sb } from './supabase';
-import { getName, onNameChange, setName } from './identity';
+import { clearName, getName, onNameChange, setName } from './identity';
 
 /**
  * Signing in (spec §7: anonymous players can upgrade to a full account).
@@ -29,14 +29,12 @@ export function useAccount() {
     const auth = sb().auth;
     auth.getSession().then(({ data }) => {
       const account = toAccount(data.session?.user);
-      // On a new device, bring the name saved on the account.
-      if (account && !getName()) loadProfileName().then((n) => { if (n && !getName()) setName(n); });
+      if (account) claimName(data.session!.user.id, account);
       setState({ ready: true, account });
     });
     const { data } = auth.onAuthStateChange((_e, session) => {
       const account = toAccount(session?.user);
-      // A Google account brings a name; use its first word if the player hasn't picked one.
-      if (account?.name && !getName()) setName(account.name.split(' ')[0]);
+      if (account) claimName(session!.user.id, account);
       setState({ ready: true, account });
     });
     return () => data.subscription.unsubscribe();
@@ -98,8 +96,27 @@ export async function loadProfileName(): Promise<string | null> {
 // Any name change (name sheet, Settings, profile) is saved to the account.
 if (!isLocalMode) onNameChange(() => { const n = getName(); if (n) void saveProfileName(n); });
 
+/**
+ * The name on this device belongs to one account. When a different account signs in
+ * on a shared browser, the last player's name is dropped for the one saved on this
+ * account (or the first word of a Google name), so nobody joins a room as someone else.
+ */
+const OWNER = 'interlock:name-owner';
+function claimName(userId: string, account: Account) {
+  const fresh = localStorage.getItem(OWNER) !== userId;
+  if (fresh) { localStorage.setItem(OWNER, userId); clearName(); }
+  if (getName()) return;
+  loadProfileName().then((n) => {
+    if (getName()) return;
+    if (n) setName(n);
+    else if (account.name) setName(account.name.split(' ')[0]);
+  });
+}
+
 export async function signOut() {
   await sb().auth.signOut();
+  clearName();
+  localStorage.removeItem(OWNER);
   // Start over as a fresh guest.
   window.location.assign('/');
 }
