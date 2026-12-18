@@ -309,22 +309,29 @@ function PlayRoom({ code }: { code: string }) {
   // The last piece's save may still be on its way (or have failed), so wait for this
   // player's saves, check the answer, and if the database still sees a loose piece,
   // save the whole finished table and ask again.
+  // 'saving' until the database agrees; the finish screen opens only after that,
+  // since it sends anyone back to the board while the room isn't finished.
+  const [finishState, setFinishState] = useState<'saving' | 'saved' | 'failed'>('saving');
+  const finishSaved = finishState === 'saved' || room?.status === 'finished';
+  const saveFinish = async () => {
+    if (!room || !store) return;
+    setFinishState('saving');
+    await Promise.allSettled([...pendingSaves.current]);
+    for (let attempt = 0; attempt < 5 && mounted.current; attempt++) {
+      try {
+        if (attempt > 0) await backend.savePieces(room.id, store.records());
+        const res = await backend.finish(room.id, streak.current.best);
+        if (res.status === 'finished') { setFinishState('saved'); return; }
+      } catch { /* try again */ }
+      await new Promise((ok) => setTimeout(ok, 1000 * (attempt + 1)));
+    }
+    if (mounted.current) setFinishState('failed');
+  };
   useEffect(() => {
     if (!complete || !room || !store || finishedSent.current) return;
     finishedSent.current = true;
     feedback.finish();
-    (async () => {
-      await Promise.allSettled([...pendingSaves.current]);
-      for (let attempt = 0; attempt < 5 && mounted.current; attempt++) {
-        try {
-          if (attempt > 0) await backend.savePieces(room.id, store.records());
-          const res = await backend.finish(room.id, streak.current.best);
-          if (res.status === 'finished') return;
-        } catch { /* try again */ }
-        await new Promise((ok) => setTimeout(ok, 1000 * (attempt + 1)));
-      }
-      if (mounted.current) toast.show("Couldn't save the finish. Check your connection and reload.");
-    })();
+    saveFinish();
   }, [complete, room?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A partner who vanished mid-drag (closed the tab, lost signal) must not leave their
@@ -728,7 +735,16 @@ function PlayRoom({ code }: { code: string }) {
             <h2 className="finish-title">
               {!r.partner && store?.pieces.every((p) => !p.placedBy || p.placedBy === r.me) ? 'You finished it' : 'You finished it together'}
             </h2>
-            <Button onClick={() => navigate(`/r/${code}/finish`)}>See the finish</Button>
+            {finishSaved ? (
+              <Button onClick={() => navigate(`/r/${code}/finish`)}>See the finish</Button>
+            ) : finishState === 'failed' ? (
+              <>
+                <p className="muted" role="alert">Couldn't save the finish. Check your connection.</p>
+                <Button onClick={saveFinish}>Try again</Button>
+              </>
+            ) : (
+              <Button disabled aria-live="polite">Saving the finish…</Button>
+            )}
             <button type="button" className="finish-stay" onClick={() => setFinishedSeen(true)}>Stay on the table</button>
           </Card>
         </div>
