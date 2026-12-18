@@ -19,7 +19,8 @@ The design and behaviour follow the **Paper Table spec** at
 - **`.env` is never committed.** It holds the Supabase URL and publishable key.
 - **Database changes go in a new file** in `supabase/migrations/` (`0004_…`). The
   user's Supabase project has to be updated by hand: paste the file into the SQL
-  editor and run it. Already applied: 0001 to 0011.
+  editor and run it. Already applied: 0001 to 0011. Not yet applied: 0012 (photo delete); until it
+  runs, Your photos fails to load on Supabase.
 - **Verify changes in the browser** before calling them done (see Testing).
 
 ## Commands
@@ -100,6 +101,12 @@ deployed yet.
   The photo bucket is private (0011): only the owner and players in a room using
   a photo can read it, and the app downloads it as the signed-in player
   (`setUploadFetcher` in `supabase.ts`; show pictures with `<ArtImg>`).
+  A trash button on your photo cards deletes one (0012, `delete_photo`), but not
+  while an unfinished room uses it. Finished rooms keep the name and show
+  "Photo deleted"; their finish screen hides rematch, share and replay.
+- **First visit.** With no puzzle in progress, Home shows a live mini-board
+  (`src/ui/MiniBoard.tsx`) of today's puzzle where the Continue card would be,
+  still under reduced motion, with Try today's puzzle (48 pieces).
 - **Rematch.** The first player to ask creates the room and records it on the
   finished room (`rematch_code`, `claim_rematch`, 0010), so both always land in
   the same one. Finishing alone says You finished it and offers Play this one again.
@@ -167,8 +174,8 @@ deployed yet.
 - **Review fixes (Dec 18).** An outside review's bugs are fixed (wrong-slot win,
   rematch split, landscape, save size, crop, portrait shapes, sync edge cases,
   public photos). Not taken up: letting signed-out visitors browse first (the
-  user kept sign-in first), merging Create a room with the Home gallery, a puzzle
-  preview for first-time visitors, and a delete button for photos.
+  user kept sign-in first) and merging Create a room with the Home gallery. Photo
+  delete and the first-visit preview were added after.
 - **Not yet tested:** a full accessibility pass, a real two-account rematch and
   photo upload on Supabase, share image on Supabase, and reduced motion on screen.
 - **Test data.** Rooms EWQJR4, 73GYEX, DRCCA3 and TATNHD and the photo "Beach day"
