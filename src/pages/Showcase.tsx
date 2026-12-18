@@ -25,7 +25,7 @@ const TYPE = [
   ['H2', 'var(--fs-h2)', 'var(--font-head)', 600, 'Pick a puzzle'],
   ['H3', 'var(--fs-h3)', 'var(--font-head)', 500, 'Playing now'],
   ['Body', 'var(--fs-body)', 'var(--font-body)', 400, 'Make a room, send the link, and you both see every piece move.'],
-  ['Small', 'var(--fs-small)', 'var(--font-body)', 400, 'Grey was done before today. Colors show who placed what.'],
+  ['Small', 'var(--fs-small)', 'var(--font-body)', 400, 'Grey was placed before this session. Colors show who placed what since.'],
 ] as const;
 
 const COUNTS = [

@@ -703,7 +703,7 @@ function PlayRoom({ code }: { code: string }) {
               <Label as="h2">Progress</Label>
               <p className="panel-count"><strong>{done}</strong> of {total}</p>
               {progress}
-              <p className="muted">Grey was done before today. Colors show who placed what.</p>
+              <p className="muted">Grey was placed before this session. Colors show who placed what since.</p>
             </section>
             <section>
               <Label as="h2">Show pieces</Label>
