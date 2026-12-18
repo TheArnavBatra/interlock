@@ -105,15 +105,27 @@ function LobbyReady({ code, r, settingsOpen, setSettingsOpen, onStarted }: {
 
   // Option changes still on their way to the database; Start waits for them.
   const pendingOptions = useRef(new Set<Promise<unknown>>());
+  // Set when one failed while Start was waiting, so Start stops instead of using it.
+  const optionFailed = useRef(false);
   const change = (patch: Partial<Pick<RoomInfo, 'cols' | 'rows' | 'rotation' | 'edgesFirst'>>) => {
     const next = { ...room, ...patch };
     next.count = next.cols * next.rows;
     r.setRoom(next);
+    const before = Object.fromEntries(Object.keys(patch).map((k) => [k, room[k as keyof typeof patch]]));
     const p: Promise<unknown> = backend.updateRoom(room, patch)
-      .catch(() => setStartError("Couldn't save that setting. Check your connection."))
+      .catch(() => {
+        // Show what the database still has, so Start can't use a setting that didn't save.
+        const back = { ...roomRef.current, ...before };
+        back.count = back.cols * back.rows;
+        r.setRoom(back);
+        optionFailed.current = true;
+        setStartError("Couldn't save that setting, so it's back to what it was. Check your connection.");
+      })
       .finally(() => pendingOptions.current.delete(p));
     pendingOptions.current.add(p);
   };
+  const roomRef = useRef(room);
+  roomRef.current = room;
 
   const [copyFailed, setCopyFailed] = useState(false);
   const copyLink = async () => {
@@ -135,7 +147,9 @@ function LobbyReady({ code, r, settingsOpen, setSettingsOpen, onStarted }: {
     setStarting(true);
     setStartError(null);
     try {
+      optionFailed.current = false;
       await Promise.allSettled([...pendingOptions.current]);
+      if (optionFailed.current) { setStarting(false); return; } // the error says why; settings are back
       await startNow();
       // Open the board now; the partner moves over on the 'start' event or the room update.
       onStarted();
@@ -150,7 +164,9 @@ function LobbyReady({ code, r, settingsOpen, setSettingsOpen, onStarted }: {
     // pieces stay close to square.
     const grid = orientGrid(room.cols, room.rows, art.width / art.height);
     const shaped = { ...room, ...grid };
-    if (grid.cols !== room.cols) { await backend.updateRoom(room, grid); r.setRoom(shaped); }
+    // Save the exact settings the pieces are laid out for, so a reload cuts the same puzzle.
+    await backend.updateRoom(room, { ...grid, rotation: room.rotation, edgesFirst: room.edgesFirst });
+    if (grid.cols !== room.cols) r.setRoom(shaped);
     await backend.startRoom(shaped, freshRecords(art, shaped));
     r.send({ type: 'start' });
   };
