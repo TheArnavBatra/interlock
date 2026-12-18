@@ -122,7 +122,7 @@ export interface Backend {
   rename(roomId: string, name: string): Promise<void>;
   loadPieces(roomId: string): Promise<PieceRecord[]>;
   savePieces(roomId: string, records: PieceRecord[]): Promise<void>;
-  /** False when the partner holds it (spec §7 claim RPC). */
+  /** False when the partner holds it (spec §7 claim RPC). Rejects if the server couldn't be reached. */
   claim(roomId: string, idx: number): Promise<boolean>;
   release(roomId: string, idx: number): Promise<void>;
   finish(roomId: string, bestStreak: number): Promise<RoomInfo>;

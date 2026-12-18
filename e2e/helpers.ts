@@ -60,14 +60,20 @@ export async function expectPlaced(page: Page, done: number, total: number) {
   await expect(progress(page)).toHaveAttribute('aria-valuetext', `${done} of ${total} pieces placed`);
 }
 
-/** Place one loose piece with the keyboard (focus it, press Enter). Returns its index. */
-export async function placeOne(page: Page) {
+/** Press Enter on the first loose piece, without waiting for it to stay placed. Returns its index. */
+export async function pressEnterOnPiece(page: Page) {
   const piece = loosePieces(page).first();
   const idx = await piece.getAttribute('data-idx');
   await piece.focus();
   await page.keyboard.press('Enter');
-  await expect(page.locator(`g.piece[data-idx="${idx}"]`)).toHaveCount(0);
   return Number(idx);
+}
+
+/** Place one loose piece with the keyboard (focus it, press Enter). Returns its index. */
+export async function placeOne(page: Page) {
+  const idx = await pressEnterOnPiece(page);
+  await expect(page.locator(`g.piece[data-idx="${idx}"]`)).toHaveCount(0);
+  return idx;
 }
 
 /** Middle of a piece on screen. */

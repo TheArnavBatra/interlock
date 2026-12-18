@@ -22,6 +22,7 @@ import type { RoomEvent } from '../net/types';
 import './play.css';
 import { usePuzzle } from '../net/photos';
 import { GuideCard } from '../board/GuideCard';
+import { dropRecords, settleClaim } from './moves';
 
 const GUIDE_OPTIONS: { value: GuideMode; label: string }[] = [
   { value: 'board', label: 'Board' },
@@ -317,6 +318,8 @@ function PlayRoom({ code }: { code: string }) {
     if (!room || !store) return;
     setFinishState('saving');
     await Promise.allSettled([...pendingSaves.current]);
+    // A last move that was refused or never confirmed is undone, so the table isn't done after all.
+    if (!store.isComplete()) { finishedSent.current = false; return; }
     for (let attempt = 0; attempt < 5 && mounted.current; attempt++) {
       try {
         if (attempt > 0) await backend.savePieces(room.id, store.records());
@@ -394,7 +397,7 @@ function PlayRoom({ code }: { code: string }) {
       setHolding(false);
       r.send({ type: 'release', group });
       toast.show(`${partnerName} is holding that piece`);
-    });
+    }, () => { /* unresolved: the drop asks again (whenClaimed) */ });
     return true;
   };
 
@@ -404,15 +407,20 @@ function PlayRoom({ code }: { code: string }) {
    * once the piece is ours; if the partner had it, the table goes back to what's saved.
    */
   const claimRef = useRef<Promise<boolean> | null>(null);
-  const whenClaimed = async (group: number, then: () => void) => {
+  const whenClaimed = (group: number, then: () => void) => {
     const claim = claimRef.current;
     claimRef.current = null;
-    if (!claim || (await claim)) { then(); return; }
-    r.send({ type: 'release', group });
-    toast.show(`${partnerName} is holding that piece`);
-    if (!room) return;
-    const saved = await backend.loadPieces(room.id).catch(() => null);
-    if (saved && storeRef.current) storeRef.current.apply(saved);
+    // The finish waits for this too, so a move that isn't confirmed can't finish the puzzle.
+    const p = (async () => {
+      const outcome = await settleClaim(claim, () => (room ? backend.claim(room.id, group) : Promise.resolve(true)));
+      if (outcome === 'won') { then(); return; }
+      r.send({ type: 'release', group });
+      toast.show(outcome === 'lost' ? `${partnerName} is holding that piece` : "Couldn't reach the server, so that piece went back.");
+      if (!room) return;
+      const saved = await backend.loadPieces(room.id).catch(() => null);
+      if (saved && storeRef.current) storeRef.current.apply(saved);
+    })().finally(() => pendingSaves.current.delete(p));
+    pendingSaves.current.add(p);
   };
 
   const save = (records: PieceRecord[]) => {
@@ -423,12 +431,12 @@ function PlayRoom({ code }: { code: string }) {
     pendingSaves.current.add(p);
   };
 
-  const share = (group: number, idx: number[], snapped: boolean) => {
+  /** Show the partner `send` and save only `saved` (the pieces that changed). */
+  const share = (group: number, send: number[], saved: number[], snapped: boolean) => {
     if (!store || !room) return;
-    const records = idx.map((i) => store.record(i));
     sendDrag.cancel(); // a late drag message would arrive after the drop
-    r.send({ type: 'drop', group, records, snapped });
-    save(records);
+    r.send({ type: 'drop', group, records: send.map((i) => store.record(i)), snapped });
+    if (saved.length) save(saved.map((i) => store.record(i)));
   };
 
   const onDrop = (res: DropResult) => {
@@ -443,9 +451,8 @@ function PlayRoom({ code }: { code: string }) {
       streak.current.now = 0;
     }
     whenClaimed(grabbed ?? res.group, () => {
-      // Send every member so the partner sees the group land as one, even unchanged pieces.
-      const members = store!.members(res.group).map((p) => p.idx);
-      share(res.group, [...new Set([...members, ...res.changed])], res.snapped);
+      const { send, save: changed } = dropRecords(store!, res);
+      share(res.group, send, changed, res.snapped);
       if (grabbed != null && room) backend.release(room.id, grabbed);
     });
   };
@@ -455,7 +462,7 @@ function PlayRoom({ code }: { code: string }) {
     heldRef.current = null;
     setHolding(false);
     whenClaimed(grabbed ?? store!.pieces[idx[0]]?.group ?? -1, () => {
-      if (idx.length) share(store!.pieces[idx[0]].group, idx, false);
+      if (idx.length) share(store!.pieces[idx[0]].group, idx, idx, false);
       if (grabbed != null && room) backend.release(room.id, grabbed);
     });
   };

@@ -147,7 +147,7 @@ export const supabaseBackend: Backend = {
 
   async claim(roomId, idx) {
     const { data, error } = await sb().rpc('claim_piece', { p_room: roomId, p_idx: idx });
-    if (error) return true; // never block play on a network hiccup; the partner's grab broadcast still guards
+    if (error) throw new Error('claim_failed'); // unresolved: the board asks again, then undoes the move
     return Array.isArray(data) && data.length > 0;
   },
 

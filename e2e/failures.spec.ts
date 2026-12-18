@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { hostRoom, joinRoom, loosePieces, placeOne, quietTable } from './helpers';
+import { hostRoom, joinRoom, loosePieces, placeOne, pressEnterOnPiece, quietTable } from './helpers';
 
 /** Make one backend call fail inside the page until `heal(page)`. */
 async function breakCall(page: Page, name: string) {
@@ -65,4 +65,47 @@ test('a partner who leaves mid-game shows as away, and the game carries on', asy
   for (let i = 0; i < 3; i++) await placeOne(tess);
   await expect(tess.getByRole('progressbar', { name: 'Pieces placed' }).first()).toHaveAttribute('aria-valuetext', '4 of 48 pieces placed');
   expect(code).toMatch(/^[A-Z0-9]{6}$/);
+});
+
+test("a move whose claim can't reach the server goes back, and can't finish the puzzle", async ({ context }) => {
+  test.setTimeout(120_000);
+  await quietTable(context);
+  const page = await context.newPage();
+  await hostRoom(page);
+  await page.getByRole('button', { name: 'Start anyway' }).click();
+  await loosePieces(page).first().waitFor();
+  for (let i = 0; i < 47; i++) await placeOne(page);
+  const bar = page.getByRole('progressbar', { name: 'Pieces placed' }).first();
+  await expect(bar).toHaveAttribute('aria-valuetext', '47 of 48 pieces placed');
+  await breakCall(page, 'claim');
+  const last = await pressEnterOnPiece(page); // the last piece, by keyboard
+  await expect(page.getByText("Couldn't reach the server, so that piece went back.")).toBeVisible();
+  await expect(bar).toHaveAttribute('aria-valuetext', '47 of 48 pieces placed');
+  await expect(page.locator(`g.piece[data-idx="${last}"]`)).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'See the finish' })).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole('progressbar', { name: 'Pieces placed' }).first()).toHaveAttribute('aria-valuetext', '47 of 48 pieces placed');
+  await placeOne(page);
+  await page.getByRole('button', { name: 'See the finish' }).click();
+  await expect(page.getByText('Finished', { exact: true })).toBeVisible();
+});
+
+test('a piece the partner claimed first goes back on the keyboard path too', async ({ context }) => {
+  await quietTable(context);
+  const tess = await context.newPage();
+  const sam = await context.newPage();
+  const code = await hostRoom(tess);
+  await joinRoom(sam, code);
+  await tess.getByRole('button', { name: 'Start puzzle' }).click();
+  await loosePieces(sam).first().waitFor();
+  await tess.evaluate(async () => {
+    const path = '/src/net/index.ts';
+    const { backend } = await import(/* @vite-ignore */ path);
+    backend.claim = () => Promise.resolve(false);
+  });
+  const idx = await pressEnterOnPiece(tess);
+  await expect(tess.getByText('Sam is holding that piece')).toBeVisible();
+  await expect(tess.locator(`g.piece[data-idx="${idx}"]`)).toHaveCount(1);
+  await expect(sam.getByRole('progressbar', { name: 'Pieces placed' }).first()).toHaveAttribute('aria-valuetext', '0 of 48 pieces placed');
+  await expect(tess.getByRole('progressbar', { name: 'Pieces placed' }).first()).toHaveAttribute('aria-valuetext', '0 of 48 pieces placed');
 });
