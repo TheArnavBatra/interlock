@@ -458,3 +458,87 @@ describe('Solo and Duo seats', () => {
     await expect(as(NIA, () => b.joinRoom(room.code, 'Nia'))).rejects.toThrow('room_full');
   });
 });
+
+describe('the Daily (local mode mirrors migration 0015)', () => {
+  const at = (iso: string) => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(iso)); };
+  const placedBy = (who: (string | null)[]): PieceRecord[] =>
+    who.map((by, idx) => ({ idx, x: 0.5, y: 0.5, rot: 0, group: idx, placed: by != null, placedBy: by, placedAt: by ? 1000 + idx : null }));
+  const all = (who: string, n = 24) => Array<string | null>(n).fill(who);
+  const solve = async (who: string, room: RoomInfo, by: (string | null)[], hints = 0) => {
+    await as(who, () => b.startRoom(room, placedBy(by)));
+    return as(who, () => b.finish(room.id, 0, hints));
+  };
+
+  it("starts today's fixed room, and resumes it on a second start", async () => {
+    at('2027-01-10T08:00:00Z');
+    const { edition } = await b.dailyToday();
+    const room = await as(TESS, () => b.startDaily(false, 'Tess'));
+    expect(room).toMatchObject({ puzzleId: `daily:${edition}`, cols: 6, rows: 4, rotation: false, capacity: 1, dailyEdition: edition, guide: 'off' });
+    expect((await as(TESS, () => b.startDaily(true, 'Tess'))).id).toBe(room.id);
+    expect((await as(SAM, () => b.startDaily(false, 'Sam'))).seed).toBe(room.seed);
+    await expect(as(SAM, () => b.joinRoom(room.code, 'Sam'))).rejects.toThrow('room_private');
+  });
+
+  it('credits a solo finish once, keeping the hint count', async () => {
+    at('2027-01-11T08:00:00Z');
+    const room = await as(TESS, () => b.startDaily(false, 'Tess'));
+    await solve(TESS, room, all(TESS), 3);
+    await as(TESS, () => b.finish(room.id, 0, 0));
+    expect(await as(TESS, () => b.myDaily())).toMatchObject([{ edition: room.dailyEdition, mode: 'solo', placed: 24, hints: 3, roomId: room.id }]);
+  });
+
+  it('credits both players together, and a helper only once', async () => {
+    at('2027-01-12T08:00:00Z');
+    const own = await as(SAM, () => b.startDaily(false, 'Sam'));
+    await solve(SAM, own, all(SAM));
+    const room = await as(TESS, () => b.startDaily(true, 'Tess'));
+    await as(SAM, () => b.joinRoom(room.code, 'Sam'));
+    await solve(TESS, room, [...all(TESS, 5), ...all(SAM, 19)]);
+    expect(await as(TESS, () => b.myDaily())).toMatchObject([{ mode: 'together', placed: 5 }]);
+    expect(await as(SAM, () => b.myDaily())).toMatchObject([{ roomId: own.id, mode: 'solo', placed: 24 }]);
+  });
+
+  it('counts a finish after midnight as practice', async () => {
+    at('2027-01-13T23:59:00Z');
+    const room = await as(TESS, () => b.startDaily(false, 'Tess'));
+    await as(TESS, () => b.startRoom(room, placedBy(all(TESS))));
+    at('2027-01-14T00:00:01Z');
+    expect((await as(TESS, () => b.finish(room.id, 0))).status).toBe('finished');
+    expect(await as(TESS, () => b.myDaily())).toEqual([]);
+  });
+
+  it("doesn't credit an unfinished Daily or a regular game", async () => {
+    at('2027-01-15T08:00:00Z');
+    const { edition } = await b.dailyToday();
+    const room = await as(TESS, () => b.startDaily(false, 'Tess'));
+    await solve(TESS, room, [...all(TESS, 23), null]);
+    const practice = await as(TESS, () => b.createRoom({ ...opts, puzzleId: `daily:${edition - 1}`, cols: 6, rows: 4 }, 'Tess'));
+    await solve(TESS, practice, all(TESS));
+    expect(await as(TESS, () => b.myDaily())).toEqual([]);
+  });
+
+  it("refuses a Daily picture before its day, and changes to a Daily room's picture", async () => {
+    at('2027-01-16T08:00:00Z');
+    const { edition } = await b.dailyToday();
+    await expect(as(TESS, () => b.createRoom({ ...opts, puzzleId: `daily:${edition + 1}` }, 'Tess'))).rejects.toThrow('daily_not_out');
+    const room = await as(TESS, () => b.startDaily(true, 'Tess'));
+    await expect(as(TESS, () => b.updateRoom(room, { puzzleId: 'harbour-dusk' }))).rejects.toThrow('daily_fixed');
+    await expect(as(TESS, () => b.updateRoom(room, { cols: 8 }))).rejects.toThrow('daily_fixed');
+    await as(TESS, () => b.updateRoom(room, { cols: 6, rows: 4, rotation: false, edgesFirst: true })); // the Lobby's Start
+  });
+
+  it('keeps results when the room is deleted, and starts a new room after', async () => {
+    at('2027-01-17T08:00:00Z');
+    const room = await as(TESS, () => b.startDaily(false, 'Tess'));
+    await solve(TESS, room, all(TESS));
+    await as(TESS, () => b.deleteRoom(room.id));
+    expect(await as(TESS, () => b.myDaily())).toMatchObject([{ roomId: null, placed: 24 }]);
+    expect((await as(TESS, () => b.startDaily(false, 'Tess'))).id).not.toBe(room.id);
+  });
+
+  it('lists Daily rooms with their edition', async () => {
+    at('2027-01-18T08:00:00Z');
+    const room = await as(NIA, () => b.startDaily(false, 'Nia'));
+    expect((await as(NIA, () => b.myRooms()))[0]).toMatchObject({ roomId: room.id, dailyEdition: room.dailyEdition, total: 24 });
+  });
+});

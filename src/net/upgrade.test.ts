@@ -40,6 +40,13 @@ describe('upgrading from the live database', () => {
     expect((await as(db, SAM, `select count(*)::int as n from pieces where room_id = $1 and placed`, [old.id]))[0].n).toBe(2);
     expect((await as(db, SAM, `select * from join_room($1, 'Sam')`, [old.code]))[0].id).toBe(old.id);
     await expect(as(db, NIA, `select join_room($1, 'Nia')`, [old.code])).rejects.toThrow('room_full');
-    expect((await as(db, TESS, `select capacity, partner_name from my_rooms() where room_id = $1`, [old.id]))[0]).toEqual({ capacity: 2, partner_name: 'Sam' });
+    expect((await as(db, TESS, `select capacity, partner_name, daily_edition from my_rooms() where room_id = $1`, [old.id]))[0])
+      .toEqual({ capacity: 2, partner_name: 'Sam', daily_edition: null });
+    // The old game still saves its settings and finishes as before (0015 guards rooms and replaced finish_room).
+    await as(db, TESS, `update rooms set edges_first = true where id = $1`, [old.id]);
+    await as(db, TESS, `update pieces set placed = true, placed_by = $2 where room_id = $1`, [old.id, SAM]);
+    const [done] = await as(db, SAM, `select * from finish_room($1, 2)`, [old.id]);
+    expect(done.status).toBe('finished');
+    expect((await as(db, SAM, `select count(*)::int as n from daily_results`))[0].n).toBe(0);
   }, 60_000);
 });

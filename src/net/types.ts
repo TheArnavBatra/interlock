@@ -31,6 +31,27 @@ export interface RoomInfo {
   rematchCode: string | null;
   /** Seats, not how many are here now. Rooms from before Solo existed are Duo. */
   capacity: Capacity;
+  /** A Daily room: the edition it was started for. Its picture and grid can't change. */
+  dailyEdition: number | null;
+}
+
+/** Today's Daily by the server's clock (times in ms since 1970). */
+export interface DailyToday {
+  edition: number;
+  serverNow: number;
+  resetAt: number;
+}
+
+/** A Daily result: one per player per edition, earned by finishing that day. */
+export interface DailyResult {
+  edition: number;
+  roomId: string | null;
+  mode: 'solo' | 'together';
+  /** Pieces this player placed. */
+  placed: number;
+  seconds: number;
+  hints: number;
+  finishedAt: string;
 }
 
 export interface PlayerRow {
@@ -111,6 +132,7 @@ export interface MyRoom {
   lastPlayed: string;
   finishedAt: string | null;
   capacity: Capacity;
+  dailyEdition: number | null;
 }
 
 export interface Backend {
@@ -134,7 +156,21 @@ export interface Backend {
   /** False when the partner holds it (spec §7 claim RPC). Rejects if the server couldn't be reached. */
   claim(roomId: string, idx: number): Promise<boolean>;
   release(roomId: string, idx: number): Promise<void>;
-  finish(roomId: string, bestStreak: number): Promise<RoomInfo>;
+  /**
+   * Marks the room finished once every piece is placed. In a Daily room finished the
+   * same day, every member who placed a piece and has no result for that edition
+   * earns one; `hints` is the caller's hint count.
+   */
+  finish(roomId: string, bestStreak: number, hints?: number): Promise<RoomInfo>;
+  /** Today's edition and the next reset, by the server's clock. */
+  dailyToday(): Promise<DailyToday>;
+  /**
+   * Today's Daily room: the one you started today if there is one (whatever
+   * `together` says), else a new one, private or with a seat for a friend.
+   */
+  startDaily(together: boolean, name: string): Promise<RoomInfo>;
+  /** Your Daily results, any edition. */
+  myDaily(): Promise<DailyResult[]>;
   /** Records `code` as this finished room's rematch unless one is set; returns the one that stands. */
   claimRematch(roomId: string, code: string): Promise<string>;
   recentRoom(): Promise<RecentRoom | null>;

@@ -84,3 +84,6 @@ export function shareText(opts: { edition: number; placed: number; together: boo
   const run = opts.streak > 1 ? ` · ${opts.streak} days in a row` : '';
   return `Interlock Daily #${opts.edition} · ${opts.placed}/24 · ${opts.together ? 'Together' : 'Solo'}${run}\n${opts.url}`;
 }
+
+/** The room seed for an edition's Daily room: the same cut and start for everyone. Matches daily_room_seed() in SQL. */
+export const dailyRoomSeed = (edition: number) => (Math.imul(edition, 2654435761) ^ 0x5eed) | 0;

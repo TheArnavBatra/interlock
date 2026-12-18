@@ -1,7 +1,8 @@
 import type { PieceRecord } from '../engine/store';
 import { generateCode, normalizeCode } from '../lib/code';
 import { LOCAL_UPLOAD } from '../engine/art';
-import type { Backend, MyRoom, PlayerRow, Presence, RecentRoom, RoomChannel, RoomEvent, RoomInfo } from './types';
+import type { Backend, Capacity, DailyResult, MyRoom, PlayerRow, Presence, RecentRoom, RoomChannel, RoomEvent, RoomInfo } from './types';
+import { DAILY_GRID, dailyId, dailyRoomSeed, editionAt, editionEnd, editionOfId } from '../lib/daily';
 
 /**
  * Local mode: no server. Rooms and pieces live in localStorage, and tabs of this
@@ -20,6 +21,10 @@ type Msg =
 const ROOMS = 'interlock:local:rooms';
 const MINE = 'interlock:local:mine';
 const PHOTOS = 'interlock:local:photos';
+/** Daily results and each player's Daily room per edition (mirrors daily_results and daily_attempts). */
+const DAILY = 'interlock:local:daily';
+const ATTEMPTS = 'interlock:local:daily-attempts';
+type StoredResult = DailyResult & { userId: string };
 type StoredPhoto = { puzzleId: string; owner: string; name: string; at: number; deleted?: boolean };
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 const piecesKey = (id: string) => `interlock:local:pieces:${id}`;
@@ -34,7 +39,10 @@ const write = (key: string, v: unknown) => localStorage.setItem(key, JSON.string
 /** Rooms saved before Solo existed have no seat count: they are Duo. */
 const rooms = () => {
   const all = read<Record<string, StoredRoom>>(ROOMS, {});
-  for (const r of Object.values(all)) r.capacity = r.capacity === 1 ? 1 : 2;
+  for (const r of Object.values(all)) {
+    r.capacity = r.capacity === 1 ? 1 : 2;
+    r.dailyEdition ??= null;
+  }
   return all;
 };
 const saveStored = (r: StoredRoom) => { const all = rooms(); all[r.id] = r; write(ROOMS, all); };
@@ -60,6 +68,40 @@ function locked<T>(fn: () => Promise<T>): Promise<T> {
   return locks ? (locks.request('interlock:local', fn) as Promise<T>) : fn();
 }
 
+/** A practice room may use an earlier Daily picture, never one that isn't out yet. */
+function checkDailyPicture(puzzleId: string) {
+  const e = editionOfId(puzzleId);
+  if (puzzleId.startsWith('daily:') && (!e || e > editionAt(new Date()))) throw new Error('daily_not_out');
+}
+
+function newRoom(o: {
+  puzzleId: string; cols: number; rows: number; rotation: boolean; edgesFirst: boolean; capacity: Capacity;
+  name: string; seed?: number; dailyEdition?: number | null;
+}): StoredRoom {
+  const uid = myId();
+  return {
+    id: crypto.randomUUID(),
+    code: generateCode(),
+    puzzleId: o.puzzleId,
+    count: o.cols * o.rows,
+    cols: o.cols,
+    rows: o.rows,
+    rotation: o.rotation,
+    edgesFirst: o.edgesFirst,
+    guide: o.dailyEdition ? 'off' : 'board',
+    seed: o.seed ?? Math.floor(Math.random() * 2 ** 31),
+    hostId: uid,
+    status: 'lobby',
+    startedAt: null,
+    finishedAt: null,
+    lastPieceBy: null,
+    rematchCode: null,
+    capacity: o.capacity === 1 ? 1 : 2,
+    dailyEdition: o.dailyEdition ?? null,
+    players: [{ userId: uid, name: o.name, color: 'me', placedCount: 0, bestStreak: 0 }],
+  };
+}
+
 function myId(): string {
   let id = sessionStorage.getItem('interlock:local:uid');
   if (!id) {
@@ -69,33 +111,38 @@ function myId(): string {
   return id;
 }
 
+/** Mirrors finish_room's Daily credit (migration 0015). */
+function creditDaily(r: StoredRoom, pieces: PieceRecord[], hints: number) {
+  const e = r.dailyEdition;
+  if (!e || !r.finishedAt || editionAt(new Date(r.finishedAt)) !== e) return;
+  if (pieces.length !== 24 || pieces.some((p, i) => !p || p.idx !== i || !p.placed)) return;
+  const all = read<StoredResult[]>(DAILY, []);
+  const placers = new Set(pieces.map((p) => p.placedBy).filter(Boolean));
+  const seconds = Math.max(0, Math.round((Date.parse(r.finishedAt) - Date.parse(r.startedAt ?? r.finishedAt)) / 1000));
+  for (const p of r.players) {
+    if (p.placedCount < 1) continue;
+    const mine = p.userId === myId() ? Math.min(Math.max(Math.round(hints) || 0, 0), 999) : 0;
+    const had = all.find((d) => d.userId === p.userId && d.edition === e);
+    if (had) {
+      if (had.roomId === r.id) had.hints = Math.max(had.hints, mine);
+      continue;
+    }
+    all.push({
+      userId: p.userId, edition: e, roomId: r.id, mode: placers.size > 1 ? 'together' : 'solo',
+      placed: p.placedCount, seconds, hints: mine, finishedAt: r.finishedAt,
+    });
+  }
+  write(DAILY, all);
+}
+
 const raw: Backend = {
   mode: 'local',
 
   async userId() { return myId(); },
 
   async createRoom(opts, name) {
-    const uid = myId();
-    const room: StoredRoom = {
-      id: crypto.randomUUID(),
-      code: generateCode(),
-      puzzleId: opts.puzzleId,
-      count: opts.cols * opts.rows,
-      cols: opts.cols,
-      rows: opts.rows,
-      rotation: opts.rotation,
-      edgesFirst: opts.edgesFirst,
-      guide: 'board',
-      seed: Math.floor(Math.random() * 2 ** 31),
-      hostId: uid,
-      status: 'lobby',
-      startedAt: null,
-      finishedAt: null,
-      lastPieceBy: null,
-      rematchCode: null,
-      capacity: opts.capacity === 1 ? 1 : 2,
-      players: [{ userId: uid, name, color: 'me', placedCount: 0, bestStreak: 0 }],
-    };
+    checkDailyPicture(opts.puzzleId);
+    const room = newRoom({ ...opts, name });
     saveStored(room);
     remember(room.code);
     return strip(room);
@@ -120,6 +167,10 @@ const raw: Backend = {
   async updateRoom(room, patch) {
     const r = rooms()[room.id];
     if (!r || r.hostId !== myId()) return;
+    if (r.dailyEdition && (['puzzleId', 'cols', 'rows', 'rotation'] as const).some((k) => patch[k] != null && patch[k] !== r[k])) {
+      throw new Error('daily_fixed');
+    }
+    if (patch.puzzleId != null && patch.puzzleId !== r.puzzleId) checkDailyPicture(patch.puzzleId);
     Object.assign(r, patch);
     r.count = r.cols * r.rows;
     saveStored(r);
@@ -189,7 +240,7 @@ const raw: Backend = {
     if (held[idx]?.by === myId()) { delete held[idx]; write(heldKey(roomId), held); }
   },
 
-  async finish(roomId, bestStreak) {
+  async finish(roomId, bestStreak, hints = 0) {
     const r = rooms()[roomId];
     const pieces = read<PieceRecord[]>(piecesKey(roomId), []);
     const me = r.players.find((p) => p.userId === myId());
@@ -199,11 +250,47 @@ const raw: Backend = {
       r.status = 'finished';
       r.finishedAt ??= new Date().toISOString();
       r.lastPieceBy ??= [...pieces].sort((a, b) => (b.placedAt ?? 0) - (a.placedAt ?? 0))[0]?.placedBy ?? null;
+      creditDaily(r, pieces, hints);
     }
     saveStored(r);
     post(r.id, { kind: 'players', players: r.players });
     post(r.id, { kind: 'room', room: strip(r) });
     return strip(r);
+  },
+
+  async dailyToday() {
+    const now = new Date();
+    const edition = editionAt(now);
+    return { edition, serverNow: now.getTime(), resetAt: editionEnd(edition).getTime() };
+  },
+
+  async startDaily(together, name) {
+    const uid = myId();
+    const edition = editionAt(new Date());
+    if (edition < 1) throw new Error('daily_not_out');
+    const attempts = read<Record<string, string>>(ATTEMPTS, {});
+    const key = `${uid}:${edition}`;
+    const existing = attempts[key] ? rooms()[attempts[key]] : undefined;
+    if (existing) {
+      remember(existing.code);
+      return strip(existing);
+    }
+    const room = newRoom({
+      puzzleId: dailyId(edition), ...DAILY_GRID, rotation: false, edgesFirst: true,
+      capacity: together ? 2 : 1, name, seed: dailyRoomSeed(edition), dailyEdition: edition,
+    });
+    saveStored(room);
+    write(ATTEMPTS, { ...attempts, [key]: room.id });
+    remember(room.code);
+    return strip(room);
+  },
+
+  async myDaily() {
+    const me = myId();
+    return read<StoredResult[]>(DAILY, [])
+      .filter((d) => d.userId === me)
+      .map(({ userId: _u, ...d }) => d)
+      .sort((a, b) => a.edition - b.edition);
   },
 
   async recentRoom(): Promise<RecentRoom | null> {
@@ -246,6 +333,7 @@ const raw: Backend = {
         lastPlayed: times.sort().pop() ?? new Date().toISOString(),
         finishedAt: r.finishedAt,
         capacity: r.capacity,
+        dailyEdition: r.dailyEdition,
       }];
     });
   },
@@ -268,6 +356,8 @@ const raw: Backend = {
     write(ROOMS, all);
     localStorage.removeItem(piecesKey(roomId));
     localStorage.removeItem(heldKey(roomId));
+    // Daily results outlive the room (on delete set null).
+    write(DAILY, read<StoredResult[]>(DAILY, []).map((d) => (d.roomId === roomId ? { ...d, roomId: null } : d)));
   },
 
   async leaveRoom(roomId) {
@@ -381,7 +471,7 @@ const raw: Backend = {
 type Fn = (...args: unknown[]) => Promise<unknown>;
 const WRITES = [
   'createRoom', 'joinRoom', 'updateRoom', 'claimRematch', 'setGuide', 'startRoom', 'rename', 'savePieces',
-  'claim', 'release', 'finish', 'removePlayer', 'deleteRoom', 'leaveRoom', 'uploadPhoto', 'deletePhoto',
+  'claim', 'release', 'finish', 'removePlayer', 'deleteRoom', 'leaveRoom', 'uploadPhoto', 'deletePhoto', 'startDaily',
 ] as const;
 
 export const localBackend: Backend = {

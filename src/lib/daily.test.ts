@@ -48,6 +48,11 @@ describe('the Daily clock', () => {
     expect(resetPhrase(7 * 3_600_000 + 12 * 60_000 + 59_000)).toBe('7 h 12 min'); // rounds down
   });
 
+  it('matches the database: migration 0015 uses the same launch date', () => {
+    const sql = readFileSync('supabase/migrations/0015_daily.sql', 'utf8');
+    expect(sql).toContain(`date '${DAILY_LAUNCH}'`);
+  });
+
   it('recomputes on refocus: a tab left open past midnight sees the new edition', () => {
     const before = at('2027-01-05T23:59:30Z'), after = at('2027-01-06T00:00:30Z');
     expect(editionAt(after)).toBe(editionAt(before) + 1);

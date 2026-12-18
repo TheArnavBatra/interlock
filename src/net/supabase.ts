@@ -30,6 +30,7 @@ interface RoomRow {
   status: RoomInfo['status']; started_at: string | null; finished_at: string | null; last_piece_by: string | null;
   rematch_code?: string | null;
   capacity?: number;
+  daily_edition?: number | null;
 }
 interface PieceRow {
   idx: number; x: number; y: number; rot: number; group_id: number | null;
@@ -42,6 +43,7 @@ const toRoom = (r: RoomRow): RoomInfo => ({
   rotation: r.rotation, edgesFirst: r.edges_first, guide: r.guide_mode ?? (r.picture_guide === false ? 'off' : 'board'), seed: r.seed, hostId: r.host_id, status: r.status,
   startedAt: r.started_at, finishedAt: r.finished_at, lastPieceBy: r.last_piece_by, rematchCode: r.rematch_code ?? null,
   capacity: r.capacity === 1 ? 1 : 2,
+  dailyEdition: r.daily_edition ?? null,
 });
 const toRecord = (p: PieceRow): PieceRecord => ({
   idx: p.idx, x: p.x, y: p.y, rot: p.rot, group: p.group_id ?? p.idx, placed: p.placed, placedBy: p.placed_by,
@@ -53,7 +55,7 @@ const toPlayer = (p: PlayerDbRow): PlayerRow => ({
 
 function fail(error: { message: string } | null): never | void {
   if (!error) return;
-  for (const code of ['room_not_found', 'room_full', 'room_private', 'not_signed_in', 'photo_not_available']) {
+  for (const code of ['room_not_found', 'room_full', 'room_private', 'not_signed_in', 'photo_not_available', 'daily_fixed', 'daily_not_out']) {
     if (error.message.includes(code)) throw new Error(code);
   }
   throw new Error(error.message);
@@ -157,7 +159,28 @@ export const supabaseBackend: Backend = {
     await sb().rpc('release_piece', { p_room: roomId, p_idx: idx });
   },
 
-  finish: (roomId, bestStreak) => rpcRoom('finish_room', { p_room: roomId, p_best_streak: bestStreak }),
+  finish: (roomId, bestStreak, hints = 0) => rpcRoom('finish_room', { p_room: roomId, p_best_streak: bestStreak, p_hints: hints }),
+
+  async dailyToday() {
+    await ensureUser();
+    const { data, error } = await sb().rpc('daily_today');
+    fail(error);
+    const row = (data as { edition: number; server_now: string; reset_at: string }[])[0];
+    return { edition: row.edition, serverNow: Date.parse(row.server_now), resetAt: Date.parse(row.reset_at) };
+  },
+
+  startDaily: (together, name) => rpcRoom('start_daily', { p_together: together, p_name: name }),
+
+  async myDaily() {
+    const uid = await ensureUser();
+    const { data, error } = await sb().from('daily_results').select('*').eq('user_id', uid).order('edition');
+    fail(error);
+    return ((data ?? []) as {
+      edition: number; room_id: string | null; mode: 'solo' | 'together'; placed: number; seconds: number; hints: number; finished_at: string;
+    }[]).map((r) => ({
+      edition: r.edition, roomId: r.room_id, mode: r.mode, placed: r.placed, seconds: r.seconds, hints: r.hints, finishedAt: r.finished_at,
+    }));
+  },
 
   async recentRoom() {
     const uid = await ensureUser().catch(() => null);
@@ -189,7 +212,7 @@ export const supabaseBackend: Backend = {
     fail(error);
     return ((data ?? []) as {
       room_id: string; partner_id: string | null; code: string; puzzle_id: string; status: RoomInfo['status']; total: number; done: number;
-      is_host: boolean; partner_name: string | null; last_played: string; finished_at: string | null; capacity?: number;
+      is_host: boolean; partner_name: string | null; last_played: string; finished_at: string | null; capacity?: number; daily_edition?: number | null;
     }[]).map((r) => ({
       roomId: r.room_id,
       partnerId: r.partner_id,
@@ -203,6 +226,7 @@ export const supabaseBackend: Backend = {
       lastPlayed: r.last_played,
       finishedAt: r.finished_at,
       capacity: r.capacity === 1 ? 1 as const : 2 as const,
+      dailyEdition: r.daily_edition ?? null,
     }));
   },
 
