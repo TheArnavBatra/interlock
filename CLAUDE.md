@@ -92,8 +92,8 @@ deployed yet.
 - **Your photos** are cropped (`src/ui/Cropper.tsx`, free shape, at most 2:1) and named on upload (unique per player, any case) and stored in
   the `photos` table, so they follow the account. `usePuzzle()` in
   `src/net/photos.ts` loads a photo's name for screens that show the title.
-- **Moving the view.** Drag empty table or scroll to pan, pinch or ctrl+scroll to
-  zoom. The view can't leave the table, and a "Back to the board" button shows
+- **Moving the view.** Drag empty table or scroll to pan; pinch with two fingers
+  or ctrl+scroll to zoom. The view can't leave the table, and a "Back to the board" button shows
   once you've moved it.
 - **Picture guide.** A room setting (`guide_mode`: board, side or off) that either
   player can change, from the Board / Side / Off control under the piece filters
@@ -147,7 +147,7 @@ deployed yet.
   (brand verification with a home page + privacy policy, plus Google's sign-in
   button on the domain), and the Vercel address. Leave sign-in as is until then.
 - **Vercel deploy.** Ask the user before deploying.
-- **Phones.** Pinch-to-zoom isn't built; drag empty table to pan.
+- **Phones.** Tested at 375px in local mode (Dec 18): every screen, two players, drag, snap, spread, rotate, pinch zoom, guide card, finish and replay. On the phone board there's no Invite button or Remove partner (the spec's phone header has neither).
 - **Not yet tested:** a full accessibility pass, photo upload / rematch / share
   image on Supabase, and reduced motion on screen.
 - **Test data.** Rooms EWQJR4, 73GYEX, DRCCA3 and TATNHD and the photo "Beach day"
