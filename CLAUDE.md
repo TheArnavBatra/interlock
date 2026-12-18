@@ -119,6 +119,11 @@ deployed yet.
   are built. Still to do: a history of solved puzzles, and password reset once
   there's a domain for email. Test account `interlock-test@example.com` exists in
   Supabase from testing.
+- **Before launch: a domain.** The user will buy one when ready to launch, not before.
+  It's needed for: sending email from Interlock (SMTP, e.g. Resend; then password
+  reset), Google showing "Interlock" instead of `fcyqvgvpxqpatznhhfna.supabase.co`
+  (brand verification with a home page + privacy policy, plus Google's sign-in
+  button on the domain), and the Vercel address. Leave sign-in as is until then.
 - **Vercel deploy.** Ask the user before deploying.
 - **Phones.** Pinch-to-zoom isn't built; drag empty table to pan.
 - **Not yet tested:** a full accessibility pass, photo upload / rematch / share
