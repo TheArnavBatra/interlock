@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { cutPuzzle } from './cut';
 import { makeLayout } from './layout';
 import { PuzzleStore } from './store';
+import { orientGrid } from './build';
 import { fullCrop } from '../ui/Cropper';
 
 /** A store with every piece loose, in a row below the board. */
@@ -58,6 +59,37 @@ describe('saving', () => {
     expect(s.isComplete()).toBe(true);
     // One row per piece, plus a little for groups that merged.
     expect(rows).toBeLessThan(s.pieces.length * 3);
+  });
+});
+
+describe('piece shapes', () => {
+  /** How far a piece's outline reaches past its cell, at most. */
+  function reach(d: string, cw: number, ch: number) {
+    const n = d.match(/-?\d+(\.\d+)?/g)!.map(Number);
+    let out = 0;
+    for (let i = 0; i < n.length; i += 2) {
+      const [x, y] = [n[i], n[i + 1]];
+      out = Math.max(out, -x, x - cw, -y, y - ch);
+    }
+    return out;
+  }
+
+  it.each([
+    ['tall photo, wide grid', 12, 10],
+    ['tall photo, turned grid', 10, 12],
+  ])('tabs stay shallow enough not to cross: %s', (_, cols, rows) => {
+    const cut = cutPuzzle(800, (800 * 1920) / 1080, cols, rows, 123);
+    const short = Math.min(cut.cw, cut.ch);
+    for (const p of cut.pieces) {
+      // Two tabs meeting inside a piece from opposite sides each reach under half of it.
+      expect(reach(p.d, cut.cw, cut.ch)).toBeLessThan(short * 0.45);
+    }
+  });
+
+  it('turns the grid to match the picture', () => {
+    expect(orientGrid(12, 10, 1080 / 1920)).toEqual({ cols: 10, rows: 12 });
+    expect(orientGrid(12, 10, 4 / 3)).toEqual({ cols: 12, rows: 10 });
+    expect(orientGrid(10, 12, 4 / 3)).toEqual({ cols: 12, rows: 10 });
   });
 });
 

@@ -81,6 +81,11 @@ export function cutPuzzle(boardW: number, boardH: number, cols: number, rows: nu
   const ch = boardH / rows;
   const rng = mulberry32(seed);
   const sign = () => (rng() < 0.5 ? 1 : -1);
+  // Tabs are sized from the cell's shorter side and centred on each edge. Sized
+  // from a long edge instead, two tabs reaching into a narrow piece from opposite
+  // sides can cross (tall photos with a wide grid).
+  const t = Math.min(cw, ch);
+  const along = (u: number, len: number) => (u <= 0 || u >= 1 ? u : 0.5 + ((u - 0.5) * t) / len);
 
   // h[r][c]: edge on y = r*ch (between rows r-1 and r), traced left → right.
   const h: Edge[][] = [];
@@ -88,7 +93,7 @@ export function cutPuzzle(boardW: number, boardH: number, cols: number, rows: nu
     h[r] = [];
     for (let c = 0; c < cols; c++) {
       const s = sign();
-      h[r][c] = mapEdge((u, v) => [c * cw + u * cw, r * ch + s * v * cw]);
+      h[r][c] = mapEdge((u, v) => [c * cw + along(u, cw) * cw, r * ch + s * v * t]);
     }
   }
   // v[r][c]: edge on x = c*cw (between cols c-1 and c), traced top → bottom.
@@ -97,7 +102,7 @@ export function cutPuzzle(boardW: number, boardH: number, cols: number, rows: nu
     v[r] = [];
     for (let c = 1; c < cols; c++) {
       const s = sign();
-      v[r][c] = mapEdge((u, w) => [c * cw + s * w * ch, r * ch + u * ch]);
+      v[r][c] = mapEdge((u, w) => [c * cw + s * w * t, r * ch + along(u, ch) * ch]);
     }
   }
 

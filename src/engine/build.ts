@@ -17,3 +17,9 @@ export function freshRecords(art: Art, room: RoomShape) {
   const { cut, layout } = buildPuzzle(art, room);
   return PuzzleStore.fresh(layout, pile(cut, layout, { seed: room.seed, rotate: room.rotation }));
 }
+
+/** Columns and rows turned to match the picture: more columns for wide, more rows for tall. */
+export function orientGrid(cols: number, rows: number, aspect: number) {
+  const wide = Math.max(cols, rows), narrow = Math.min(cols, rows);
+  return aspect < 1 ? { cols: narrow, rows: wide } : { cols: wide, rows: narrow };
+}

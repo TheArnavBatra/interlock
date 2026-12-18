@@ -7,6 +7,7 @@ import { SettingsDialog } from '../ui/SettingsDialog';
 import { NameSheet } from '../ui/NameSheet';
 import { RemovePartner } from '../ui/RemovePartner';
 import { artUrl, loadArt } from '../engine/art';
+import { orientGrid } from '../engine/build';
 import { freshRecords } from '../engine/build';
 import { formatCode, isValidCode, normalizeCode, spokenCode } from '../lib/code';
 import { PIECE_OPTIONS, pieceOption, type PieceCount } from '../data/library';
@@ -125,7 +126,12 @@ function LobbyReady({ code, r, settingsOpen, setSettingsOpen }: {
   const start = async () => {
     setStarting(true);
     const art = await loadArt(room.puzzleId);
-    await backend.startRoom(room, freshRecords(art, room));
+    // The grid follows the picture: a tall photo gets more rows than columns, so
+    // pieces stay close to square.
+    const grid = orientGrid(room.cols, room.rows, art.width / art.height);
+    const shaped = { ...room, ...grid };
+    if (grid.cols !== room.cols) { await backend.updateRoom(room, grid); r.setRoom(shaped); }
+    await backend.startRoom(shaped, freshRecords(art, shaped));
     r.send({ type: 'start' });
   };
 
