@@ -23,3 +23,14 @@
 .mine-bar span { display: block; height: 100%; border-radius: inherit; background: var(--me); }
 .mine-empty { max-width: 480px; display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-3); padding: var(--s-8); }
 .mine-note { color: var(--ink-2); }
+.mine-art-wrap { position: relative; }
+.mine-trash {
+  position: absolute; top: var(--s-2); right: var(--s-2);
+  display: grid; place-items: center; width: 40px; height: 40px; padding: 0;
+  border: 0; border-radius: var(--r-pill);
+  background: rgba(250, 246, 238, .92); color: var(--ink-2);
+  box-shadow: 0 1px 3px rgba(43, 38, 34, .18);
+  cursor: pointer;
+}
+.mine-trash:hover { color: var(--accent); background: var(--surface); }
+.mine-trash svg { width: 20px; height: 20px; }

@@ -53,7 +53,11 @@ export type RoomEvent =
   | { type: 'start' }
   | { type: 'rematch'; code: string }
   /** The host removed a player. `by` is the host's name, `title` the puzzle's. */
-  | { type: 'kick'; userId: string; by: string; title: string };
+  | { type: 'kick'; userId: string; by: string; title: string }
+  /** The host deleted the room. */
+  | { type: 'deleted'; by: string; title: string }
+  /** The partner left the room by choice. */
+  | { type: 'left'; userId: string };
 
 export interface RoomHandlers {
   onPresence(list: Presence[]): void;
@@ -118,6 +122,10 @@ export interface Backend {
   myRooms(): Promise<MyRoom[]>;
   /** Host only: take the partner out of the room. Their seat opens again. */
   removePlayer(roomId: string, userId: string): Promise<void>;
+  /** Host only: delete the room for both players. */
+  deleteRoom(roomId: string): Promise<void>;
+  /** Partner only: leave the room. The host keeps it. */
+  leaveRoom(roomId: string): Promise<void>;
   /** Send one event to a room you aren't connected to (My puzzles uses it for 'kick'). */
   notify(roomId: string, ev: RoomEvent): Promise<void>;
   /** Store a (downscaled) photo and return its puzzle id, "upload:<url>". */

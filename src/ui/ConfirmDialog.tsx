@@ -3,12 +3,13 @@ import { Button } from './components';
 import './name-sheet.css';
 
 /** A yes/no question before something that can't be taken back. Same shell as the name sheet. */
-export function ConfirmDialog({ open, title, body, confirm, busy, onConfirm, onCancel }: {
+export function ConfirmDialog({ open, title, body, confirm, busy, busyText = 'Removing…', onConfirm, onCancel }: {
   open: boolean;
   title: string;
   body: string;
   confirm: string;
   busy?: boolean;
+  busyText?: string;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
@@ -32,7 +33,7 @@ export function ConfirmDialog({ open, title, body, confirm, busy, onConfirm, onC
         <p id={`${id}-b`} className="muted">{body}</p>
         <div className="name-actions">
           <Button type="button" variant="secondary" onClick={onCancel} disabled={busy} autoFocus>Cancel</Button>
-          <Button type="button" onClick={onConfirm} disabled={busy}>{busy ? 'Removing…' : confirm}</Button>
+          <Button type="button" onClick={onConfirm} disabled={busy}>{busy ? busyText : confirm}</Button>
         </div>
       </div>
     </dialog>

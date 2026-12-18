@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { Icon } from '../ui/Icon';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { useNavigate } from 'react-router-dom';
 import { Avatar, Button, Card } from '../ui/components';
 import { TopNav } from '../ui/TopNav';
@@ -27,6 +29,9 @@ export function MyPuzzles() {
   const removed = (roomId: string) =>
     setRooms((rs) => rs?.map((x) => (x.roomId === roomId ? { ...x, partnerId: null, partnerName: null } : x)) ?? rs);
 
+  // Deleted (host) or left (partner): it's no longer yours.
+  const gone = (roomId: string) => setRooms((rs) => rs?.filter((x) => x.roomId !== roomId) ?? rs);
+
   const open = rooms?.filter((r) => r.status !== 'finished') ?? [];
   const done = rooms?.filter((r) => r.status === 'finished') ?? [];
 
@@ -53,7 +58,13 @@ export function MyPuzzles() {
             <ul className="mine-grid" role="list">
               {open.map((r) => (
                 <li key={r.code}>
-                  <RoomCard room={r} action="Continue" onOpen={() => navigate(`/r/${r.code}`)} onRemoved={() => removed(r.roomId)} />
+                  <RoomCard
+                    room={r}
+                    action="Continue"
+                    onOpen={() => navigate(`/r/${r.code}`)}
+                    onRemoved={() => removed(r.roomId)}
+                    onGone={() => gone(r.roomId)}
+                  />
                 </li>
               ))}
             </ul>
@@ -78,13 +89,23 @@ export function MyPuzzles() {
   );
 }
 
-function RoomCard({ room, action, onOpen, onRemoved }: { room: MyRoom; action: string; onOpen: () => void; onRemoved: () => void }) {
+function RoomCard({ room, action, onOpen, onRemoved, onGone }: {
+  room: MyRoom;
+  action: string;
+  onOpen: () => void;
+  onRemoved: () => void;
+  /** Set on in-progress cards: shows the trash button. */
+  onGone?: () => void;
+}) {
   const puzzle = puzzleById(room.puzzleId);
   const finished = room.status === 'finished';
   const pct = room.total ? Math.round((room.done / room.total) * 100) : 0;
   return (
     <Card className="mine-card">
-      <img className="mine-art" src={artUrl(puzzle.id)} alt="" />
+      <div className="mine-art-wrap">
+        <img className="mine-art" src={artUrl(puzzle.id)} alt="" />
+        {onGone && <RemovePuzzle room={room} title={puzzle.title} onGone={onGone} />}
+      </div>
       <div className="mine-body">
         <h3 className="mine-name">{puzzle.title}</h3>
         <span className="mine-partner">
@@ -137,5 +158,77 @@ function RoomCard({ room, action, onOpen, onRemoved }: { room: MyRoom; action: s
         </div>
       </div>
     </Card>
+  );
+}
+
+/** Trash button on an in-progress card. The host deletes the room for both; the partner leaves it. */
+function RemovePuzzle({ room, title, onGone }: { room: MyRoom; title: string; onGone: () => void }) {
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const host = room.isHost;
+  const partner = room.partnerName;
+
+  const copy = host
+    ? {
+        title: 'Delete this puzzle?',
+        body: partner
+          ? `${title} and its progress will be gone for you and ${partner}. The room code will stop working.`
+          : `${title} and its progress will be gone. The room code will stop working.`,
+        confirm: 'Delete puzzle',
+        busyText: 'Deleting…',
+      }
+    : {
+        title: 'Leave this puzzle?',
+        body: `It leaves your list. ${partner ?? 'The host'} keeps the puzzle and its progress, and you can join again with the room code.`,
+        confirm: 'Leave puzzle',
+        busyText: 'Leaving…',
+      };
+
+  const confirm = async () => {
+    setBusy(true);
+    setFailed(false);
+    try {
+      if (host) {
+        // Tell a partner who is in the room before it disappears.
+        if (room.partnerId) {
+          await backend.notify(room.roomId, { type: 'deleted', by: getName() || 'The host', title }).catch(() => {});
+        }
+        await backend.deleteRoom(room.roomId);
+      } else {
+        await backend.leaveRoom(room.roomId);
+        const me = await backend.userId();
+        await backend.notify(room.roomId, { type: 'left', userId: me }).catch(() => {});
+      }
+      setAsking(false);
+      onGone();
+    } catch {
+      setFailed(true);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        className="mine-trash"
+        onClick={() => setAsking(true)}
+        aria-label={host ? `Delete ${title}` : `Leave ${title}`}
+        title={host ? 'Delete puzzle' : 'Leave puzzle'}
+      >
+        <Icon name="trash" />
+      </button>
+      <ConfirmDialog
+        open={asking}
+        title={copy.title}
+        body={failed ? `Couldn't ${host ? 'delete' : 'leave'} it. Check your connection and try again.` : copy.body}
+        confirm={copy.confirm}
+        busy={busy}
+        busyText={copy.busyText}
+        onConfirm={confirm}
+        onCancel={() => { setAsking(false); setFailed(false); }}
+      />
+    </>
   );
 }

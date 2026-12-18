@@ -185,6 +185,14 @@ export const supabaseBackend: Backend = {
     fail((await sb().rpc('remove_player', { p_room: roomId, p_user: userId })).error);
   },
 
+  async deleteRoom(roomId) {
+    fail((await sb().rpc('delete_room', { p_room: roomId })).error);
+  },
+
+  async leaveRoom(roomId) {
+    fail((await sb().rpc('leave_room', { p_room: roomId })).error);
+  },
+
   async notify(roomId, ev) {
     const uid = await ensureUser();
     const ch = sb().channel(`room:${roomId}`, { config: { broadcast: { self: false } } });

@@ -60,6 +60,14 @@ export function useRoom(code: string, listeners: RoomListeners = {}) {
               }
               return;
             }
+            if (ev.type === 'deleted') {
+              navigate('/', { replace: true, state: { notice: `${ev.by} deleted ${ev.title}.` } });
+              return;
+            }
+            if (ev.type === 'left') {
+              setPlayers((ps) => ps.filter((p) => p.userId !== ev.userId));
+              return;
+            }
             live.current.onEvent?.(ev, from);
           },
           onPieces: (recs) => live.current.onPieces?.(recs),

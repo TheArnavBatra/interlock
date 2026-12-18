@@ -230,6 +230,24 @@ export const localBackend: Backend = {
     post(roomId, { kind: 'players', players: r.players });
   },
 
+  async deleteRoom(roomId) {
+    const all = rooms();
+    if (all[roomId]?.hostId !== myId()) throw new Error('not_host');
+    delete all[roomId];
+    write(ROOMS, all);
+    localStorage.removeItem(piecesKey(roomId));
+    localStorage.removeItem(heldKey(roomId));
+  },
+
+  async leaveRoom(roomId) {
+    const r = rooms()[roomId];
+    if (!r) return;
+    if (r.hostId === myId()) throw new Error('host_cannot_leave');
+    r.players = r.players.filter((p) => p.userId !== myId());
+    saveStored(r);
+    post(roomId, { kind: 'players', players: r.players });
+  },
+
   async notify(roomId, ev) {
     post(roomId, { kind: 'event', from: myId(), ev });
   },
