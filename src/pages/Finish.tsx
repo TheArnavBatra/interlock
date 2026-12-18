@@ -88,6 +88,8 @@ function FinishRoom({ code }: { code: string }) {
   const count = (uid?: string) => (uid ? pieces.filter((p) => p.placedBy === uid).length || r.players.find((p) => p.userId === uid)?.placedCount || 0 : 0);
   const myCount = count(me?.userId);
   const theirCount = count(partner?.userId);
+  // Nobody else joined or placed a piece: no "together", and Rematch becomes Play again.
+  const solo = !partner && !pieces.some((p) => p.placedBy && p.placedBy !== r.me);
   const total = room?.count ?? 0;
   const bestStreak = Math.max(0, ...r.players.map((p) => p.bestStreak));
   const lastBy = room?.lastPieceBy === r.me ? 'You' : room?.lastPieceBy ? partner?.name ?? 'Your partner' : null;
@@ -125,7 +127,7 @@ function FinishRoom({ code }: { code: string }) {
     if (!blob) return;
     const file = new File([blob], `${puzzle.title}.jpg`, { type: 'image/jpeg' });
     if (navigator.canShare?.({ files: [file] })) {
-      try { await navigator.share({ files: [file], title: puzzle.title, text: 'We finished it together on Interlock.' }); } catch { /* closed */ }
+      try { await navigator.share({ files: [file], title: puzzle.title, text: solo ? 'I finished it on Interlock.' : 'We finished it together on Interlock.' }); } catch { /* closed */ }
       return;
     }
     const a = document.createElement('a');
@@ -178,7 +180,7 @@ function FinishRoom({ code }: { code: string }) {
         </div>
 
         <section className="finish-side" aria-labelledby="finish-title">
-          <Label>Finished together</Label>
+          <Label>{solo ? 'Finished' : 'Finished together'}</Label>
           <h1 id="finish-title" className="finish-heading">{puzzle.title}</h1>
           <p className="finish-lead">
             {lastBy ? `${lastBy} placed the last piece. ` : ''}The seams fade so you see the whole picture.
@@ -190,7 +192,7 @@ function FinishRoom({ code }: { code: string }) {
             <Card className="stat"><p className="stat-label">Best streak</p><p className="stat-value">{bestStreak} <span>snaps</span></p></Card>
           </div>
 
-          <Card className="who">
+          {!solo && <Card className="who">
             <Label as="h2">Who placed what</Label>
             <div className="who-bar" role="img" aria-label={`You placed ${myCount}, ${partner?.name ?? 'your partner'} placed ${theirCount}`}>
               <span className="seg-me" style={{ flex: myCount }} />
@@ -198,12 +200,12 @@ function FinishRoom({ code }: { code: string }) {
             </div>
             <p className="who-line"><i className="dot-me" />{line('You', myCount, me?.userId)}</p>
             {partner && <p className="who-line"><i className="dot-them" />{line(partner.name, theirCount, partner.userId)}</p>}
-          </Card>
+          </Card>}
 
           <div className="finish-actions">
             <Button onClick={() => navigate('/')}>Play another</Button>
             <Button variant="secondary" onClick={startRematch} disabled={rematchBusy}>
-              {rematch ? 'Join the rematch' : `Rematch with ${partner?.name ?? 'your partner'}`}
+              {rematch ? 'Join the rematch' : solo ? 'Play this one again' : `Rematch with ${partner?.name ?? 'your partner'}`}
             </Button>
             <Button variant="secondary" onClick={shareImage}><Icon name="share" />Share image</Button>
             <Button variant="secondary" onClick={() => setReplaying(true)} disabled={replaying || !pieces.some((p) => p.placedAt)}>

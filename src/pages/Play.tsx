@@ -725,7 +725,9 @@ function PlayRoom({ code }: { code: string }) {
         <div className="finish-overlay">
           <Card className="finish-card">
             <Label as="p">All pieces in</Label>
-            <h2 className="finish-title">You finished it together</h2>
+            <h2 className="finish-title">
+              {!r.partner && store?.pieces.every((p) => !p.placedBy || p.placedBy === r.me) ? 'You finished it' : 'You finished it together'}
+            </h2>
             <Button onClick={() => navigate(`/r/${code}/finish`)}>See the finish</Button>
             <button type="button" className="finish-stay" onClick={() => setFinishedSeen(true)}>Stay on the table</button>
           </Card>
