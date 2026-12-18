@@ -39,3 +39,16 @@
   .grid { grid-template-columns: 1fr; }
 }
 .library-intro.muted { max-width: 60ch; margin: 0 0 var(--s-6); }
+
+/* Your photos: a trash button over the picture's corner (a sibling of the card button). */
+.puzzle-item { position: relative; }
+.photo-trash {
+  position: absolute; top: var(--s-2); right: var(--s-2); z-index: 1;
+  display: grid; place-items: center; width: 40px; height: 40px; padding: 0;
+  border: 0; border-radius: var(--r-pill);
+  background: rgba(250, 246, 238, .92); color: var(--ink-2);
+  box-shadow: 0 1px 3px rgba(43, 38, 34, .18);
+  cursor: pointer;
+}
+.photo-trash:hover { color: var(--accent); background: var(--surface); }
+.photo-trash svg { width: 20px; height: 20px; }

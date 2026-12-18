@@ -5,7 +5,7 @@ import { Icon } from '../ui/Icon';
 import { TopNav } from '../ui/TopNav';
 import { SettingsDialog } from '../ui/SettingsDialog';
 import { NameSheet } from '../ui/NameSheet';
-import { cellColors, loadArt, type Art } from '../engine/art';
+import { cellColors, isArtGone, loadArt, type Art } from '../engine/art';
 import { buildPuzzle } from '../engine/build';
 import { inGroup } from '../engine/filters';
 import type { PieceRecord } from '../engine/store';
@@ -46,13 +46,15 @@ function FinishRoom({ code }: { code: string }) {
   const puzzle = usePuzzle(room?.puzzleId);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [art, setArt] = useState<Art | null>(null);
+  // The owner deleted the photo: the stats stay, the picture and anything needing it go.
+  const [artGone, setArtGone] = useState(false);
   const [pieces, setPieces] = useState<PieceRecord[]>([]);
   const [replaying, setReplaying] = useState(false);
 
   useEffect(() => {
     if (!room) return;
     if (room.status !== 'finished') { navigate(`/r/${code}/play`, { replace: true }); return; }
-    loadArt(room.puzzleId).then(setArt);
+    loadArt(room.puzzleId).then(setArt, (e) => setArtGone(isArtGone(e)));
     backend.loadPieces(room.id).then(setPieces);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [room?.id, room?.status]);
@@ -146,6 +148,7 @@ function FinishRoom({ code }: { code: string }) {
       <main className="finish">
         <div className="finish-art" style={{ aspectRatio: String(aspect) }}>
           <div className="finish-frame">
+          {artGone && <span className="art-gone"><Icon name="image" />Photo deleted</span>}
           {art && puzzleShape && (replaying ? (
             <Replay art={art} shape={puzzleShape} pieces={pieces} onDone={() => setReplaying(false)} />
           ) : (
@@ -162,7 +165,7 @@ function FinishRoom({ code }: { code: string }) {
             </>
           ))}
           </div>
-          {!reduce && (
+          {!reduce && !artGone && (
             <div className="confetti" aria-hidden="true">
               {Array.from({ length: 16 }, (_, i) => (
                 <i
@@ -183,7 +186,7 @@ function FinishRoom({ code }: { code: string }) {
           <Label>{solo ? 'Finished' : 'Finished together'}</Label>
           <h1 id="finish-title" className="finish-heading">{puzzle.title}</h1>
           <p className="finish-lead">
-            {lastBy ? `${lastBy} placed the last piece. ` : ''}The seams fade so you see the whole picture.
+            {lastBy ? `${lastBy} placed the last piece. ` : ''}{artGone ? '' : 'The seams fade so you see the whole picture.'}
           </p>
 
           <div className="stats">
@@ -204,14 +207,19 @@ function FinishRoom({ code }: { code: string }) {
 
           <div className="finish-actions">
             <Button onClick={() => navigate('/')}>Play another</Button>
-            <Button variant="secondary" onClick={startRematch} disabled={rematchBusy}>
-              {rematch ? 'Join the rematch' : solo ? 'Play this one again' : `Rematch with ${partner?.name ?? 'your partner'}`}
-            </Button>
-            <Button variant="secondary" onClick={shareImage}><Icon name="share" />Share image</Button>
-            <Button variant="secondary" onClick={() => setReplaying(true)} disabled={replaying || !pieces.some((p) => p.placedAt)}>
-              Watch the replay
-            </Button>
+            {(!artGone || rematch) && (
+              <Button variant="secondary" onClick={startRematch} disabled={rematchBusy}>
+                {rematch ? 'Join the rematch' : solo ? 'Play this one again' : `Rematch with ${partner?.name ?? 'your partner'}`}
+              </Button>
+            )}
+            {!artGone && <Button variant="secondary" onClick={shareImage}><Icon name="share" />Share image</Button>}
+            {!artGone && (
+              <Button variant="secondary" onClick={() => setReplaying(true)} disabled={replaying || !pieces.some((p) => p.placedAt)}>
+                Watch the replay
+              </Button>
+            )}
           </div>
+          {artGone && <p className="muted finish-gone">The photo for this puzzle was deleted, so it can't be played again.</p>}
         </section>
       </main>
       <ToastRegion message={toast.message} />

@@ -32,6 +32,13 @@ const PATHS = {
   close: <path d="M18 6L6 18M6 6l12 12" />,
   trash: <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" />,
   plus: <path d="M12 5v14M5 12h14" />,
+  image: (
+    <>
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="M3 16l5-5 4 4 3-3 6 6" />
+      <circle cx="15.5" cy="9.5" r="1.5" />
+    </>
+  ),
   minus: <path d="M5 12h14" />,
   share: (
     <>

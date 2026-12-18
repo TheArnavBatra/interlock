@@ -71,6 +71,8 @@ setUploadFetcher(async (stored) => {
   if (!path) return stored;
   await ensureUser();
   const { data, error } = await sb().storage.from('puzzle-images').download(decodeURIComponent(path));
+  // A missing file means the owner deleted the photo; anything else may be the connection.
+  if (error && /not.?found/i.test(error.message)) throw new Error('art_gone');
   if (error || !data) throw error ?? new Error('art_failed');
   return URL.createObjectURL(data);
 });
@@ -244,9 +246,19 @@ export const supabaseBackend: Backend = {
   async myPhotos() {
     const uid = await ensureUser();
     const { data, error } = await sb().from('photos').select('puzzle_id, name')
-      .eq('owner', uid).order('created_at', { ascending: false });
+      .eq('owner', uid).is('deleted_at', null).order('created_at', { ascending: false });
     fail(error);
     return (data ?? []).map((p) => ({ puzzleId: p.puzzle_id as string, name: p.name as string }));
+  },
+
+  async deletePhoto(puzzleId) {
+    const { data, error } = await sb().rpc('delete_photo', { p_puzzle: puzzleId });
+    fail(error);
+    const blocking = (data ?? []) as string[];
+    if (blocking.length) return blocking;
+    const path = puzzleId.split('/puzzle-images/')[1];
+    if (path) fail((await sb().storage.from('puzzle-images').remove([decodeURIComponent(path)])).error);
+    return [];
   },
 
   async photoNames(puzzleIds) {

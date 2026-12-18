@@ -20,7 +20,7 @@ type Msg =
 const ROOMS = 'interlock:local:rooms';
 const MINE = 'interlock:local:mine';
 const PHOTOS = 'interlock:local:photos';
-type StoredPhoto = { puzzleId: string; owner: string; name: string; at: number };
+type StoredPhoto = { puzzleId: string; owner: string; name: string; at: number; deleted?: boolean };
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 const piecesKey = (id: string) => `interlock:local:pieces:${id}`;
 const heldKey = (id: string) => `interlock:local:held:${id}`;
@@ -267,7 +267,7 @@ export const localBackend: Backend = {
 
   async uploadPhoto(photo, name) {
     const photos = read<StoredPhoto[]>(PHOTOS, []);
-    if (photos.some((p) => p.owner === myId() && sameName(p.name, name))) throw new Error('name_taken');
+    if (photos.some((p) => p.owner === myId() && !p.deleted && sameName(p.name, name))) throw new Error('name_taken');
     const url = await new Promise<string>((res, rej) => {
       const fr = new FileReader();
       fr.onload = () => res(fr.result as string);
@@ -287,8 +287,20 @@ export const localBackend: Backend = {
 
   async myPhotos() {
     return read<StoredPhoto[]>(PHOTOS, [])
-      .filter((p) => p.owner === myId())
+      .filter((p) => p.owner === myId() && !p.deleted)
       .map(({ puzzleId, name }) => ({ puzzleId, name }));
+  },
+
+  async deletePhoto(puzzleId) {
+    const photos = read<StoredPhoto[]>(PHOTOS, []);
+    if (!photos.some((p) => p.puzzleId === puzzleId && p.owner === myId())) throw new Error('not_yours');
+    const blocking = Object.values(rooms())
+      .filter((r) => r.puzzleId === puzzleId && r.status !== 'finished')
+      .map((r) => r.code);
+    if (blocking.length) return blocking;
+    write(PHOTOS, photos.map((p) => (p.puzzleId === puzzleId ? { ...p, deleted: true } : p)));
+    localStorage.removeItem(LOCAL_UPLOAD + puzzleId.slice('upload:local:'.length));
+    return [];
   },
 
   async photoNames(puzzleIds) {

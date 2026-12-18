@@ -1,6 +1,7 @@
-import { useEffect, useReducer } from 'react';
+import { useEffect, useReducer, useState } from 'react';
+import { Icon } from '../ui/Icon';
 import { backend } from './index';
-import { artUrl, artUrlAsync, isUpload } from '../engine/art';
+import { artUrl, artUrlAsync, isArtGone, isUpload } from '../engine/art';
 import { hasPhotoTitle, puzzleById, setPhotoTitle, type Puzzle } from '../data/library';
 
 const listeners = new Set<() => void>();
@@ -26,21 +27,32 @@ export function usePuzzle(id: string | null | undefined): Puzzle {
   return puzzleById(id);
 }
 
-/** The picture's address for an <img>: '' while a private photo is still loading. */
-export function useArtUrl(id: string | null | undefined): string {
+/**
+ * The picture's address for an <img>: '' while a private photo is still loading.
+ * `gone` is set once it's known the owner deleted the photo.
+ */
+export function useArtUrl(id: string | null | undefined): { src: string; gone: boolean } {
   const [, redraw] = useReducer((n: number) => n + 1, 0);
+  const [gone, setGone] = useState<string | null>(null);
   const now = id ? artUrl(id) : '';
   useEffect(() => {
     if (!id || now) return;
     let live = true;
-    artUrlAsync(id).then(() => { if (live) redraw(); }).catch(() => {});
+    artUrlAsync(id)
+      .then(() => { if (live) redraw(); })
+      .catch((e) => { if (live && isArtGone(e)) setGone(id); });
     return () => { live = false; };
   }, [id, now]);
-  return now;
+  return { src: now, gone: !!id && gone === id };
 }
 
-/** A puzzle's picture; stays empty (keeping its box) until a private photo has loaded. */
+/**
+ * A puzzle's picture; stays empty (keeping its box) until a private photo has
+ * loaded, and shows "Photo deleted" in its place if the owner deleted it.
+ */
 export function ArtImg({ id, ...rest }: { id: string } & Omit<React.ImgHTMLAttributes<HTMLImageElement>, 'src'>) {
-  const src = useArtUrl(id);
-  return src ? <img src={src} {...rest} /> : <span className={`${rest.className ?? ''} art-loading`} aria-hidden="true" />;
+  const { src, gone } = useArtUrl(id);
+  if (src) return <img src={src} {...rest} />;
+  if (gone) return <span className={`${rest.className ?? ''} art-gone`}><Icon name="image" />Photo deleted</span>;
+  return <span className={`${rest.className ?? ''} art-loading`} aria-hidden="true" />;
 }

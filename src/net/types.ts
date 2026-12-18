@@ -144,8 +144,14 @@ export interface Backend {
    * Throws 'name_taken' if you already have a photo with that name.
    */
   uploadPhoto(photo: Blob, name: string): Promise<string>;
-  /** Your uploaded photos, newest first. */
+  /** Your uploaded photos, newest first (not the deleted ones). */
   myPhotos(): Promise<MyPhoto[]>;
+  /**
+   * Deletes one of your photos and its file. If puzzles that aren't finished use it,
+   * nothing changes and their room codes come back; otherwise the list is empty.
+   * Finished puzzles keep the name, without the picture.
+   */
+  deletePhoto(puzzleId: string): Promise<string[]>;
   /** Names of uploaded photos you can see (yours, or used in your rooms), by puzzle id. */
   photoNames(puzzleIds: string[]): Promise<Record<string, string>>;
   connect(room: RoomInfo, me: { userId: string; name: string }, h: RoomHandlers): RoomChannel;

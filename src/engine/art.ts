@@ -28,13 +28,17 @@ export function setUploadFetcher(fn: (storedUrl: string) => Promise<string>) { f
 const urls = new Map<string, Promise<string>>();
 const readyUrls = new Map<string, string>();
 
-/** A loadable address for the puzzle's picture. */
+/** True for the error a deleted photo gives ('art_gone'), so screens can say so. */
+export const isArtGone = (e: unknown) => e instanceof Error && e.message === 'art_gone';
+
+/** A loadable address for the puzzle's picture. Rejects with 'art_gone' if the photo was deleted. */
 export function artUrlAsync(puzzleId: string): Promise<string> {
   let p = urls.get(puzzleId);
   if (!p) {
     const stored = storedUrl(puzzleId);
     const remote = isUpload(puzzleId) && fetchUpload && /^https?:/.test(stored);
-    p = (remote ? fetchUpload!(stored) : Promise.resolve(stored)).then((u) => { readyUrls.set(puzzleId, u); return u; });
+    p = (!stored && isUpload(puzzleId) ? Promise.reject(new Error('art_gone'))
+      : remote ? fetchUpload!(stored) : Promise.resolve(stored)).then((u) => { readyUrls.set(puzzleId, u); return u; });
     p.catch(() => urls.delete(puzzleId));
     urls.set(puzzleId, p);
   }
