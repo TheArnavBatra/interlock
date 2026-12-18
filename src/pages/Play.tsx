@@ -53,13 +53,14 @@ function useIsPhone() {
 }
 
 /** Calls through at most every `ms` (spec §7: cursor and drag at about 20/s). */
+/** Calls at most every `ms`, sending the latest call late; `.cancel()` drops that late call. */
 function useThrottle<A extends unknown[]>(fn: (...a: A) => void, ms: number) {
   const last = useRef(0);
   const pending = useRef<A | null>(null);
   const timer = useRef<number | null>(null);
   const f = useRef(fn);
   f.current = fn;
-  return useCallback((...a: A) => {
+  const call = useCallback((...a: A) => {
     const now = performance.now();
     if (now - last.current >= ms) {
       last.current = now;
@@ -73,6 +74,13 @@ function useThrottle<A extends unknown[]>(fn: (...a: A) => void, ms: number) {
       }, ms - (now - last.current));
     }
   }, [ms]);
+  return useMemo(() => Object.assign(call, {
+    cancel: () => {
+      if (timer.current !== null) window.clearTimeout(timer.current);
+      timer.current = null;
+      pending.current = null;
+    },
+  }), [call]);
 }
 
 interface Loaded { art: Art; store: PuzzleStore; before: Set<number> }
@@ -152,7 +160,11 @@ function PlayRoom({ code }: { code: string }) {
     switch (ev.type) {
       case 'cursor': cursorRef.current = { x: ev.x * w, y: ev.y * h, at: performance.now() }; break;
       case 'grab': setRemote({ group: ev.group, dx: 0, dy: 0 }); break;
-      case 'drag': setRemote({ group: ev.group, dx: ev.dx * w, dy: ev.dy * h }); break;
+      case 'drag':
+        // A late position for a piece that's already in place must not pick it back up.
+        if (store.pieces[ev.group]?.placed) break;
+        setRemote({ group: ev.group, dx: ev.dx * w, dy: ev.dy * h });
+        break;
       case 'release': if (remoteRef.current?.group === ev.group) setRemote(null); break;
       case 'drop': {
         const rem = remoteRef.current;
@@ -326,6 +338,7 @@ function PlayRoom({ code }: { code: string }) {
   const share = (group: number, idx: number[], snapped: boolean) => {
     if (!store || !room) return;
     const records = idx.map((i) => store.record(i));
+    sendDrag.cancel(); // a late drag message would arrive after the drop
     r.send({ type: 'drop', group, records, snapped });
     backend.savePieces(room.id, records).catch(() => toast.show("Couldn't save that move. Check your connection."));
   };
@@ -526,7 +539,7 @@ function PlayRoom({ code }: { code: string }) {
               onDrag={sendDrag}
               onDrop={onDrop}
               onRotate={onRotate}
-              onRelease={(g) => r.send({ type: 'release', group: g })}
+              onRelease={(g) => { sendDrag.cancel(); r.send({ type: 'release', group: g }); }}
               onPointerTable={onPointerTable}
               onHoldTable={onHoldTable}
               onViewMoved={setViewMoved}
