@@ -1,0 +1,113 @@
+# Interlock Daily, Solo and Duo: plan
+
+Status: proposal, waiting on the open questions at the end. Nothing below is built yet.
+
+## What the checkout looks like today
+
+| Brief's assumption | What the code does |
+| --- | --- |
+| Today's Pick indexes 8 pictures by UTC day | True: `dailyPuzzle()` in `src/data/library.ts` picks `PUZZLES[day % 8]`. |
+| Daily is a library filter target | True: the nav's Daily goes to `/#daily`, which scrolls to the card with the "Today" pill. Home's first-visit mini-board and "Try today's puzzle" also show today's picture: two Today entry points that already compete. |
+| Unknown ids must not become today's image | **Not true today.** `puzzleById()` falls back to `dailyPuzzle()`, and `galleryImage()`/`galleryThumbUrl()` fall back to the first gallery picture. A saved room with an unknown id silently shows a different picture. |
+| Rooms hold two players | Hard-coded: `join_room` (0006) and `local.joinRoom` refuse a third. No capacity anywhere. |
+| Finish is authoritative | `finish_room` checks every piece is `placed`, but the "host changes settings" policy lets a host update any room column (status, puzzle, grid) directly, and members can write any piece row. Fine for casual play; not enough for Daily credit. |
+| Claims | **Bug:** `supabase.claim` returns `true` when the RPC fails ("never block play"), so a network error counts as a won claim. |
+| Save size | **Bug:** the engine reports only the smaller group, but `Play.share()` saves every member of the dropped group. A 500-piece in-order solve still sends about 125,000 rows. The earlier fix only measured the engine. |
+| Latest migration | 0013, applied. New work starts at 0014. No prerequisites beyond 0001–0013. |
+| Spec | The Paper Table spec only has a "Today" pill in the library and a two-player app. Daily as its own page, Solo, streaks and editions go beyond it. This brief approves them; the spec gets an addendum. |
+
+## How it will work
+
+### Daily editions
+
+- **Edition number.** `#1` is a fixed launch date in UTC (question 1). Edition = whole UTC days since then, plus one. Same everywhere because it comes from UTC, never the device's zone.
+- **The picture.** A new drawing module, `src/puzzle/daily-art.ts`, made the same way as the library (Canvas, seeded random numbers), but composed per day from parts:
+  - a **scene** (still life on a table, hillside village, harbour, garden bed, night street, kitchen shelf, rooftops, beach…),
+  - a **focal subject** placed by a composition rule (thirds, centred, diagonal, low horizon),
+  - a **background** and a **palette** from a curated set with enough contrast between areas.
+  - Each part list is versioned (`v1`). Edition N picks its parts from `mulberry32(hash(v1, N))`, with a rule that the same scene can't repeat within 7 days and the same palette within 3.
+- **Stable forever.** A published edition never changes: the generator is frozen per version, and `src/data/daily-calendar.ts` can pin any edition to exact parts or a hand-made drawing (curated overrides). New scenes go into `v2`, which applies only to editions after a chosen number. Past editions keep `v1`. A test locks a fingerprint of editions 1–60, so any accidental change fails the tests.
+- **Future days** need no maintenance: past the calendar, the generator's deterministic fallback runs.
+- **Clue.** Each scene has a few clue lines with a slot for the subject ("Something round is resting by the window."). Picked by the same seed. Never names the subject outright.
+- **Grid and start.** Always 6 × 4, rotation off, seed fixed per edition. Pieces start **scattered around the board, faces showing** (the same scatter for everyone), with no whole-picture intro. Guide off and locked until solved. The title is "Daily #42" until solved, then the picture's name.
+- **Contact sheet.** `npm run daily:sheet` writes `docs/daily-sheet.html` with editions 1–30 at card and phone size, for review.
+
+### Records and credit
+
+- **New table `daily_results`** (migration 0014): `user_id`, `edition`, `room_id` (nullable, kept if the room goes), `mode` (solo | together), `placed`, `seconds`, `finished_at`. Primary key `(user_id, edition)`. No client writes; only the finish function inserts.
+- **Rooms get** `capacity int not null default 2 check (capacity in (1,2))` and `daily_edition int null`. Existing rooms become Duo, non-Daily. A trigger makes `capacity`, `daily_edition`, `puzzle_id`, grid, seed and rotation unchangeable on Daily rooms, and `status`/`finished_at`/`last_piece_by` writable only by the finish function (the host can still change settings in a regular lobby).
+- **`start_daily(p_together boolean)`**: computes the edition from `now()` at UTC, returns your existing unfinished room for that edition if there is one (so double clicks, refresh and a second device all land in one room), otherwise creates it with the fixed settings. It locks on `(user, edition)` so simultaneous starts give one room.
+- **`finish_room`** for a Daily room checks: the edition, exactly indices 0–23, every piece placed at its exact slot (the 6×4 layout is fixed, so the 24 targets are constants), `placed_by` all room members, and a finish time before the end of that UTC day. Then, for each member with at least one saved placement and no result yet for that edition, it inserts a result (`on conflict do nothing`). A helper who already has a result is skipped, so they never block or replace anyone else's. Retries and both clients finishing together return the same thing. A late finish is saved as practice, with no result.
+- **Streak** is computed from your results: current (consecutive editions ending today, or yesterday while today is unsolved), best, and the week's earned days. One RPC, `my_daily()`.
+- **Local mode** mirrors all of it in localStorage behind the cross-tab lock, with an injectable clock.
+- **Metrics** come from `daily_results` (unique solvers per edition, solo vs together, repeat solvers). No per-drag events.
+
+### Solo and Duo
+
+- One capacity field across the contract (`RoomInfo.capacity`), the database and local storage.
+- `join_room` checks capacity and membership inside the existing row lock. Solo refuses a second person even with a copied link ("This puzzle is private").
+- **Solo:** no code, invite, partner seat, pings, reactions or "Start anyway". The Lobby becomes a short setup card (picture, pieces, rotation, sort edges, Start). Resume across devices, replay and play again stay.
+- **Duo:** unchanged, including starting alone and inviting later.
+- The mode is chosen on `/new` and stays through the name sheet, Resume, photo upload and rematch (a rematch keeps capacity).
+
+### Fixes on the way
+
+1. A failed claim RPC counts as not yet won: the move waits and retries once, then cancels visibly ("Couldn't reach the server, so that piece went back").
+2. Saves send only what changed: dropped pieces whose position, group or placed flag changed. The partner still gets the whole group over broadcast, which costs no rows. Test: 500-piece in-order solve ≤ 1,000 rows through the real save adapter.
+3. Unknown puzzle ids show "This puzzle isn't available" instead of another picture.
+
+## Player walkthrough
+
+**First visit.** Home has one Today card (it replaces the mini-board and "Try today's puzzle"):
+
+```
+┌───────────────────────────────────────────┐
+│ Interlock Daily #42                       │
+│ Something round is resting by the window. │
+│ 24 pieces · a new one every day           │
+│ [ Play solo ]  [ Play together ]          │
+└───────────────────────────────────────────┘
+```
+
+The library below loses its "Today" pill. The nav's Daily goes to `/daily` (and `/#daily` redirects there).
+
+**Play solo** starts it straight away. The pieces are already scattered with faces up, and there's no picture to peek at. **Play together** opens a Lobby for this edition with Copy link, and the host can start alone.
+
+**Mid-game return.** The card shows `8 of 24 · Continue`. Continue (or a refresh, or another device) opens the same room. My puzzles lists it as "Daily #42", without a thumbnail, until solved.
+
+**Completion.** The picture fills in, then the result:
+
+```
+┌─────────────────────────────────────────────┐
+│ [revealed picture]                          │
+│ Daily #42 · Lemons on the sill              │
+│ Solved together in 3:41 · 6 days in a row   │
+│ M  T  W  T  F  S  S   ← earned days show    │
+│ ▣  ▣  ▣  ▣  ▣  ▣  ·     their tiny picture  │
+│ Next Daily in 7 h 12 min                    │
+│ [ Share ]   [ Help a friend ]               │
+└─────────────────────────────────────────────┘
+```
+
+Share text: `Interlock Daily #42 · 24/24 · Together · 6 days in a row https://<host>/daily`.
+
+**Help a friend.** Opening a friend's invite after you've solved works as before. You can help, your result doesn't change, and their result is theirs.
+
+**Tomorrow.** At midnight UTC, or on refocus or reconnect, the card becomes #43. A board you have open stays on #42. If it's finished after midnight, the result screen says "Finished after #42 closed, so this one's practice", and the card already says so before the cutoff ("Finish by 00:00 UTC, in 40 min, to count").
+
+## Stages (each with its tests, committed locally, nothing pushed)
+
+1. Fixes: claim failure, save size, unknown ids.
+2. Capacity, Solo and Duo (migration 0014a part), screens.
+3. Daily edition clock, art generator, clues, contact sheet.
+4. Daily database: results, start, finish credit, streak (0014), local mirror.
+5. Daily screens: `/daily`, Home card, spoiler suppression, result, share.
+6. Browser runs and acceptance stories, staging checklist, report.
+
+## Decisions (Dec 19)
+
+- **Edition #1** is the day of the Vercel launch: a constant (`DAILY_LAUNCH`) set just before deploying. Until then it is a placeholder, and tests inject their own.
+- **Solo / Duo** is a switch at the top of `/new` (Duo by default, remembered). Clicking a picture on Home uses the last choice. The Lobby shows the mode, which is fixed once the room exists.
+- **Hint:** a Hint button lifts a loose piece that fits next to something already placed and outlines its spot for 2 seconds. Screen readers hear where it goes. Unlimited; the result shows how many hints were used.
+- **Home:** the Today card replaces the first-visit mini-board and "Try today's puzzle". Returning players see Continue plus a smaller Today card.
+- **Week strip:** Monday to Sunday, UTC.
