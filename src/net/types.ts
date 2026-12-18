@@ -5,6 +5,8 @@ import type { Player } from '../ui/components';
 
 export type RoomStatus = 'lobby' | 'playing' | 'finished';
 
+export type GuideMode = 'board' | 'side' | 'off';
+
 export interface RoomInfo {
   id: string;
   code: string;
@@ -14,8 +16,8 @@ export interface RoomInfo {
   rows: number;
   rotation: boolean;
   edgesFirst: boolean;
-  /** Faint copy of the picture on the board, shared by both players. */
-  guide: boolean;
+  /** The picture guide, shared by both players: faint on the board, in a card on the side, or off. */
+  guide: GuideMode;
   seed: number;
   hostId: string;
   status: RoomStatus;
@@ -47,7 +49,7 @@ export type RoomEvent =
   | { type: 'release'; group: number }
   | { type: 'drop'; group: number; records: PieceRecord[]; snapped: boolean }
   | { type: 'spread'; records: PieceRecord[] }
-  | { type: 'guide'; on: boolean }
+  | { type: 'guide'; mode: GuideMode }
   | { type: 'ping'; x: number; y: number }
   | { type: 'react'; kind: 'heart' | 'sparkle' | 'smile'; x: number; y: number }
   | { type: 'start' }
@@ -110,8 +112,8 @@ export interface Backend {
   /** Throws Error('room_not_found') or Error('room_full'). Rejoining your own room is fine. */
   joinRoom(code: string, name: string): Promise<RoomInfo>;
   updateRoom(room: RoomInfo, patch: Partial<Pick<RoomInfo, 'puzzleId' | 'cols' | 'rows' | 'rotation' | 'edgesFirst'>>): Promise<void>;
-  /** Either player: show or hide the picture guide for the room. */
-  setGuide(room: RoomInfo, on: boolean): Promise<void>;
+  /** Either player: where the picture guide shows for the room. */
+  setGuide(room: RoomInfo, mode: GuideMode): Promise<void>;
   /** Host only: lay out the pieces (if not already) and set the room playing. */
   startRoom(room: RoomInfo, pieces: PieceRecord[]): Promise<void>;
   players(roomId: string): Promise<PlayerRow[]>;

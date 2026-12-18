@@ -70,7 +70,7 @@ export const localBackend: Backend = {
       rows: opts.rows,
       rotation: opts.rotation,
       edgesFirst: opts.edgesFirst,
-      guide: true,
+      guide: 'board',
       seed: Math.floor(Math.random() * 2 ** 31),
       hostId: uid,
       status: 'lobby',
@@ -108,10 +108,10 @@ export const localBackend: Backend = {
     post(r.id, { kind: 'room', room: strip(r) });
   },
 
-  async setGuide(room, on) {
+  async setGuide(room, mode) {
     const r = rooms()[room.id];
     if (!r) return;
-    r.guide = on;
+    r.guide = mode;
     saveStored(r);
     post(r.id, { kind: 'room', room: strip(r) });
   },

@@ -112,5 +112,6 @@
 [data-motion='reduce'] .spread-wrap { animation: none; }
 
 /* "Picture guide" switch under the piece filters. */
-.guide-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); margin-top: var(--s-3); }
+.guide-row { display: flex; flex-direction: column; align-items: stretch; gap: var(--s-2); margin-top: var(--s-4); }
+.guide-row > span { font-weight: 600; }
 .panel-players .remove-partner { margin-left: auto; align-self: center; }

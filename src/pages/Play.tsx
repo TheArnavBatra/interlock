@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
-import { Avatar, AvatarStack, Button, Card, Chip, IconButton, Label, Switch, ToastRegion, useToast } from '../ui/components';
+import { Avatar, AvatarStack, Button, Card, Chip, IconButton, Label, Segmented, ToastRegion, useToast } from '../ui/components';
 import { RemovePartner } from '../ui/RemovePartner';
 import { SettingsDialog } from '../ui/SettingsDialog';
 import { NameSheet } from '../ui/NameSheet';
@@ -15,11 +15,24 @@ import { inGroup } from '../engine/filters';
 import { feedback, unlockAudio } from '../lib/feedback';
 import { formatCode, isValidCode, normalizeCode } from '../lib/code';
 import { useSettings, SNAP_TOLERANCE } from '../settings';
-import { backend } from '../net';
+import { backend, type GuideMode } from '../net';
 import { useRoom } from '../net/useRoom';
 import type { RoomEvent } from '../net/types';
 import './play.css';
 import { usePuzzle } from '../net/photos';
+import { GuideCard } from '../board/GuideCard';
+
+const GUIDE_OPTIONS: { value: GuideMode; label: string }[] = [
+  { value: 'board', label: 'Board' },
+  { value: 'side', label: 'Side' },
+  { value: 'off', label: 'Off' },
+];
+/** The note your partner sees, after their name. */
+const GUIDE_NOTE: Record<GuideMode, string> = {
+  board: 'put the picture guide on the board',
+  side: 'moved the picture guide to the side',
+  off: 'turned the picture guide off',
+};
 
 export function Play() {
   const code = normalizeCode(useParams().code ?? '');
@@ -161,8 +174,8 @@ function PlayRoom({ code }: { code: string }) {
         break;
       }
       case 'guide':
-        r.setRoom((cur) => (cur ? { ...cur, guide: ev.on } : cur));
-        toast.show(`${partnerNameRef.current} turned the picture guide ${ev.on ? 'on' : 'off'}`);
+        r.setRoom((cur) => (cur ? { ...cur, guide: ev.mode } : cur));
+        toast.show(`${partnerNameRef.current} ${GUIDE_NOTE[ev.mode]}`);
         break;
       case 'ping':
         if (settingsRef.current.pings) { addFx({ kind: 'ping', x: ev.x * w, y: ev.y * h, player: 'them' }); feedback.ping(true); }
@@ -188,12 +201,12 @@ function PlayRoom({ code }: { code: string }) {
   const partnerName = r.partner?.name ?? 'your partner';
   const partnerNameRef = useRef(partnerName);
   partnerNameRef.current = partnerName;
-  const guideOn = room?.guide !== false;
-  const setGuide = (on: boolean) => {
-    if (!room) return;
-    r.setRoom({ ...room, guide: on });
-    r.send({ type: 'guide', on });
-    backend.setGuide(room, on).catch(() => toast.show("Couldn't save that. Check your connection."));
+  const guideMode: GuideMode = room?.guide ?? 'board';
+  const setGuide = (mode: GuideMode) => {
+    if (!room || mode === guideMode) return;
+    r.setRoom({ ...room, guide: mode });
+    r.send({ type: 'guide', mode });
+    backend.setGuide(room, mode).catch(() => toast.show("Couldn't save that. Check your connection."));
   };
 
   // Load the art and the board once the room is known.
@@ -436,7 +449,12 @@ function PlayRoom({ code }: { code: string }) {
   const guide = (
     <div className="guide-row">
       <span id="guide-label">Picture guide</span>
-      <Switch checked={guideOn} onChange={setGuide} labelledBy="guide-label" />
+      <Segmented
+        label="Picture guide"
+        options={GUIDE_OPTIONS}
+        value={guideMode}
+        onChange={setGuide}
+      />
     </div>
   );
   const reactions = (
@@ -499,7 +517,7 @@ function PlayRoom({ code }: { code: string }) {
               dimmed={dimmed}
               snapTolerance={SNAP_TOLERANCE[settings.snap]}
               boldEdges={settings.boldEdges}
-              guide={guideOn}
+              guide={guideMode === 'board'}
               fitMode={isPhone ? 'board' : 'contain'}
               motion={motion}
               remote={remote}
@@ -517,6 +535,7 @@ function PlayRoom({ code }: { code: string }) {
               <Effects items={fx} onDone={(id) => setFx((list) => list.filter((f) => f.id !== id))} />
             </Board>
           ) : null}
+          {store && sprites && guideMode === 'side' && <GuideCard artUrl={loaded!.art.url} title={puzzle.title} />}
           {store && sprites && piled && (
             <div className="spread-wrap">
               <Button onClick={spreadPieces}>Spread pieces around the board</Button>

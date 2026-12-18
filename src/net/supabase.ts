@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { PieceRecord } from '../engine/store';
-import type { Backend, PlayerRow, Presence, RoomChannel, RoomEvent, RoomInfo } from './types';
+import type { Backend, GuideMode, PlayerRow, Presence, RoomChannel, RoomEvent, RoomInfo } from './types';
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from './mode';
 
 /** Supabase backend (spec §7): anonymous auth, RLS tables, claim RPC, one realtime channel per room. */
@@ -25,7 +25,7 @@ function ensureUser(): Promise<string> {
 
 interface RoomRow {
   id: string; code: string; puzzle_id: string; cols: number; rows: number;
-  rotation: boolean; edges_first: boolean; picture_guide?: boolean; seed: number; host_id: string;
+  rotation: boolean; edges_first: boolean; picture_guide?: boolean; guide_mode?: GuideMode; seed: number; host_id: string;
   status: RoomInfo['status']; started_at: string | null; finished_at: string | null; last_piece_by: string | null;
 }
 interface PieceRow {
@@ -36,7 +36,7 @@ interface PlayerDbRow { user_id: string; display_name: string; color: 'me' | 'th
 
 const toRoom = (r: RoomRow): RoomInfo => ({
   id: r.id, code: r.code, puzzleId: r.puzzle_id, count: r.cols * r.rows, cols: r.cols, rows: r.rows,
-  rotation: r.rotation, edgesFirst: r.edges_first, guide: r.picture_guide ?? true, seed: r.seed, hostId: r.host_id, status: r.status,
+  rotation: r.rotation, edgesFirst: r.edges_first, guide: r.guide_mode ?? (r.picture_guide === false ? 'off' : 'board'), seed: r.seed, hostId: r.host_id, status: r.status,
   startedAt: r.started_at, finishedAt: r.finished_at, lastPieceBy: r.last_piece_by,
 });
 const toRecord = (p: PieceRow): PieceRecord => ({
@@ -83,8 +83,8 @@ export const supabaseBackend: Backend = {
     fail((await sb().from('rooms').update(row).eq('id', room.id)).error);
   },
 
-  async setGuide(room, on) {
-    fail((await sb().rpc('set_guide', { p_room: room.id, p_on: on })).error);
+  async setGuide(room, mode) {
+    fail((await sb().rpc('set_guide_mode', { p_room: room.id, p_mode: mode })).error);
   },
 
   async startRoom(room, pieces) {
