@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest';
+import { cutPuzzle } from './cut';
+import { makeLayout } from './layout';
+import { PuzzleStore } from './store';
+
+/** A store with every piece loose, in a row below the board. */
+function looseStore(cols: number, rows: number, w = 800, h = 600, seed = 7) {
+  const cut = cutPuzzle(w, h, cols, rows, seed);
+  const layout = makeLayout(cut);
+  const start = cut.pieces.map((p) => ({ idx: p.idx, x: 10 + (p.idx % 20) * 5, y: layout.h - cut.ch - 10, rot: 0 }));
+  return new PuzzleStore(cut, layout, PuzzleStore.fresh(layout, start));
+}
+
+describe('keyboard placement', () => {
+  it('puts every piece of a turned group in its own slot', () => {
+    const s = looseStore(4, 3);
+    const [a, b] = [s.pieces[0], s.pieces[1]];
+    // Join pieces 0 and 1 side by side, away from the board.
+    a.x = 20; a.y = 20; b.x = 20 + s.cut.cw; b.y = 20; b.group = 0;
+    s.rotate(0);
+    expect(a.rot).toBe(1);
+
+    s.assistPlace(0, 'me');
+
+    for (const p of [a, b]) {
+      const [tx, ty] = s.target(p.idx);
+      expect(p.x).toBeCloseTo(tx);
+      expect(p.y).toBeCloseTo(ty);
+      expect(p.rot).toBe(0);
+      expect(p.placed).toBe(true);
+    }
+  });
+
+  it('never counts a win with two pieces in one slot', () => {
+    const s = looseStore(4, 3);
+    s.pieces[1].x = s.pieces[0].x + s.cut.cw; s.pieces[1].y = s.pieces[0].y; s.pieces[1].group = 0;
+    for (let turn = 0; turn < 4; turn++) {
+      s.rotate(0);
+      s.assistPlace(0, 'me');
+      if (s.pieces[0].placed) break;
+    }
+    for (const p of s.pieces) if (!p.placed) s.assistPlace(p.idx, 'me');
+    expect(s.isComplete()).toBe(true);
+    const spots = new Set(s.pieces.map((p) => `${Math.round(p.x)},${Math.round(p.y)}`));
+    expect(spots.size).toBe(s.pieces.length);
+  });
+});

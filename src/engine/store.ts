@@ -193,11 +193,17 @@ export class PuzzleStore {
 
   /** Keyboard assist (spec §4): send the piece's whole group straight to its slot. */
   assistPlace(idx: number, by: string): DropResult {
-    const p = this.pieces[idx];
-    for (const q of this.members(p.group)) q.rot = 0;
-    const [tx, ty] = this.target(idx);
-    const dx = tx - p.x, dy = ty - p.y;
-    return this.drop(p.group, dx, dy, by, 0.01);
+    const group = this.pieces[idx].group;
+    const m = this.members(group);
+    // Every piece goes to its own slot, upright. Turning a group changes the
+    // pieces' spacing, so moving the group as one block could leave holes.
+    for (const q of m) {
+      const [tx, ty] = this.target(q.idx);
+      q.rot = 0; q.x = tx; q.y = ty;
+    }
+    const res = this.drop(group, 0, 0, by, 0.01);
+    for (const q of m) if (!res.changed.includes(q.idx)) res.changed.push(q.idx);
+    return res;
   }
 
   /** Quarter turn clockwise around the group's centre. */
