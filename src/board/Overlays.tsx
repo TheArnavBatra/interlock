@@ -50,18 +50,24 @@ export function PartnerCursor({ target, name, unitsPerPx }: {
 
 export interface Fx {
   id: number;
-  kind: 'ping' | 'heart' | 'sparkle' | 'smile';
+  kind: 'ping' | 'heart' | 'sparkle' | 'smile' | 'hint';
   x: number;
   y: number;
   player: Player;
   k: number;
+  /** A hint's outline: the size of the slot (x, y is its top-left corner). */
+  w?: number;
+  h?: number;
 }
 
 /** Ping rings (80px, 0.3 → 1.6, 1.3s) and reaction bubbles (44px, pop and rise 46px, 1.6s). */
 export function Effects({ items, onDone }: { items: Fx[]; onDone: (id: number) => void }) {
   return (
     <>
-      {items.map((f) => (
+      {items.map((f) => f.kind === 'hint' ? (
+        <rect key={f.id} x={f.x} y={f.y} width={f.w} height={f.h} rx={6} className="fx-hint" aria-hidden="true"
+          onAnimationEnd={() => onDone(f.id)} />
+      ) : (
         <g key={f.id} transform={`translate(${f.x} ${f.y}) scale(${f.k})`} aria-hidden="true">
           {f.kind === 'ping' ? (
             <circle r={40} className={`fx-ping fx-${f.player}`} onAnimationEnd={() => onDone(f.id)} />

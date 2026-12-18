@@ -124,6 +124,8 @@
 [data-motion='reduce'] .table-actions .il-btn { animation: none; }
 
 /* "Picture guide" switch under the piece filters. */
+.hint-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); margin-top: var(--s-4); }
+.hint-row p { margin: 0; }
 .guide-row { display: flex; flex-direction: column; align-items: stretch; gap: var(--s-2); margin-top: var(--s-4); }
 .guide-row > span { font-weight: 600; }
 .panel-players .remove-partner { margin-left: auto; align-self: center; }

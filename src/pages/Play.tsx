@@ -23,6 +23,7 @@ import './play.css';
 import { usePuzzle } from '../net/photos';
 import { GuideCard } from '../board/GuideCard';
 import { dropRecords, settleClaim } from './moves';
+import { hintText, pickHint } from './hint';
 
 const GUIDE_OPTIONS: { value: GuideMode; label: string }[] = [
   { value: 'board', label: 'Board' },
@@ -165,6 +166,9 @@ function PlayRoom({ code }: { code: string }) {
   const [fx, setFx] = useState<Fx[]>([]);
   const fxId = useRef(0);
   const streak = useRef({ now: 0, best: 0 });
+  // Daily hints asked for in this tab (the result shows them), and what was last said aloud.
+  const hints = useRef(0);
+  const [hintSaid, setHintSaid] = useState('');
   const [motion, setMotion] = useState<Motion | null>(null);
   const finishedSent = useRef(false);
   const mounted = useRef(true);
@@ -236,9 +240,11 @@ function PlayRoom({ code }: { code: string }) {
   const partnerName = r.partner?.name ?? 'your partner';
   // A Solo room: no invite, partner, pings or reactions.
   const solo = room?.capacity === 1;
+  // A Daily room: no picture until it's solved (no break, no guide), and a hint.
+  const daily = room?.dailyEdition ?? null;
   const partnerNameRef = useRef(partnerName);
   partnerNameRef.current = partnerName;
-  const guideMode: GuideMode = room?.guide ?? 'board';
+  const guideMode: GuideMode = daily ? 'off' : room?.guide ?? 'board';
   const setGuide = (mode: GuideMode) => {
     if (!room || mode === guideMode) return;
     r.setRoom({ ...room, guide: mode });
@@ -266,7 +272,7 @@ function PlayRoom({ code }: { code: string }) {
       const seenKey = `interlock:intro:${room.id}`;
       const intro = untouched(records, fresh) && !sessionStorage.getItem(seenKey);
       sessionStorage.setItem(seenKey, '1');
-      if (intro) setMotion(fallMotion(store));
+      if (intro && !daily) setMotion(fallMotion(store));
       setLoaded({ art, store, before: new Set(store.pieces.filter((p) => p.placed).map((p) => p.idx)) });
     })().catch((e) => toast.show(isArtGone(e) ? "This puzzle's picture isn't available, so it can't be played here." : "Couldn't load this puzzle. Reload to try again."));
     return () => { cancelled = true; };
@@ -325,7 +331,7 @@ function PlayRoom({ code }: { code: string }) {
     for (let attempt = 0; attempt < 5 && mounted.current; attempt++) {
       try {
         if (attempt > 0) await backend.savePieces(room.id, store.records());
-        const res = await backend.finish(room.id, streak.current.best);
+        const res = await backend.finish(room.id, streak.current.best, hints.current);
         if (res.status === 'finished') { setFinishState('saved'); return; }
       } catch { /* try again */ }
       await new Promise((ok) => setTimeout(ok, 1000 * (attempt + 1)));
@@ -469,6 +475,20 @@ function PlayRoom({ code }: { code: string }) {
     });
   };
 
+  /** Daily hint: outline one loose piece's spot for 2s and say where it goes. */
+  const showHint = () => {
+    if (!store) return;
+    const busy = new Set([heldRef.current, remoteRef.current?.group].filter((g): g is number => g != null));
+    const h = pickHint(store, busy);
+    if (!h) return;
+    hints.current += 1;
+    const [x, y] = store.target(h.idx);
+    addFx({ kind: 'hint', x, y, w: store.cut.cw, h: store.cut.ch, player: 'me' });
+    const p = store.pieces[h.idx];
+    addFx({ kind: 'ping', x: p.x + store.cut.cw / 2, y: p.y + store.cut.ch / 2, player: 'me' });
+    setHintSaid(hintText(h));
+  };
+
   /** Toss every single loose piece to a random spot around the board, for both players. */
   const spreadPieces = () => {
     if (!store || !room) return;
@@ -569,7 +589,13 @@ function PlayRoom({ code }: { code: string }) {
       {filters.map((f) => <Chip key={f} selected={filter === f} onClick={() => setFilter(f)}>{f}</Chip>)}
     </div>
   );
-  const guide = (
+  const guide = daily ? (
+    <div className="hint-row">
+      <Button variant="secondary" onClick={showHint} disabled={!store || complete}>Hint</Button>
+      <p className="muted">Shows where one piece goes.</p>
+      <p className="visually-hidden" aria-live="polite">{hintSaid}</p>
+    </div>
+  ) : (
     <div className="guide-row">
       <span id="guide-label">Picture guide</span>
       <Segmented
@@ -788,7 +814,9 @@ function PlayRoom({ code }: { code: string }) {
               {solo || !r.partner && store?.pieces.every((p) => !p.placedBy || p.placedBy === r.me) ? 'You finished it' : 'You finished it together'}
             </h2>
             {finishSaved ? (
-              <Button onClick={() => navigate(`/r/${code}/finish`)}>See the finish</Button>
+              daily
+                ? <Button onClick={() => navigate('/daily', { state: { finishedEdition: daily } })}>See your result</Button>
+                : <Button onClick={() => navigate(`/r/${code}/finish`)}>See the finish</Button>
             ) : finishState === 'failed' ? (
               <>
                 <p className="muted" role="alert">Couldn't save the finish. Check your connection.</p>

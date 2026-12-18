@@ -52,15 +52,6 @@ export const PUZZLES: Puzzle[] = [
   ] },
 ];
 
-/**
- * Today's puzzle: the library takes turns, one a day, changing at midnight UTC so
- * partners in different time zones see the same one.
- */
-export function dailyPuzzle(now = new Date()): Puzzle {
-  const day = Math.floor(now.getTime() / 86_400_000);
-  return PUZZLES[day % PUZZLES.length];
-}
-
 /** Names of uploaded photos seen so far (see usePuzzle in net/photos.ts). */
 const photoTitles = new Map<string, string>();
 export const setPhotoTitle = (id: string, title: string) => { photoTitles.set(id, title); };

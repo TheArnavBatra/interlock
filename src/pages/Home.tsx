@@ -5,11 +5,12 @@ import { Icon } from '../ui/Icon';
 import { TopNav } from '../ui/TopNav';
 import { SettingsDialog } from '../ui/SettingsDialog';
 import { ArtImg, usePuzzle } from '../net/photos';
-import { PuzzleLibrary, QUICK_COUNT } from '../ui/PuzzleLibrary';
+import { PuzzleLibrary } from '../ui/PuzzleLibrary';
 import { startLabel } from '../ui/ModeSwitch';
-import { MiniBoard } from '../ui/MiniBoard';
-import { dailyPuzzle } from '../data/library';
 import { useSettings } from '../settings';
+import { DailyCard, shareDaily } from './DailyCard';
+import { useDaily, usePlayDaily } from './useDaily';
+import './daily.css';
 import { useCreateRoom } from './useCreateRoom';
 import { isValidCode, normalizeCode } from '../lib/code';
 import { backend, type RecentRoom } from '../net';
@@ -32,6 +33,10 @@ export function Home() {
   useEffect(() => {
     if (notice) navigate('.', { replace: true, state: null }); // don't show it again on reload
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Old Daily links (/#daily) go to the Daily's own page.
+  useEffect(() => {
+    if (location.hash === '#daily') navigate('/daily', { replace: true });
+  }, [location.hash]); // eslint-disable-line react-hooks/exhaustive-deps
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [code, setCode] = useState('');
   const [joinError, setJoinError] = useState<string | null>(null);
@@ -42,7 +47,14 @@ export function Home() {
   // Known once the lookup is back, so the preview doesn't flash before a Continue card.
   const [recentChecked, setRecentChecked] = useState(false);
   const [settings] = useSettings();
-  const today = dailyPuzzle();
+  const daily = useDaily();
+  const playDaily = usePlayDaily(toast.show);
+  const shareToday = async () => {
+    if (!daily.state) return;
+    const how = await shareDaily(daily.state);
+    if (how === 'copied') toast.show('Result copied. Paste it anywhere.');
+    if (how === 'failed') toast.show("Couldn't share from this browser.");
+  };
 
   useEffect(() => {
     backend.recentRoom().then(setRecent).catch(() => {}).finally(() => setRecentChecked(true));
@@ -104,6 +116,7 @@ export function Home() {
             {joinError && <p id="join-error" className="join-error" role="alert">{joinError}</p>}
           </div>
 
+          <div className="hero-side">
           {recent && continuePuzzle && (
             <Card className="continue">
               <ArtImg className="continue-art" id={continuePuzzle.id} alt="" />
@@ -124,16 +137,10 @@ export function Home() {
             </Card>
           )}
 
-          {recentChecked && !recent && (
-            <Card className="preview">
-              <MiniBoard puzzleId={today.id} title={today.title} reduce={settings.reduceMotion} />
-              <div className="preview-body">
-                <h2 className="preview-title">Today: {today.title}</h2>
-                <p className="muted">You and a friend share one table and see each other's moves as they happen.</p>
-                <Button onClick={() => create(today.id, QUICK_COUNT)}>Try today's puzzle</Button>
-              </div>
-            </Card>
+          {recentChecked && daily.state && (
+            <DailyCard state={daily.state} compact busy={playDaily.busy} onPlay={playDaily.play} onShare={shareToday} />
           )}
+          </div>
         </section>
 
         <section className="library" id="library" aria-labelledby="library-title">

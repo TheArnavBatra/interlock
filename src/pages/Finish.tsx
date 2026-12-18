@@ -84,6 +84,8 @@ function FinishRoom({ code }: { code: string }) {
 
   if (r.state.phase === 'need-name') return <NameSheet open onDone={() => {}} onCancel={() => navigate('/')} />;
   if (r.state.phase === 'error') return <Navigate to={`/r/${code}`} replace />;
+  // A Daily's finish is its result on /daily (with the week and Share).
+  if (room?.dailyEdition) return <Navigate to="/daily" replace state={{ finishedEdition: room.dailyEdition }} />;
 
   const me = r.players.find((p) => p.userId === r.me);
   const partner = r.partner;

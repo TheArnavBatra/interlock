@@ -190,6 +190,7 @@ export const supabaseBackend: Backend = {
       .select('joined_at, rooms!inner(id, code, puzzle_id, cols, rows, status)')
       .eq('user_id', uid)
       .neq('rooms.status', 'finished')
+      .is('rooms.daily_edition', null) // the Daily has its own card, and its picture is a secret
       .order('joined_at', { ascending: false })
       .limit(1);
     const room = (data?.[0] as unknown as { rooms: RoomRow } | undefined)?.rooms;

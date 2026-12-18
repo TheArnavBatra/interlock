@@ -108,6 +108,10 @@
 }
 
 /* Reduced motion: pings and reactions appear and fade without moving */
+/* Daily hint: the slot's outline glows for 2s */
+.fx-hint { fill: none; stroke: var(--me); stroke-width: 4px; stroke-dasharray: 10 6; animation: fx-hint 2s ease-in-out forwards; }
+@keyframes fx-hint { 0% { opacity: 0; } 15%, 75% { opacity: 1; } 100% { opacity: 0; } }
+
 [data-motion='reduce'] .fx-ping { animation: fx-fade 1.3s linear forwards; transform: scale(1); }
 [data-motion='reduce'] .fx-react { animation: fx-fade 1.6s linear forwards; }
 @keyframes fx-fade { 0%, 60% { opacity: 1; } 100% { opacity: 0; } }

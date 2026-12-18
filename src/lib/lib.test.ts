@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CODE_ALPHABET, formatCode, generateCode, isValidCode, normalizeCode, spokenCode } from './code';
 import { mulberry32, randomSeed, shuffle } from './rng';
 import { lastPlayedLabel, lastPlayedPhrase } from './when';
-import { dailyPuzzle, PIECE_OPTIONS, pieceOption, puzzleById, PUZZLES, setPhotoTitle } from '../data/library';
+import { PIECE_OPTIONS, pieceOption, puzzleById, PUZZLES, setPhotoTitle } from '../data/library';
 import { fullCrop } from '../ui/Cropper';
 
 describe('room codes', () => {
@@ -93,19 +93,6 @@ describe('the library', () => {
     expect(new Set(PUZZLES.map((p) => p.id)).size).toBe(PUZZLES.length);
     expect(new Set(PUZZLES.map((p) => p.title)).size).toBe(PUZZLES.length);
     for (const p of PUZZLES) expect(p.groups.length).toBeGreaterThan(0);
-  });
-
-  it('changes the daily puzzle at midnight UTC, the same for everyone', () => {
-    const d = (iso: string) => dailyPuzzle(new Date(iso)).id;
-    expect(d('2026-12-18T00:00:00Z')).toBe(d('2026-12-18T23:59:59Z'));
-    expect(d('2026-12-18T23:59:59Z')).not.toBe(d('2026-12-19T00:00:00Z'));
-    expect(d('2026-12-18T23:30:00-05:00')).toBe(d('2026-12-19T04:30:00Z'));
-  });
-
-  it('visits every puzzle in turn', () => {
-    const seen = new Set<string>();
-    for (let i = 0; i < PUZZLES.length; i++) seen.add(dailyPuzzle(new Date(Date.UTC(2026, 0, 1 + i))).id);
-    expect(seen.size).toBe(PUZZLES.length);
   });
 
   it('finds puzzles, and never shows another puzzle for an unknown id', () => {

@@ -48,14 +48,14 @@ test('a new player is asked for a name once, then remembered', async ({ context 
   await expect(page.getByRole('dialog', { name: /call you\?/ })).toHaveCount(0);
 });
 
-test('Home: a first-time player sees the live preview and can try today\'s puzzle', async ({ context }) => {
+test("Home: a first-time player sees today's Daily, without its picture, and can play it", async ({ context }) => {
   await quietTable(context);
   const page = await context.newPage();
   await page.goto('/');
-  await page.getByRole('button', { name: "Try today's puzzle" }).click();
-  await giveName(page, 'Nia');
-  await expect(page).toHaveURL(/\/r\/[A-Z0-9]{6}$/);
-  await expect(page.getByRole('radio', { name: '48' })).toBeChecked();
+  await expect(page.getByRole('heading', { name: /^Interlock Daily #\d+$/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Play solo' }).click();
+  await expect(page).toHaveURL(/\/r\/[A-Z0-9]{6}\/play$/);
+  await expect(page.getByRole('heading', { name: /^Daily #\d+$/ })).toBeVisible();
 });
 
 test('Home: joining checks the code', async ({ context }) => {

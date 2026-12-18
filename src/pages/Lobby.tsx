@@ -17,6 +17,7 @@ import { useRoom, type RoomError } from '../net/useRoom';
 import type { RoomInfo } from '../net/types';
 import './lobby.css';
 import { ArtImg, usePuzzle } from '../net/photos';
+import { dailySpec } from '../puzzle/daily-spec';
 
 export function Lobby() {
   const params = useParams();
@@ -104,6 +105,7 @@ function LobbyReady({ code, r, settingsOpen, setSettingsOpen, onStarted }: {
   const link = `${window.location.host}/r/${code}`;
   const readOnly = !r.isHost;
   const solo = room.capacity === 1;
+  const daily = room.dailyEdition;
 
   // Option changes still on their way to the database; Start waits for them.
   const pendingOptions = useRef(new Set<Promise<unknown>>());
@@ -178,6 +180,14 @@ function LobbyReady({ code, r, settingsOpen, setSettingsOpen, onStarted }: {
       <TopNav onSettings={() => setSettingsOpen(true)} />
 
       <main className="lobby">
+        {daily ? (
+        <section className="lobby-art lobby-daily" aria-labelledby="lobby-title">
+          <h1 id="lobby-title" className="h1">{puzzle.title}</h1>
+          <p className="muted lobby-sub">24 pieces · The picture stays hidden until it's solved</p>
+          <blockquote className="daily-clue">{dailySpec(daily).clue}</blockquote>
+          <p className="muted">Start whenever you're ready. Your friend can join from the link while you play.</p>
+        </section>
+        ) : (
         <section className="lobby-art" aria-labelledby="lobby-title">
           <h1 id="lobby-title" className="h1">{puzzle.title}</h1>
           <p className="muted lobby-sub">{solo ? 'On your own · ' : ''}{room.count} pieces · {option.estimate}</p>
@@ -204,6 +214,7 @@ function LobbyReady({ code, r, settingsOpen, setSettingsOpen, onStarted }: {
             {readOnly ? 'View puzzles' : 'Change puzzle'}
           </Button>
         </section>
+        )}
 
         <div className="lobby-side">
           {!solo && <Card className="lobby-card">
@@ -245,7 +256,7 @@ function LobbyReady({ code, r, settingsOpen, setSettingsOpen, onStarted }: {
             </ul>
           </Card>}
 
-          <Card className="lobby-card">
+          {!daily && <Card className="lobby-card">
             <Label as="h2">Pieces</Label>
             <Segmented
               label="Number of pieces"
@@ -265,7 +276,7 @@ function LobbyReady({ code, r, settingsOpen, setSettingsOpen, onStarted }: {
               <span id="opt-edges" className="toggle-title">Sort edges first</span>
               <Switch checked={room.edgesFirst} onChange={(edgesFirst) => change({ edgesFirst })} labelledBy="opt-edges" disabled={readOnly} />
             </div>
-          </Card>
+          </Card>}
 
           <footer className="lobby-footer">
             {startError && <p className="start-error" role="alert">{startError}</p>}

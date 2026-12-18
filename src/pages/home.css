@@ -40,12 +40,6 @@
 .continue-all { color: var(--ink-2); font-size: var(--fs-small); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .continue-all:hover { color: var(--ink); }
 .continue-title { margin: var(--s-1) 0 0; font: 600 var(--fs-h2)/1.2 var(--font-head); }
-/* First visit: today's puzzle putting itself together, where Continue would be. */
-.preview { overflow: hidden; width: 100%; max-width: 600px; justify-self: end; }
-.preview .mini-board { background: var(--surface-2); }
-.preview-body { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); padding: var(--s-5) var(--s-6) var(--s-6); }
-.preview-body .il-btn { margin-top: var(--s-2); }
-.preview-title { margin: 0; font: 600 var(--fs-h3, 20px)/1.25 var(--font-head); }
 .presence-pill {
   display: inline-flex;
   align-items: center;
@@ -59,7 +53,7 @@
 
 @media (max-width: 1023px) {
   .hero { grid-template-columns: 1fr; gap: var(--s-10); padding: var(--s-8) 0 var(--s-10); }
-  .continue, .preview { justify-self: stretch; max-width: none; }
+  .continue { justify-self: stretch; max-width: none; }
 }
 @media (max-width: 767px) {
   .display { font-size: 40px; }

@@ -7,6 +7,7 @@ import { Play } from './pages/Play';
 import { Finish } from './pages/Finish';
 import { Showcase } from './pages/Showcase';
 import { DailySheet } from './pages/DailySheet';
+import { DailyPage } from './pages/DailyPage';
 import { SignIn } from './pages/SignIn';
 import { Profile } from './pages/Profile';
 import { MyPuzzles } from './pages/MyPuzzles';
@@ -36,6 +37,7 @@ export function App() {
         <Route path="/r/:code/finish" element={<Gate><Finish /></Gate>} />
         <Route path="/profile" element={<Gate><Profile /></Gate>} />
         <Route path="/puzzles" element={<Gate><MyPuzzles /></Gate>} />
+        <Route path="/daily" element={<Gate><DailyPage /></Gate>} />
         <Route path="/components" element={<Showcase />} />
         {import.meta.env.DEV && <Route path="/daily-sheet" element={<DailySheet />} />}
         <Route path="*" element={<Navigate to="/" replace />} />
@@ -50,7 +52,7 @@ function Gate({ children }: { children: ReactNode }) {
   const { pathname, search, hash } = useLocation();
   if (isLocalMode) return <>{children}</>;
   if (!ready) return null;
-  // The hash too, so Library and Daily (/#library, /#daily) land on their section after sign-in.
+  // The hash too, so Library (/#library) lands on its section after sign-in.
   if (!account) return <Navigate to={`/sign-in?next=${encodeURIComponent(pathname + search + hash)}`} replace />;
   return <>{children}</>;
 }

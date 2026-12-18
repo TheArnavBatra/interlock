@@ -297,7 +297,7 @@ const raw: Backend = {
     const all = Object.values(rooms());
     for (const code of read<string[]>(MINE, [])) {
       const r = all.find((x) => x.code === code);
-      if (!r || r.status === 'finished') continue;
+      if (!r || r.status === 'finished' || r.dailyEdition) continue; // the Daily has its own card
       const pieces = read<PieceRecord[]>(piecesKey(r.id), []);
       return {
         code: r.code,

@@ -5,7 +5,7 @@ import { Icon } from './Icon';
 import { PhotoNameSheet, type PhotoNameError } from './PhotoNameSheet';
 import { ConfirmDialog } from './ConfirmDialog';
 import { downscale, type CropRect } from '../lib/photo';
-import { PUZZLES, dailyPuzzle, puzzleById, type Puzzle } from '../data/library';
+import { PUZZLES, puzzleById, type Puzzle } from '../data/library';
 import { isUpload } from '../engine/art';
 import { backend, isLocalMode, type MyPhoto } from '../net';
 import { ArtImg, rememberPhotoTitles } from '../net/photos';
@@ -45,18 +45,6 @@ export function PuzzleLibrary({ titleId, title, titleAs: Title = 'h2', intro, on
   onError: (message: string) => void;
 }) {
   const [filter, setFilter] = useState<Filter>('All');
-  const daily = dailyPuzzle().id;
-  // The nav's Daily link (/#daily) shows today's puzzle even if a filter hid it.
-  useEffect(() => {
-    const show = () => {
-      if (window.location.hash !== '#daily' || current) return;
-      setFilter('All');
-      requestAnimationFrame(() => document.getElementById('daily')?.scrollIntoView({ block: 'center' }));
-    };
-    show();
-    window.addEventListener('hashchange', show);
-    return () => window.removeEventListener('hashchange', show);
-  }, [current]);
   const [photos, setPhotos] = useState<MyPhoto[]>([]);
   const [picked, setPicked] = useState<File | null>(null); // a photo waiting for its name
   const [uploading, setUploading] = useState(false);
@@ -135,7 +123,7 @@ export function PuzzleLibrary({ titleId, title, titleAs: Title = 'h2', intro, on
           {shown.map((p) => {
             const isCurrent = p.id === current;
             return (
-              <li key={p.id} id={p.id === daily && !current ? 'daily' : undefined} className="puzzle-item">
+              <li key={p.id} className="puzzle-item">
                 {canDelete && isUpload(p.id) && (
                   <DeletePhoto
                     puzzleId={p.id}
@@ -151,7 +139,6 @@ export function PuzzleLibrary({ titleId, title, titleAs: Title = 'h2', intro, on
                 >
                   <div className="puzzle-art">
                     <ArtImg id={p.id} alt="" />
-                    {p.id === daily && <span className="today-pill">Today</span>}
                     {isCurrent && <span className="today-pill current-pill">In this room</span>}
                   </div>
                   <div className="puzzle-meta">

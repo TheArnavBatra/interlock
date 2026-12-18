@@ -102,7 +102,9 @@ function RoomCard({ room, action, onOpen, onRemoved, onGone }: {
   return (
     <Card className="mine-card">
       <div className="mine-art-wrap">
-        <ArtImg className="mine-art" id={puzzle.id} alt="" />
+        {room.dailyEdition && room.status !== 'finished'
+          ? <span className="mine-art art-secret" aria-hidden="true">#{room.dailyEdition}</span>
+          : <ArtImg className="mine-art" id={puzzle.id} alt="" />}
         {onGone && <RemovePuzzle room={room} title={puzzle.title} onGone={onGone} />}
       </div>
       <div className="mine-body">
