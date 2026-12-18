@@ -23,7 +23,7 @@ function matches(p: Puzzle, f: Filter): boolean {
  * The puzzle library: filters, built-in pictures, your photos, and adding a new
  * photo (named first). Used on Home, the new-puzzle page and when changing a room's puzzle.
  */
-export function PuzzleLibrary({ titleId, title, titleAs: Title = 'h2', intro, onPick, actionLabel, current, onError }: {
+export function PuzzleLibrary({ titleId, title, titleAs: Title = 'h2', intro, onPick, actionLabel, current, viewOnly, onError }: {
   titleId: string;
   title: string;
   /** h1 when the library is the page (the new-puzzle page). */
@@ -35,6 +35,8 @@ export function PuzzleLibrary({ titleId, title, titleAs: Title = 'h2', intro, on
   actionLabel: (title: string) => string;
   /** The room's puzzle, when changing it: marked and not pickable. */
   current?: string;
+  /** Browse only (the guest looking at what the host could pick): nothing is clickable. */
+  viewOnly?: boolean;
   onError: (message: string) => void;
 }) {
   const [filter, setFilter] = useState<Filter>('All');
@@ -83,7 +85,7 @@ export function PuzzleLibrary({ titleId, title, titleAs: Title = 'h2', intro, on
 
   const photoPuzzles = photos.map((p) => puzzleById(p.puzzleId));
   const shown = filter === 'Your photos' ? photoPuzzles : PUZZLES.filter((p) => matches(p, filter));
-  const showAdd = filter === 'All' || filter === 'Your photos';
+  const showAdd = !viewOnly && (filter === 'All' || filter === 'Your photos');
 
   return (
     <>
@@ -117,7 +119,7 @@ export function PuzzleLibrary({ titleId, title, titleAs: Title = 'h2', intro, on
               <li key={p.id} id={p.daily && !current ? 'daily' : undefined}>
                 <Card
                   className="puzzle-card"
-                  onClick={() => { if (!isCurrent) onPick(p.id); }}
+                  onClick={viewOnly ? undefined : () => { if (!isCurrent) onPick(p.id); }}
                   aria-label={isCurrent ? `${p.title}, the puzzle in this room` : actionLabel(p.title)}
                   aria-current={isCurrent || undefined}
                 >
@@ -136,7 +138,7 @@ export function PuzzleLibrary({ titleId, title, titleAs: Title = 'h2', intro, on
           })}
         </ul>
       ) : (
-        <p className="empty">Photos you upload will show up here.</p>
+        <p className="empty">{viewOnly ? 'No photos here yet.' : 'Photos you upload will show up here.'}</p>
       )}
 
       <PhotoNameSheet

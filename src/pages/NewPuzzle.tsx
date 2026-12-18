@@ -46,6 +46,8 @@ export function ChangePuzzle() {
   const toast = useToast();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [room, setRoom] = useState<RoomInfo | null>(null);
+  const [isHost, setIsHost] = useState(false);
+  const [hostName, setHostName] = useState('the host');
   const [saving, setSaving] = useState(false);
   const back = `/r/${code}`;
 
@@ -54,16 +56,23 @@ export function ChangePuzzle() {
     Promise.all([backend.joinRoom(code, getName()), backend.userId()])
       .then(([r, me]) => {
         if (!live) return;
-        // Only the host, and only before the puzzle starts.
-        if (r.hostId !== me || r.status !== 'lobby') navigate(back, { replace: true });
-        else setRoom(r);
+        // Only before the puzzle starts. The guest can look but not pick.
+        if (r.status !== 'lobby') { navigate(back, { replace: true }); return; }
+        setIsHost(r.hostId === me);
+        setRoom(r);
+        if (r.hostId !== me) {
+          backend.players(r.id).then((ps) => {
+            const host = ps.find((p) => p.userId === r.hostId);
+            if (live && host) setHostName(host.name);
+          }).catch(() => {});
+        }
       })
       .catch(() => { if (live) navigate(back, { replace: true }); });
     return () => { live = false; };
   }, [code]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const pick = async (puzzleId: string) => {
-    if (!room || saving) return;
+    if (!room || saving || !isHost) return;
     setSaving(true);
     try {
       await backend.updateRoom(room, { puzzleId });
@@ -85,8 +94,11 @@ export function ChangePuzzle() {
               titleId="change-title"
               title="Change the puzzle"
               titleAs="h1"
-              intro={`Pick a new picture for room ${formatCode(code)}. Your partner sees it straight away.`}
+              intro={isHost
+                ? `Pick a new picture for room ${formatCode(code)}. Your partner sees it straight away.`
+                : `Only ${hostName} can change the puzzle. Have a look, and tell ${hostName} if you'd like a different one.`}
               current={room.puzzleId}
+              viewOnly={!isHost}
               onPick={pick}
               actionLabel={(t) => `Use ${t} for this room`}
               onError={toast.show}

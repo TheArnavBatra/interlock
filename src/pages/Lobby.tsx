@@ -156,11 +156,9 @@ function LobbyReady({ code, r, settingsOpen, setSettingsOpen }: {
             </div>
             <figcaption className="muted">The lines show how the picture will be cut.</figcaption>
           </figure>
-          {r.isHost && (
-            <Button variant="secondary" className="change-puzzle" onClick={() => navigate(`/r/${code}/puzzle`)}>
-              Change puzzle
-            </Button>
-          )}
+          <Button variant="secondary" className="change-puzzle" onClick={() => navigate(`/r/${code}/puzzle`)}>
+            Change puzzle
+          </Button>
         </section>
 
         <div className="lobby-side">
@@ -236,7 +234,10 @@ function LobbyReady({ code, r, settingsOpen, setSettingsOpen }: {
                 </>
               )
             ) : (
-              <p className="waiting" role="status">Waiting for {r.partner?.name ?? 'the host'} to start</p>
+              <>
+                <p className="waiting" role="status">Only {r.partner?.name ?? 'the host'} can start the puzzle</p>
+                <Button size="big" className="lobby-start lobby-start--locked" disabled>Start puzzle</Button>
+              </>
             )}
           </footer>
         </div>
