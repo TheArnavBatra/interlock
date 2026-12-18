@@ -19,7 +19,8 @@ The design and behaviour follow the **Paper Table spec** at
 - **`.env` is never committed.** It holds the Supabase URL and publishable key.
 - **Database changes go in a new file** in `supabase/migrations/` (`0004_…`). The
   user's Supabase project has to be updated by hand: paste the file into the SQL
-  editor and run it. Already applied: 0001 to 0013.
+  editor and run it. Already applied: 0001 to 0013. Not yet: 0014 (Solo/Duo) and
+  0015 (the Daily); see the rollout in `docs/daily-and-modes-plan.md` before running them.
 - **Verify changes in the browser** before calling them done (see Testing).
 
 ## Commands
@@ -29,6 +30,8 @@ npm run dev      # http://localhost:5173
 npm run build    # tsc + vite build; must pass before committing
 npm test         # type-check the tests, then Vitest (unit, backend, database, screens)
 npm run e2e      # Playwright: two-player runs in a real browser, local mode
+npm run daily:sheet   # Daily art for editions 1–30 into docs/daily/ (needs a dev server)
+npm run daily:screens # Daily screens into docs/daily/screens/ (local-mode server on 5174)
 ```
 
 ## Stack
@@ -43,12 +46,13 @@ deployed yet.
 | Path | What it is |
 | --- | --- |
 | `src/ui/` | Design tokens (`tokens.css`), base components, icons, top nav, Settings dialog, name sheet |
-| `src/pages/` | Home, NewPuzzle (`/new` and `/r/:code/puzzle`), Lobby, Play (the board screen), Finish, MyPuzzles, Profile, SignIn, Showcase (`/components`, a dev-only style guide). One CSS file per screen |
+| `src/pages/` | Home, NewPuzzle (`/new` and `/r/:code/puzzle`), Lobby, Play (the board screen), Finish, MyPuzzles, Profile, SignIn, DailyPage (`/daily`, with `DailyCard`, `useDaily`, `hint.ts`), Showcase (`/components`) and DailySheet (`/daily-sheet`), both dev-only. One CSS file per screen |
 | `src/board/` | `Board.tsx`: the SVG table (one `<g role=button>` per piece, camera in the viewBox, lift/settle/remote layers, fall and spread motion). `Overlays.tsx`: partner cursor, pings, reactions |
 | `src/engine/` | `cut.ts` (seeded bezier piece outlines), `sprites.ts` (pre-cut PNG per piece), `layout.ts` (table size, starting pile, `spread()`), `store.ts` (pieces, groups, snapping, placing), `build.ts`, `art.ts`, `filters.ts` (colour groups) |
 | `src/net/` | The `Backend` interface (`types.ts`) and two implementations: `supabase.ts` and `local.ts`. `useRoom.ts` is the room hook the screens use |
-| `src/lib/` | `rng.ts` (mulberry32), `code.ts` (room codes), `feedback.ts` (WebAudio tones and taps, vibration), `photo.ts` (downscale uploads) |
-| `src/data/library.ts` | Built-in puzzles, the daily puzzle, piece-count options |
+| `src/lib/` | `rng.ts` (mulberry32), `code.ts` (room codes), `feedback.ts` (WebAudio tones and taps, vibration), `photo.ts` (downscale uploads), `daily.ts` (Daily editions, streaks, week, share text) |
+| `src/puzzle/` | Built-in pictures drawn on canvas (`gallery.ts`); Daily editions: `daily-spec.ts` (which picture and clue each day gets) and `daily-art.ts` (drawing) |
+| `src/data/library.ts` | Built-in puzzles, piece-count options |
 | `src/settings.ts` | Per-player settings in localStorage |
 | `supabase/migrations/` | Schema, RLS, RPCs (`create_room`, `join_room`, `claim_piece`, `release_piece`, `start_room`, `finish_room`, `set_guide`, `my_rooms`, `remove_player`, `delete_room`, `leave_room`), storage bucket |
 
@@ -90,7 +94,7 @@ deployed yet.
   in-progress warning. The guest sees the same page as View puzzles, to browse
   only (it stays connected to the room, so they move to the board when the host
   starts), and a greyed-out Start. Picking under the Quick filter starts at 48
-  pieces. Daily rotates through the library by date (midnight UTC).
+  pieces.
 - **Tall pictures.** Starting a tall photo turns the grid (10 x 12, not 12 x 10),
   and tab size comes from a cell's shorter side, so pieces keep their shape.
 - **Starting a puzzle you already have going.** If any unfinished room of yours
@@ -105,9 +109,21 @@ deployed yet.
   A trash button on your photo cards deletes one (0012, `delete_photo`), but not
   while an unfinished room uses it. Finished rooms keep the name and show
   "Photo deleted"; their finish screen hides rematch, share and replay.
-- **First visit.** With no puzzle in progress, Home shows a live mini-board
-  (`src/ui/MiniBoard.tsx`) of today's puzzle where the Continue card would be,
-  still under reduced motion, with Try today's puzzle (48 pieces).
+- **Solo and Duo.** `/new` has a switch (With someone / On your own, remembered);
+  a room's seat count (`capacity` 1 or 2, 0014) is fixed when it's made. A Solo
+  room is private: no code, invite, partner, pings or name sheet.
+- **The Daily** (`/daily`, 0015). One 24-piece (6 x 4) picture a day, the same
+  for everyone, numbered from `DAILY_LAUNCH` (a placeholder until launch) and
+  changing at midnight UTC by the server's clock. Its picture stays hidden until
+  solved: number and clue only, no break, guide, lobby art or thumbnail; pieces
+  start spread. Play solo goes straight to the board; Play together opens a
+  lobby the host can start alone. Starting again the same day resumes the same
+  room (`start_daily`). `finish_room` credits every member who placed a piece,
+  once per player per edition (`daily_results`), if it finished that day;
+  later it's practice. Hint outlines one piece's spot. The result shows time,
+  hints, streak and the week, and Share copies spoiler-free text. Home shows a
+  Today card beside Continue. Art: `docs/daily-and-modes-plan.md` explains how to
+  add more without changing past days.
 - **Rematch.** The first player to ask creates the room and records it on the
   finished room (`rematch_code`, `claim_rematch`, 0010), so both always land in
   the same one. Finishing alone says You finished it and offers Play this one again.
@@ -147,6 +163,10 @@ deployed yet.
   - `src/engine/*.test.ts`, `src/lib/lib.test.ts`: the rules (cut, join, place,
     turn, spread, save), codes, dates, library, crop.
   - `src/net/local.test.ts`: the local backend as two players.
+  - `src/lib/daily.test.ts`: the Daily clock (time zones, DST, leap days), streaks,
+    share text, and a fingerprint of editions 1–60. `src/net/daily.database.test.ts`:
+    the Daily's database rules with a movable clock. `src/net/upgrade.test.ts`: an
+    old game survives migrations 0014 and later.
   - `src/net/database.test.ts`: every migration in an in-memory Postgres (PGlite)
     with Supabase stubbed (`supabase/test/supabase-stub.sql`), checking the RPCs
     and row-level security as different users. A new migration is picked up on

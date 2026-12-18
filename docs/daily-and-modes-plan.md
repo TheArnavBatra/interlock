@@ -95,14 +95,64 @@ Share text: `Interlock Daily #42 · 24/24 · Together · 6 days in a row https:/
 
 **Tomorrow.** At midnight UTC, or on refocus or reconnect, the card becomes #43. A board you have open stays on #42. If it's finished after midnight, the result screen says "Finished after #42 closed, so this one's practice", and the card already says so before the cutoff ("Finish by 00:00 UTC, in 40 min, to count").
 
-## Stages (each with its tests, committed locally, nothing pushed)
+## Stages (all built Dec 19, each committed locally, nothing pushed)
 
-1. Fixes: claim failure, save size, unknown ids.
-2. Capacity, Solo and Duo (migration 0014a part), screens.
-3. Daily edition clock, art generator, clues, contact sheet.
-4. Daily database: results, start, finish credit, streak (0014), local mirror.
-5. Daily screens: `/daily`, Home card, spoiler suppression, result, share.
-6. Browser runs and acceptance stories, staging checklist, report.
+1. Fixes: a failed claim is unresolved, not won; a pending or refused move can't finish; only changed pieces are saved (a 500-piece solve saves under 1,000 rows, was over 100,000).
+2. Unknown puzzle ids show "Picture not available" instead of another picture.
+3. Solo and Duo: a seat count fixed when the room is made (migration 0014).
+4. Daily clock, art generator, clues, contact sheet (`/daily-sheet`, `npm run daily:sheet`).
+5. Daily database: results, start, credit on finish, guard on room writes (migration 0015), local mirror.
+6. Daily screens: `/daily`, Today card on Home, hidden picture, Hint, result, week, Share.
+7. Browser runs: the four stories, phone, sideways and desktop sizes, with and without motion (`npm run daily:screens` saves screenshots).
+
+## Rollout (needs your go-ahead at each step)
+
+1. **Pick the launch date.** Set `DAILY_LAUNCH` in `src/lib/daily.ts` and the matching `date '…'` in `daily_edition()` in `supabase/migrations/0015_daily.sql` (a test checks they agree). Edition 1 is that UTC day. Do this before 0015 is run; after that the date can only change in a new migration, and changing it renumbers every edition.
+2. **Run 0014, then 0015** in the Supabase SQL editor, in that order. Both keep existing rooms working: old rooms become Duo, have no Daily edition, and finish as before (`src/net/upgrade.test.ts` runs this upgrade on an old game).
+3. **Push and deploy** the app. The old app version still works against the new database, except that a direct write to a room's status is now refused (the old app never does one).
+4. **Staging checklist** below, with two real accounts.
+
+To undo: the app can be rolled back on Vercel. The database changes can stay (they're additive), or be removed by a new migration that drops `daily_results`, `daily_attempts`, the `rooms_guard` trigger and the Daily functions; Daily results would be lost.
+
+## Staging checklist (not covered by local tests)
+
+Local tests run against an in-memory Postgres with one connection and the local backend, so these need a real Supabase project:
+
+- [ ] Two accounts press Play solo at the same moment in two browsers: each gets one room (row lock in `start_daily`). One account in two tabs at once: one room.
+- [ ] Two players finish a together Daily at the same moment: one result each, nothing doubled (`finish_room` takes a row lock).
+- [ ] The Today card and `/daily` show the edition from the server's clock on a device whose clock is wrong.
+- [ ] A Daily played together over Realtime: the guest follows the host to the board, moves and hints work, both see Together.
+- [ ] Results survive deleting the room (`room_id` becomes empty), and `/daily` still shows the week.
+- [ ] Row-level security: another account can't read your `daily_results`, and nobody can read `daily_attempts`.
+- [ ] The Share button opens the share sheet on a phone (iOS Safari, Android Chrome).
+
+## Adding art and editions
+
+- No daily upkeep: every edition is worked out from its number, forever.
+- **Change a coming day:** add an entry to `OVERRIDES` in `src/puzzle/daily-spec.ts` for an edition not published yet (scene, subject, palette, composition or clue).
+- **New scenes, subjects or palettes:** add a new era to `ERAS` that starts at a future edition, with new drawing functions beside the old ones in `daily-art.ts`. Never edit an era that has started; the fingerprint test (`src/puzzle/__fixtures__/daily-v1-first-60.json`) fails if editions 1–60 change.
+- Check new art with `/daily-sheet?from=N&n=30` (dev only) or `npm run daily:sheet N 30`.
+
+## Metrics (from `daily_results` alone)
+
+```sql
+select edition,
+       count(*) as solvers,
+       count(*) filter (where mode = 'together') as together,
+       count(*) filter (where hints > 0) as used_hints,
+       percentile_cont(0.5) within group (order by seconds) as median_seconds
+from daily_results group by edition order by edition desc;
+```
+
+Returning players: players with a result on two editions in a row, from the same table.
+
+## Limitations
+
+- Credit checks that all 24 pieces are marked placed by members, not that each sits exactly in its slot: a member could write `placed` for pieces directly. It only affects that player's own result.
+- Hints are counted per tab and sent with the finish: a reload during the puzzle resets the count shown.
+- A first start fixes the mode: pressing Play together after Play solo the same day resumes the solo room.
+- A finish just before midnight whose save reaches the server after midnight counts as practice.
+- Local mode keeps results per tab (each tab is a player).
 
 ## Decisions (Dec 19)
 
