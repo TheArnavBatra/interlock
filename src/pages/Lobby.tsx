@@ -207,8 +207,11 @@ function LobbyReady({ code, r, settingsOpen, setSettingsOpen }: {
               disabled={readOnly}
             />
             <div className="toggle-row">
-              <span id="opt-rotate" className="toggle-title">Rotate pieces</span>
-              <Switch checked={room.rotation} onChange={(rotation) => change({ rotation })} labelledBy="opt-rotate" disabled={readOnly} />
+              <span className="toggle-text">
+                <span id="opt-rotate" className="toggle-title">Rotate pieces</span>
+                <span id="opt-rotate-hint" className="toggle-hint">Pieces start turned. Tap one to rotate it.</span>
+              </span>
+              <Switch checked={room.rotation} onChange={(rotation) => change({ rotation })} labelledBy="opt-rotate" describedBy="opt-rotate-hint" disabled={readOnly} />
             </div>
             <div className="toggle-row">
               <span id="opt-edges" className="toggle-title">Sort edges first</span>
