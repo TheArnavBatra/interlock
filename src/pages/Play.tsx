@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { Avatar, AvatarStack, Button, Card, Chip, IconButton, Label, Segmented, ToastRegion, useToast } from '../ui/components';
 import { RemovePartner } from '../ui/RemovePartner';
+import { PlayersSheet } from '../ui/PlayersSheet';
 import { SettingsDialog } from '../ui/SettingsDialog';
 import { NameSheet } from '../ui/NameSheet';
 import { Board, type BoardHandle, type Motion, type RemoteHold } from '../board/Board';
@@ -131,6 +132,7 @@ function PlayRoom({ code }: { code: string }) {
   const [settings] = useSettings();
   const isPhone = useIsPhone();
   const [viewMoved, setViewMoved] = useState(false);
+  const [playersOpen, setPlayersOpen] = useState(false);
   const toast = useToast();
   const boardRef = useRef<BoardHandle>(null);
 
@@ -483,6 +485,25 @@ function PlayRoom({ code }: { code: string }) {
     ...(r.partner ? [{ name: r.partner.name, player: 'them' as const }] : []),
   ];
   const title = room ? puzzle.title : 'Opening room';
+  const playerList = (
+    <ul className="panel-players">
+      <li>
+        <Avatar name={r.name} player="me" size={32} />
+        <div><p className="pp-name">{r.name}</p><p className="muted">{mine} placed this session</p></div>
+      </li>
+      <li>
+        <Avatar name={r.partner?.name ?? '?'} player="them" size={32} />
+        <div>
+          <p className="pp-name">
+            {r.partner?.name ?? 'Your partner'}
+            {remote && <span className="dots" aria-label="holding a piece"><i /><i /><i /></span>}
+          </p>
+          <p className="muted">{r.partner ? `${theirs} placed this session` : 'Not here yet'}</p>
+        </div>
+        {r.isHost && r.partner && <RemovePartner partnerName={r.partner.name} onRemove={r.removePartner} />}
+      </li>
+    </ul>
+  );
 
   return (
     <div className="il-root play" onPointerDownCapture={unlockAudio}>
@@ -494,12 +515,19 @@ function PlayRoom({ code }: { code: string }) {
               <h1 className="play-title">{title}</h1>
               <p className="muted">{done} of {total} · Room {formatCode(code)}</p>
             </div>
-            <AvatarStack players={players} size={30} />
+            <button type="button" className="play-players-btn" onClick={() => setPlayersOpen(true)} aria-label="Players and invite">
+              <AvatarStack players={players} size={30} />
+            </button>
             <IconButton icon="settings" label="Settings" onClick={() => setSettingsOpen(true)} />
           </header>
-          <div className="status-strip" aria-live="polite">
-            <span className="status-dot" aria-hidden="true" />{status}
+          <div className="status-strip">
+            <span className="status-dot" aria-hidden="true" />
+            <span aria-live="polite">{status}</span>
+            {!r.partner && <button type="button" className="status-invite" onClick={invite}>Invite</button>}
           </div>
+          <PlayersSheet open={playersOpen} onClose={() => setPlayersOpen(false)} code={code} hasPartner={!!r.partner} onInvite={invite}>
+            {playerList}
+          </PlayersSheet>
         </>
       ) : (
         <header className="play-bar">
@@ -578,23 +606,7 @@ function PlayRoom({ code }: { code: string }) {
           <aside className="panel" aria-label="Puzzle tools">
             <section>
               <Label as="h2">Playing now</Label>
-              <ul className="panel-players">
-                <li>
-                  <Avatar name={r.name} player="me" size={32} />
-                  <div><p className="pp-name">{r.name}</p><p className="muted">{mine} placed this session</p></div>
-                </li>
-                <li>
-                  <Avatar name={r.partner?.name ?? '?'} player="them" size={32} />
-                  <div>
-                    <p className="pp-name">
-                      {r.partner?.name ?? 'Your partner'}
-                      {remote && <span className="dots" aria-label="holding a piece"><i /><i /><i /></span>}
-                    </p>
-                    <p className="muted">{r.partner ? `${theirs} placed this session` : 'Not here yet'}</p>
-                  </div>
-                  {r.isHost && r.partner && <RemovePartner partnerName={r.partner.name} onRemove={r.removePartner} />}
-                </li>
-              </ul>
+              {playerList}
             </section>
             <section>
               <Label as="h2">Progress</Label>
