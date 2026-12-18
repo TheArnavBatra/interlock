@@ -49,16 +49,35 @@ describe('keyboard placement', () => {
 });
 
 describe('saving', () => {
-  it('saves only the pieces that moved, not the whole finished area', () => {
-    const s = looseStore(20, 15);
+  /** Rows saved placing every piece of a 500-piece puzzle one by one, in this order. */
+  function rowsFor(order: (n: number) => number[]) {
+    const s = looseStore(25, 20);
     let rows = 0;
-    for (const p of s.pieces) {
-      const [tx, ty] = s.target(p.idx);
+    for (const i of order(s.pieces.length)) {
+      const p = s.pieces[i];
+      if (p.placed) continue;
+      const [tx, ty] = s.target(i);
       rows += s.drop(p.group, tx - p.x, ty - p.y, 'me', 0.3).changed.length;
     }
     expect(s.isComplete()).toBe(true);
-    // One row per piece, plus a little for groups that merged.
-    expect(rows).toBeLessThan(s.pieces.length * 3);
+    return rows;
+  }
+  const range = (n: number) => [...Array(n).keys()];
+
+  it.each([
+    ['in order', range],
+    ['in reverse', (n: number) => range(n).reverse()],
+    ['shuffled', (n: number) => {
+      let seed = 3;
+      const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+      const a = range(n);
+      for (let i = n - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+      return a;
+    }],
+  ])('saves about one row per piece, not the whole finished area (%s)', (_, order) => {
+    // Was 125,250 placing in reverse: every join re-saved the whole finished area.
+    // A shuffled order still renames some patches as they meet (about 2 rows a piece).
+    expect(rowsFor(order)).toBeLessThan(500 * 2.5);
   });
 });
 

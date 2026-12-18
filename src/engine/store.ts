@@ -9,7 +9,7 @@ export interface Piece {
   y: number;
   /** Quarter turns clockwise, 0–3. Pieces only join or place when upright. */
   rot: number;
-  /** Connected cluster; always the smallest idx in it. */
+  /** Connected cluster: the idx of one of its pieces (see join). */
   group: number;
   placed: boolean;
   placedBy: string | null;
@@ -270,8 +270,15 @@ export class PuzzleStore {
     for (const p of this.pieces) if (p.group === group) { p.x += dx; p.y += dy; }
   }
 
+  /**
+   * Two groups become one. The bigger keeps its id and only the smaller's pieces
+   * are relabelled, so a piece joining the finished area doesn't re-save all of it.
+   */
   private join(a: number, b: number): number {
-    const keep = Math.min(a, b), gone = Math.max(a, b);
+    let na = 0, nb = 0;
+    for (const p of this.pieces) { if (p.group === a) na++; else if (p.group === b) nb++; }
+    const keep = na > nb || (na === nb && a < b) ? a : b;
+    const gone = keep === a ? b : a;
     let placed = false;
     for (const p of this.pieces) {
       if (p.group === gone) p.group = keep;

@@ -56,7 +56,8 @@ deployed yet.
 - **Same cut on both screens.** A room stores `{puzzleId, cols, rows, seed}`, and
   both clients generate identical pieces from the seed. Only positions are synced.
 - **Positions are normalized 0–1 of the table** in records, in the DB and over the
-  wire. The store works in table units. A group's id is its smallest piece index.
+  wire. The store works in table units. A group's id is one of its pieces' index; when
+  two groups join, the bigger keeps its id, so joins re-save as few rows as possible.
 - **Backend choice.** Local mode runs when `VITE_SUPABASE_URL` or
   `VITE_SUPABASE_ANON_KEY` is missing: localStorage plus BroadcastChannel, so two
   tabs act as two players.
