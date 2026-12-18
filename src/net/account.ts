@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { User } from '@supabase/supabase-js';
 import { isLocalMode } from './mode';
 import { sb } from './supabase';
-import { getName, setName } from './identity';
+import { getName, onNameChange, setName } from './identity';
 
 /**
  * Signing in (spec §7: anonymous players can upgrade to a full account).
@@ -28,7 +28,12 @@ export function useAccount() {
   useEffect(() => {
     if (isLocalMode) return;
     const auth = sb().auth;
-    auth.getSession().then(({ data }) => setState({ ready: true, account: toAccount(data.session?.user) }));
+    auth.getSession().then(({ data }) => {
+      const account = toAccount(data.session?.user);
+      // On a new device, bring the name saved on the account.
+      if (account && !getName()) loadProfileName().then((n) => { if (n && !getName()) setName(n); });
+      setState({ ready: true, account });
+    });
     const { data } = auth.onAuthStateChange((_e, session) => {
       const account = toAccount(session?.user);
       // A Google account brings a name; use its first word if the player hasn't picked one.
@@ -69,6 +74,28 @@ export async function emailSignInLink(email: string, next: string) {
   const { error } = await sb().auth.signInWithOtp({ email, options: { emailRedirectTo } });
   if (error) throw error;
 }
+
+/** Keep the display name on the account too, so it follows the player to other devices. */
+export async function saveProfileName(name: string) {
+  if (isLocalMode) return;
+  const { data } = await sb().auth.getSession();
+  const user = data.session?.user;
+  if (!user || user.is_anonymous) return;
+  await sb().from('profiles').upsert({ id: user.id, display_name: name.trim().slice(0, 24), updated_at: new Date().toISOString() });
+}
+
+/** The name saved on the account, if any. */
+export async function loadProfileName(): Promise<string | null> {
+  if (isLocalMode) return null;
+  const { data } = await sb().auth.getSession();
+  const user = data.session?.user;
+  if (!user || user.is_anonymous) return null;
+  const res = await sb().from('profiles').select('display_name').eq('id', user.id).maybeSingle();
+  return (res.data?.display_name as string | undefined) || null;
+}
+
+// Any name change (name sheet, Settings, profile) is saved to the account.
+if (!isLocalMode) onNameChange(() => { const n = getName(); if (n) void saveProfileName(n); });
 
 export async function signOut() {
   await sb().auth.signOut();

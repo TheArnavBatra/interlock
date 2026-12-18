@@ -18,6 +18,12 @@ export function setName(name: string) {
   listeners.forEach((l) => l());
 }
 
+/** Called whenever the name changes. */
+export function onNameChange(fn: () => void) {
+  listeners.add(fn);
+  return () => { listeners.delete(fn); };
+}
+
 export function useName(): string {
   return useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, getName);
 }
