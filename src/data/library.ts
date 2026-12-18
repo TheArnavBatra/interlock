@@ -6,8 +6,8 @@ export interface Puzzle {
   id: string;        // gallery picture id
   title: string;
   style: string;
+  /** Simpler pictures, listed under Quick and started at 48 pieces from there. */
   quick?: boolean;
-  under20?: boolean;
   /** "Show pieces" groups after All and Edges. */
   groups: ColorGroup[];
 }
@@ -25,7 +25,7 @@ export const PUZZLES: Puzzle[] = [
     { name: 'Warm', rule: { by: 'hue', from: 330, to: 70 } },
     { name: 'Cool', rule: { by: 'hue', from: 150, to: 300 } },
   ] },
-  { id: 'night-garden', title: 'Night garden', style: 'Illustration', under20: true, groups: [
+  { id: 'night-garden', title: 'Night garden', style: 'Illustration', quick: true, groups: [
     { name: 'Flowers', rule: { by: 'light', min: 0.3 } },
     { name: 'Night sky', rule: { by: 'light', max: 0.3 } },
   ] },
@@ -33,11 +33,11 @@ export const PUZZLES: Puzzle[] = [
     { name: 'Sky', rule: { by: 'area', from: 0, to: 0.3 } },
     { name: 'Buildings', rule: { by: 'area', from: 0.6, to: 1 } },
   ] },
-  { id: 'paper-quilt', title: 'Paper quilt', style: 'Pattern', quick: true, under20: true, groups: [
+  { id: 'paper-quilt', title: 'Paper quilt', style: 'Pattern', quick: true, groups: [
     { name: 'Warm', rule: { by: 'hue', from: 0, to: 60 } },
     { name: 'Teal', rule: { by: 'hue', from: 150, to: 200 } },
   ] },
-  { id: 'lemon-grove', title: 'Lemon grove', style: 'Illustration', under20: true, groups: [
+  { id: 'lemon-grove', title: 'Lemon grove', style: 'Illustration', quick: true, groups: [
     { name: 'Lemons', rule: { by: 'hue', from: 40, to: 70, minSat: 0.3 } },
     { name: 'Leaves', rule: { by: 'hue', from: 90, to: 160 } },
   ] },

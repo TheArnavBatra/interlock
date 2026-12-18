@@ -119,7 +119,7 @@ export function Home() {
           <PuzzleLibrary
             titleId="library-title"
             title="Pick a puzzle"
-            onPick={(id) => create(id)}
+            onPick={(id, count) => create(id, count)}
             actionLabel={(t) => `Start a room with ${t}`}
             onError={toast.show}
           />

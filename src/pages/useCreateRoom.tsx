@@ -14,24 +14,24 @@ import { usePuzzle } from '../net/photos';
 export function useCreateRoom(onError: (message: string) => void) {
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
-  const [askName, setAskName] = useState<string | null>(null); // puzzle waiting on a name
-  const [going, setGoing] = useState<{ puzzleId: string; rooms: MyRoom[] } | null>(null);
+  const [askName, setAskName] = useState<{ puzzleId: string; count: number } | null>(null); // waiting on a name
+  const [going, setGoing] = useState<{ puzzleId: string; count: number; rooms: MyRoom[] } | null>(null);
   const goingPuzzle = usePuzzle(going?.puzzleId);
 
-  const create = async (puzzleId: string, fresh = false) => {
-    if (!getName()) { setAskName(puzzleId); return; }
+  const create = async (puzzleId: string, count = 120, fresh = false) => {
+    if (!getName()) { setAskName({ puzzleId, count }); return; }
     setBusy(true);
     if (!fresh) {
       const mine = await backend.myRooms().catch(() => [] as MyRoom[]);
       const same = mine.filter((r) => r.puzzleId === puzzleId && r.status !== 'finished');
       if (same.length) {
-        setGoing({ puzzleId, rooms: same });
+        setGoing({ puzzleId, count, rooms: same });
         setBusy(false);
         return;
       }
     }
     try {
-      const o = pieceOption(120);
+      const o = pieceOption(count);
       const room = await backend.createRoom({ puzzleId, cols: o.cols, rows: o.rows, rotation: false, edgesFirst: true }, getName());
       navigate(`/r/${room.code}`);
     } catch {
@@ -44,7 +44,7 @@ export function useCreateRoom(onError: (message: string) => void) {
     <>
       <NameSheet
         open={askName !== null}
-        onDone={() => { const id = askName!; setAskName(null); create(id); }}
+        onDone={() => { const a = askName!; setAskName(null); create(a.puzzleId, a.count); }}
         onCancel={() => setAskName(null)}
       />
       <ResumeDialog
@@ -53,7 +53,7 @@ export function useCreateRoom(onError: (message: string) => void) {
         rooms={going?.rooms ?? []}
         busy={busy}
         onResume={(r) => navigate(`/r/${r.code}`)}
-        onStartNew={async () => { const id = going!.puzzleId; await create(id, true); setGoing(null); }}
+        onStartNew={async () => { const g = going!; await create(g.puzzleId, g.count, true); setGoing(null); }}
         onCancel={() => setGoing(null)}
       />
     </>

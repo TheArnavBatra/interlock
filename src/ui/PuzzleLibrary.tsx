@@ -8,13 +8,15 @@ import { backend, isLocalMode, type MyPhoto } from '../net';
 import { ArtImg, rememberPhotoTitles } from '../net/photos';
 import './puzzle-library.css';
 
-const FILTERS = ['All', 'Quick', 'under 20 min', 'Your photos'] as const;
+const FILTERS = ['All', 'Quick', 'Your photos'] as const;
 type Filter = (typeof FILTERS)[number];
+const FILTER_LABEL: Record<Filter, string> = { All: 'All', Quick: 'Quick, 48 pieces', 'Your photos': 'Your photos' };
+/** Puzzles picked under Quick start at this many pieces, about 10 minutes together. */
+export const QUICK_COUNT = 48;
 
 function matches(p: Puzzle, f: Filter): boolean {
   if (f === 'All') return true;
   if (f === 'Quick') return !!p.quick;
-  if (f === 'under 20 min') return !!p.under20;
   return false; // Your photos are listed separately
 }
 
@@ -29,7 +31,8 @@ export function PuzzleLibrary({ titleId, title, titleAs: Title = 'h2', intro, on
   titleAs?: 'h1' | 'h2';
   /** A line under the heading. */
   intro?: string;
-  onPick: (puzzleId: string) => void;
+  /** `count` is set when the puzzle was picked under Quick (48 pieces). */
+  onPick: (puzzleId: string, count?: number) => void;
   /** Screen-reader label for a card, e.g. "Start a room with Harbour at dusk". */
   actionLabel: (title: string) => string;
   /** The room's puzzle, when changing it: marked and not pickable. */
@@ -104,7 +107,7 @@ export function PuzzleLibrary({ titleId, title, titleAs: Title = 'h2', intro, on
         <Title id={titleId} className="h2">{title}</Title>
         <div className="chips" role="group" aria-label="Filter puzzles">
           {FILTERS.map((f) => (
-            <Chip key={f} selected={filter === f} onClick={() => setFilter(f)}>{f}</Chip>
+            <Chip key={f} selected={filter === f} onClick={() => setFilter(f)}>{FILTER_LABEL[f]}</Chip>
           ))}
         </div>
       </div>
@@ -130,7 +133,7 @@ export function PuzzleLibrary({ titleId, title, titleAs: Title = 'h2', intro, on
               <li key={p.id} id={p.id === daily && !current ? 'daily' : undefined}>
                 <Card
                   className="puzzle-card"
-                  onClick={viewOnly ? undefined : () => { if (!isCurrent) onPick(p.id); }}
+                  onClick={viewOnly ? undefined : () => { if (!isCurrent) onPick(p.id, filter === 'Quick' ? QUICK_COUNT : undefined); }}
                   aria-label={isCurrent ? `${p.title}, the puzzle in this room` : actionLabel(p.title)}
                   aria-current={isCurrent || undefined}
                 >
@@ -141,7 +144,7 @@ export function PuzzleLibrary({ titleId, title, titleAs: Title = 'h2', intro, on
                   </div>
                   <div className="puzzle-meta">
                     <p className="puzzle-title">{p.title}</p>
-                    <p className="muted">{p.style} · 48 to 500 pieces</p>
+                    <p className="muted">{filter === 'Quick' ? '48 pieces, about 10 minutes' : `${p.style} · 48 to 500 pieces`}</p>
                   </div>
                 </Card>
               </li>

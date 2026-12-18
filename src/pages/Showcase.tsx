@@ -35,7 +35,7 @@ const COUNTS = [
   { value: 500, label: '500' },
 ] as const;
 
-const FILTERS = ['All', 'Quick', 'under 20 min', 'Your photos'];
+const FILTERS = ['All', 'Quick, 48 pieces', 'Your photos'];
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (

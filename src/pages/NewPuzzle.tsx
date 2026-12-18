@@ -8,6 +8,7 @@ import { PuzzleLibrary } from '../ui/PuzzleLibrary';
 import { useCreateRoom } from './useCreateRoom';
 import { backend } from '../net';
 import { useRoom } from '../net/useRoom';
+import { pieceOption } from '../data/library';
 import { formatCode } from '../lib/code';
 import './new-puzzle.css';
 
@@ -27,7 +28,7 @@ export function NewPuzzle() {
           title="Pick a puzzle"
           titleAs="h1"
           intro="Pick the picture for your room, or turn one of your photos into a puzzle. You choose the number of pieces next."
-          onPick={(id) => create(id)}
+          onPick={(id, count) => create(id, count)}
           actionLabel={(t) => `Start a room with ${t}`}
           onError={toast.show}
         />
@@ -62,11 +63,12 @@ export function ChangePuzzle() {
     if (room?.status === 'finished') navigate(`/r/${code}/finish`, { replace: true });
   }, [r.state.phase, room?.status]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const pick = async (puzzleId: string) => {
+  const pick = async (puzzleId: string, count?: number) => {
     if (!room || saving || !isHost) return;
     setSaving(true);
     try {
-      await backend.updateRoom(room, { puzzleId });
+      const grid = count ? pieceOption(count) : null;
+      await backend.updateRoom(room, grid ? { puzzleId, cols: grid.cols, rows: grid.rows } : { puzzleId });
       navigate(back);
     } catch {
       toast.show("Couldn't change the puzzle. Check your connection and try again.");
