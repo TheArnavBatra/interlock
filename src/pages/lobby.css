@@ -56,3 +56,4 @@
 .change-puzzle { margin-top: var(--s-4); }
 /* The guest sees Start, greyed out: only the host can start. */
 .lobby-start--locked:disabled { opacity: 1; background: var(--line); color: var(--ink-2); box-shadow: none; }
+.start-error { margin: 0; color: var(--accent); font-size: var(--fs-small); font-weight: 500; }

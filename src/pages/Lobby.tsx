@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { Avatar, Button, Card, Label, Segmented, Switch } from '../ui/components';
 import { Icon } from '../ui/Icon';
@@ -56,7 +56,7 @@ function LobbyRoom({ code }: { code: string }) {
       </div>
     );
   }
-  return <LobbyReady code={code} r={r} settingsOpen={settingsOpen} setSettingsOpen={setSettingsOpen} />;
+  return <LobbyReady code={code} r={r} settingsOpen={settingsOpen} setSettingsOpen={setSettingsOpen} onStarted={play} />;
 }
 
 /** Room missing, full, or the server can't be reached. */
@@ -78,11 +78,12 @@ function RoomProblem({ error, code }: { error: 'room_not_found' | 'room_full' | 
   );
 }
 
-function LobbyReady({ code, r, settingsOpen, setSettingsOpen }: {
+function LobbyReady({ code, r, settingsOpen, setSettingsOpen, onStarted }: {
   code: string;
   r: ReturnType<typeof useRoom>;
   settingsOpen: boolean;
   setSettingsOpen: (v: boolean) => void;
+  onStarted: () => void;
 }) {
   const navigate = useNavigate();
   const room = r.room!;
@@ -102,11 +103,16 @@ function LobbyReady({ code, r, settingsOpen, setSettingsOpen }: {
   const link = `${window.location.host}/r/${code}`;
   const readOnly = !r.isHost;
 
+  // Option changes still on their way to the database; Start waits for them.
+  const pendingOptions = useRef(new Set<Promise<unknown>>());
   const change = (patch: Partial<Pick<RoomInfo, 'cols' | 'rows' | 'rotation' | 'edgesFirst'>>) => {
     const next = { ...room, ...patch };
     next.count = next.cols * next.rows;
     r.setRoom(next);
-    backend.updateRoom(room, patch);
+    const p: Promise<unknown> = backend.updateRoom(room, patch)
+      .catch(() => setStartError("Couldn't save that setting. Check your connection."))
+      .finally(() => pendingOptions.current.delete(p));
+    pendingOptions.current.add(p);
   };
 
   const [copyFailed, setCopyFailed] = useState(false);
@@ -123,8 +129,22 @@ function LobbyReady({ code, r, settingsOpen, setSettingsOpen }: {
     setCopyFailed(!ok);
   };
 
+  const [startError, setStartError] = useState<string | null>(null);
   const start = async () => {
+    if (starting) return;
     setStarting(true);
+    setStartError(null);
+    try {
+      await Promise.allSettled([...pendingOptions.current]);
+      await startNow();
+      // Open the board now; the partner moves over on the 'start' event or the room update.
+      onStarted();
+    } catch {
+      setStartError("Couldn't start the puzzle. Check your connection and try again.");
+      setStarting(false);
+    }
+  };
+  const startNow = async () => {
     const art = await loadArt(room.puzzleId);
     // The grid follows the picture: a tall photo gets more rows than columns, so
     // pieces stay close to square.
@@ -230,6 +250,7 @@ function LobbyReady({ code, r, settingsOpen, setSettingsOpen }: {
           </Card>
 
           <footer className="lobby-footer">
+            {startError && <p className="start-error" role="alert">{startError}</p>}
             {r.isHost ? (
               partnerReady ? (
                 <Button size="big" className="lobby-start" onClick={start} disabled={starting}>Start puzzle</Button>
