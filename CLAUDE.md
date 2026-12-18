@@ -19,7 +19,7 @@ The design and behaviour follow the **Paper Table spec** at
 - **`.env` is never committed.** It holds the Supabase URL and publishable key.
 - **Database changes go in a new file** in `supabase/migrations/` (`0004_…`). The
   user's Supabase project has to be updated by hand: paste the file into the SQL
-  editor and run it. Already applied: 0001 to 0012.
+  editor and run it. Already applied: 0001 to 0012. Not yet applied: 0013.
 - **Verify changes in the browser** before calling them done (see Testing).
 
 ## Commands
@@ -27,7 +27,8 @@ The design and behaviour follow the **Paper Table spec** at
 ```bash
 npm run dev      # http://localhost:5173
 npm run build    # tsc + vite build; must pass before committing
-npm test         # Vitest: engine tests in src/engine/engine.test.ts
+npm test         # type-check the tests, then Vitest (unit, backend, database, screens)
+npm run e2e      # Playwright: two-player runs in a real browser, local mode
 ```
 
 ## Stack
@@ -141,6 +142,23 @@ deployed yet.
 
 ## Testing
 
+- **Automated tests.** Run `npm test` and `npm run e2e` before committing a change
+  they cover, and add a test with every bug fix.
+  - `src/engine/*.test.ts`, `src/lib/lib.test.ts`: the rules (cut, join, place,
+    turn, spread, save), codes, dates, library, crop.
+  - `src/net/local.test.ts`: the local backend as two players.
+  - `src/net/database.test.ts`: every migration in an in-memory Postgres (PGlite)
+    with Supabase stubbed (`supabase/test/supabase-stub.sql`), checking the RPCs
+    and row-level security as different users. A new migration is picked up on
+    its own; extend the stub if it needs more of Supabase.
+  - `*.test.tsx`: screens with Testing Library (happy-dom). Canvas pictures are mocked.
+  - `e2e/`: Playwright, two tabs as two players, on port 5175 in local mode
+    (desktop, 375px phone and sideways). Uses `reduceMotion` and no sound.
+  - Tests always run in local mode. Test files have their own type-check
+    (`tsconfig.test.json`, with Node types), not part of `npm run build`.
+  - Not covered: the Supabase client code in `src/net/supabase.ts` (realtime,
+    storage downloads) against a live project. That still needs the manual
+    two-browser test below.
 - **Two players in local mode:** two tabs of the same browser.
 - **Two players with Supabase:** use two separate browsers, or a normal window
   plus a private one. Tabs in the same browser share one anonymous sign-in.
