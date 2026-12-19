@@ -1,6 +1,6 @@
 # Interlock Daily, Solo and Duo: plan
 
-Status: proposal, waiting on the open questions at the end. Nothing below is built yet.
+Status: Solo/Duo and the procedural Daily are built and pushed (Dec 19). AI artwork (below, second brief) is being added; the procedural pictures become the emergency fallback.
 
 ## What the checkout looks like today
 
@@ -55,6 +55,32 @@ Status: proposal, waiting on the open questions at the end. Nothing below is bui
 1. A failed claim RPC counts as not yet won: the move waits and retries once, then cancels visibly ("Couldn't reach the server, so that piece went back").
 2. Saves send only what changed: dropped pieces whose position, group or placed flag changed. The partner still gets the whole group over broadcast, which costs no rows. Test: 500-piece in-order solve ≤ 1,000 rows through the real save adapter.
 3. Unknown puzzle ids show "This puzzle isn't available" instead of another picture.
+
+## AI artwork (second brief, Dec 19)
+
+The Daily's picture comes from an AI image model, made ahead of time and stored, with the procedural pictures kept as the fallback. Everything else above (24 pieces, clue, credit, streaks, Solo and Duo) is unchanged.
+
+**What the docs say (checked Dec 19):**
+- Cloudflare Workers AI, `@cf/black-forest-labs/flux-1-schnell`, through the REST API (`POST /client/v4/accounts/{id}/ai/run/@cf/black-forest-labs/flux-1-schnell`). Inputs: `prompt` (1–2,048 characters) and `steps` (at most 8, default 4). It has no width or height, and `seed` appears in the examples but not in the parameter list. Output: one base64 JPEG in `image`.
+- Price: 4.8 neurons per 512×512 tile plus 9.6 per step, so a 1024×1024 picture at 4 steps is about 58 neurons. The free allocation is 10,000 neurons a day on the Workers Free plan, reset at 00:00 UTC; past it, requests fail with an error and nothing is billed. Text-to-image is limited to 720 requests a minute.
+- Vercel Hobby: cron jobs run once a day at most, sometime within the scheduled UTC hour, only on production, never retried, and occasionally twice. Functions run up to 300 s. Vercel sends `Authorization: Bearer <CRON_SECRET>`.
+
+**How it works:**
+- **Made ahead.** A Vercel cron job runs once a day at 12:00 UTC. It keeps the next seven editions ready (tomorrow to a week ahead): it plans any missing ones, then makes pictures for those not ready, at most 3 per run. Normally that is one picture a day.
+- **One picture per edition**, shared by everyone. Nothing is generated while people play or visit: the app only reads stored pictures.
+- **Prompts.** `server/daily/plan.ts` composes each edition from a place (about 40, such as a Japanese countryside railway, a cosy Italian bakery, an underwater city, a lantern festival, a tiny bookstore on a rainy evening) and a scene within it, plus season, weather, time and light, palette and style. Styles: gouache storybook, paper cut-out collage, watercolour and ink. Rules stop a place repeating within 30 days, and a style or palette two days running. Every prompt asks for a full, detailed frame (no big empty sky, no lettering or watermarks), so each of the 24 pieces has something on it. The title and clue come from fixed templates per place, so no second AI is needed. Clues never name the place's main things (a test checks this).
+- **Checks before use.** Each picture is cropped to 3:2 (the crop with the most detail, so less empty sky). It is then rejected if it isn't a JPEG, is too small, is blank, has more than two of its 24 piece areas without detail, or nearly matches any picture from the last 60 days (perceptual hash).
+- **Storage.** The `daily_puzzles` table holds edition, status, theme, prompt, title, clue, seed, picture path, hash, size, attempts and the last error. The private bucket `daily-art` is separate from players' photos. The app reads an edition through `daily_puzzle(n)`, which refuses any edition after today, and the bucket only serves pictures of editions that are out.
+- **Locked at midnight.** Whatever an edition is at 00:00 UTC on its day stays forever: an AI picture if it was ready, otherwise the procedural picture for that number, which is the same for everyone. A trigger refuses any change to an edition that is out, and generation only works on future editions. A picture finishing after midnight is thrown away.
+- **No duplicates.** A database job reservation (`reserve_daily_job`, row lock, skip locked, 5-minute lease) means two cron runs at once never make the same edition. A run that dies mid-job is picked up after its lease ends.
+- **Bounded cost.** At most 3 calls per run, 4 attempts per edition and 12 calls per UTC day (counted in the database, across all runs). A 60-second timeout per call. A rate-limit reply stops the run. At most 12 × 58 ≈ 700 neurons a day: 7% of the free allocation.
+- **Failures** (Cloudflare down, timeout, rate limit, bad or duplicate picture, storage error) leave the edition for the next run, which has up to seven days to succeed. After 4 failed attempts the edition stays on its procedural picture.
+- **Preview and replace** run from your computer, with the secret key only there: `npm run daily:admin` writes a local page of the next seven pictures, titles, clues and prompts. `daily:admin -- redo N` makes a new picture, with a different scene, for an edition not out yet. `daily:admin -- use N photo.jpg` uses your own image, after the same checks.
+- **First fill:** `npm run daily:init` makes the first seven (editions 1–7 before launch). `--dry-run` prints the plans and makes no calls or writes.
+- **Secrets** stay on the server: `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `CRON_SECRET`, `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`, none with a `VITE_` prefix. A test checks that the built app contains none of them and no Cloudflare address.
+- **Local mode** uses the procedural pictures, unless a test puts a stored picture in place.
+
+**Stages:** migration 0016 and its database tests, then the prompt system, the generator with mocked Cloudflare responses, the cron endpoint and scripts, the app reading stored pictures, and finally the full test run and the setup guide (`docs/daily-art-setup.md`).
 
 ## Player walkthrough
 

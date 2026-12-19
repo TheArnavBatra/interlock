@@ -1,6 +1,8 @@
 -- Just enough of Supabase for the migrations to run in a plain Postgres (tests only).
 create role anon nologin;
 create role authenticated nologin;
+-- The server's secret key (Vercel functions, scripts): skips row-level security.
+create role service_role nologin bypassrls;
 create schema auth;
 create table auth.users (id uuid primary key, email text);
 -- The signed-in user, as Supabase reads it from the request's token.
@@ -16,4 +18,6 @@ $$;
 alter table storage.objects enable row level security;
 grant usage on schema auth, storage to anon, authenticated;
 grant select, insert, delete on storage.objects to authenticated;
+grant usage on schema public, storage to service_role;
+grant select, insert, update, delete on storage.objects to service_role;
 create publication supabase_realtime;
