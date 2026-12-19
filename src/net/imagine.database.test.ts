@@ -66,7 +66,7 @@ beforeEach(async () => {
   await at('2027-03-10T12:00:00Z');
 }, 60_000);
 
-describe('two attempts a day', () => {
+describe('two approved pictures a day', () => {
   it('allows two, refuses the third before any outside call, and resets at midnight UTC', async () => {
     await makePicture();
     await makePicture();
@@ -110,7 +110,7 @@ describe('two attempts a day', () => {
     expect(await admin(`select * from ai_calls`)).toHaveLength(0);
   });
 
-  it('a call that was dispatched keeps the attempt used, even if it then fails or the worker vanishes', async () => {
+  it('a refused or failed picture, or a worker that vanished, uses no picture but counts as a try', async () => {
     const a = await admit();
     await reserve(a.job);
     await dispatch(a.job);
@@ -119,10 +119,17 @@ describe('two attempts a day', () => {
     const b = await admit();
     await reserve(b.job);
     await dispatch(b.job);
+    await server(`select imagine_fail($1, 'w1', 'provider_timeout')`, [b.job]);
+    const c = await admit();
+    await reserve(c.job);
+    await dispatch(c.job);
     await at('2027-03-10T12:10:00Z');
     await server(`select * from imagine_cleanup(10)`);
-    expect((await job(b.job)).status).toBe('lost');
-    expect((await status()).used).toBe(2);
+    expect((await job(c.job)).status).toBe('lost');
+    expect(await status()).toMatchObject({ used: 0, attempts: 2, requests_used: 3, requests_limit: 5 });
+    await makePicture();
+    await makePicture();
+    expect(await status()).toMatchObject({ used: 2, requests_used: 5 });
   });
 
   it('a request crossing midnight counts on the day it was reserved, and is not charged again', async () => {
@@ -163,25 +170,41 @@ describe('idempotency', () => {
     expect(await admin(`select * from ai_calls`)).toHaveLength(1);
   });
 
-  it('three different requests from one player can reserve at most two calls', async () => {
+  it('three different requests from one player make at most two pictures', async () => {
     await relaxLimits();
-    const jobs: string[] = [];
     for (let i = 0; i < 3; i++) {
       const a = await admit();
-      if (a.code === 'admitted') jobs.push(a.job);
       // A player has one submission in flight at a time.
       expect((await admit()).code).toBe(a.code === 'admitted' ? 'in_progress' : a.code);
       if (a.code === 'admitted') { await reserve(a.job); await dispatch(a.job); await finish(a.job); }
     }
     expect(await admin(`select * from ai_calls where kind = 'imagine'`)).toHaveLength(2);
-    // Even if checks raced past admission, reserving stops at two.
-    await admin(`update imagine_jobs set charged = false, status = 'refunded', day = null where id = $1`, [jobs[0]]);
-    await admin(`delete from ai_calls where ref = $1`, [jobs[0]]);
+    expect((await status()).used).toBe(2);
+  });
+
+  it('even if checks raced past admission, reserving never allows a third picture', async () => {
+    await relaxLimits();
+    await makePicture();
     const x = await admit(TESS);
     const y = await admin(`insert into imagine_jobs (user_id, idem_key, request_hash, style, lease_until) values ($1, $2, $3, 'gouache', now() + interval '1 hour') returning id`, [TESS, key(), hash()]);
     const r = await Promise.all([reserve(x.job, 'a'), reserve(y[0].id, 'b')]);
     expect(r.filter((v) => v === 'ok')).toHaveLength(1);
     expect(r).toContain('no_attempts');
+  });
+
+  it("a picture still on its way holds its place, so a slow worker finishing late can't make a third", async () => {
+    await relaxLimits();
+    await makePicture();
+    const slow = await admit();
+    await reserve(slow.job, 'slow');
+    await dispatch(slow.job, 'slow');
+    // Its lease runs out before clean-up has run; a new request is admitted.
+    await at('2027-03-10T12:05:00Z');
+    const next = await admit();
+    expect(next.code).toBe('admitted');
+    expect(await reserve(next.job, 'fast')).toBe('no_attempts');
+    expect(await finish(slow.job, 'slow')).toBe(true);
+    expect((await status()).used).toBe(2);
   });
 
   it('a late result from another worker or after clean-up changes nothing', async () => {
@@ -222,7 +245,7 @@ describe('the shared Cloudflare budget', () => {
   });
 
   it("Imagine never takes the Daily's reserve, and the Daily still fits after Imagine is spent", async () => {
-    await admin(`update ai_settings set imagine_calls = 1000, imagine_neurons = 100000, user_per_10min = 1000, user_per_day = 1000, network_per_hour = 1000, attempts_per_day = 1000, moderation_per_day = 100000, moderation_per_minute = 100000`);
+    await admin(`update ai_settings set imagine_calls = 1000, imagine_neurons = 100000, user_per_10min = 1000, user_per_day = 1000, network_per_hour = 1000, attempts_per_day = 1000, requests_per_day = 1000, moderation_per_day = 100000, moderation_per_minute = 100000`);
     let ok = 0;
     for (let i = 0; i < 60; i++) {
       const a = await admit();
@@ -241,7 +264,7 @@ describe('the shared Cloudflare budget', () => {
 
   it("the Daily's own calls (cron, first fill, retries) count, and shrink what Imagine can use", async () => {
     for (let i = 0; i < 40; i++) expect((await server(`select ai_record_daily_call($1) as ok`, [`daily:${i}`]))[0].ok).toBe(true);
-    await admin(`update ai_settings set imagine_calls = 1000, imagine_neurons = 100000, user_per_10min = 1000, user_per_day = 1000, network_per_hour = 1000, attempts_per_day = 1000`);
+    await admin(`update ai_settings set imagine_calls = 1000, imagine_neurons = 100000, user_per_10min = 1000, user_per_day = 1000, network_per_hour = 1000, attempts_per_day = 1000, requests_per_day = 1000`);
     let ok = 0;
     for (let i = 0; i < 60; i++) {
       const a = await admit();
@@ -268,6 +291,122 @@ describe('the shared Cloudflare budget', () => {
     await admin(`update ai_settings set imagine_enabled = false`);
     expect((await admit()).code).toBe('disabled');
     expect((await status()).enabled).toBe(false);
+  });
+});
+
+/** One Cloudflare call whose picture was refused: a try, but no picture. */
+async function refusedPicture(user = TESS) {
+  const a = await admit(user);
+  expect(a.code).toBe('admitted');
+  expect(await reserve(a.job)).toBe('ok');
+  expect(await dispatch(a.job)).toBe(true);
+  await server(`select imagine_fail($1, 'w1', 'output_refused')`, [a.job]);
+  return a.job as string;
+}
+
+describe('the safety limit: five Cloudflare calls a day', () => {
+  it('refusals count, and the sixth is stopped before any outside call; it resets at midnight UTC', async () => {
+    await relaxLimits();
+    for (let i = 0; i < 5; i++) await refusedPicture();
+    expect(await status()).toMatchObject({ used: 0, requests_used: 5, requests_limit: 5 });
+    expect((await admit()).code).toBe('request_limit');
+    expect(await admin(`select * from ai_calls where kind = 'imagine'`)).toHaveLength(5);
+    await at('2027-03-11T00:00:01Z');
+    expect(await status()).toMatchObject({ used: 0, requests_used: 0 });
+    await makePicture();
+  });
+
+  it('approved pictures count toward it too, and either limit stops a new request', async () => {
+    await relaxLimits();
+    await refusedPicture();
+    await refusedPicture();
+    await refusedPicture();
+    await makePicture();
+    expect(await status()).toMatchObject({ used: 1, requests_used: 4 });
+    await refusedPicture();
+    expect((await admit()).code).toBe('request_limit');
+  });
+
+  it("a description refused or left unchecked, denied capacity, or a refund isn't a try", async () => {
+    await relaxLimits();
+    for (let i = 0; i < 6; i++) {
+      const a = await admit();
+      await server(`select imagine_close_unchecked($1, $2, 'x')`, [a.job, i % 2 ? 'blocked' : 'abandoned']);
+    }
+    const c = await admit();
+    expect(await reserve(c.job)).toBe('ok');
+    await server(`select imagine_refund($1, 'w1', 'storage')`, [c.job]);
+    expect((await status()).requests_used).toBe(0);
+  });
+
+  it('is enforced again when reserving, so requests that raced past admission still stop at five', async () => {
+    await relaxLimits();
+    for (let i = 0; i < 4; i++) await refusedPicture();
+    const x = await admit(TESS);
+    const y = await admin(`insert into imagine_jobs (user_id, idem_key, request_hash, style, lease_until) values ($1, $2, $3, 'gouache', now() + interval '1 hour') returning id`, [TESS, key(), hash()]);
+    const r = await Promise.all([reserve(x.job, 'a'), reserve(y[0].id, 'b')]);
+    expect(r.filter((v) => v === 'ok')).toHaveLength(1);
+    expect(r).toContain('request_limit');
+  });
+
+  it("is per account, follows the account to any device, and can't be reset by repeating a key", async () => {
+    await relaxLimits();
+    const k = key();
+    const a = await admit(TESS, k);
+    await reserve(a.job);
+    await dispatch(a.job);
+    await server(`select imagine_fail($1, 'w1', 'output_refused')`, [a.job]);
+    for (let i = 0; i < 3; i++) expect((await admit(TESS, k)).code).toBe('existing');
+    expect((await status()).requests_used).toBe(1);
+    for (let i = 0; i < 4; i++) await refusedPicture();
+    expect((await admit(TESS, 'phone-key-0000000001', hash('b'), 'papercut', 'net-2')).code).toBe('request_limit');
+    expect((await status(SAM)).requests_used).toBe(0);
+  });
+
+  it('can be changed in the settings without a redeploy', async () => {
+    await relaxLimits();
+    await admin(`update ai_settings set requests_per_day = 1`);
+    await refusedPicture();
+    expect((await admit()).code).toBe('request_limit');
+    await admin(`update ai_settings set requests_per_day = 5`);
+    expect((await admit()).code).toBe('admitted');
+  });
+});
+
+describe('rejection notes for administrators', () => {
+  it('records only the day, check, category and style', async () => {
+    await server(`select imagine_note_rejection('image', 'violence', 'gouache')`);
+    await server(`select imagine_note_rejection('prompt', 'local_rules', null)`);
+    const rows = await admin(`select * from imagine_rejections order by id`);
+    expect(rows.map((r) => [r.stage, r.category, r.style])).toEqual([['image', 'violence', 'gouache'], ['prompt', 'local_rules', null]]);
+    expect(Object.keys(rows[0]).sort()).toEqual(['at', 'category', 'day', 'id', 'stage', 'style']);
+  });
+
+  it('refuses anything that is not a category name', async () => {
+    await expect(server(`select imagine_note_rejection('image', 'A tiny bookshop in Kyoto', 'gouache')`)).rejects.toThrow();
+    await expect(server(`select imagine_note_rejection('elsewhere', 'violence', 'gouache')`)).rejects.toThrow();
+  });
+
+  it('players and signed-out visitors can neither read nor add notes', async () => {
+    await server(`select imagine_note_rejection('image', 'sexual', 'papercut')`);
+    await expect(player(TESS, `select * from imagine_rejections`)).rejects.toThrow(/permission denied/);
+    await expect(player(TESS, `select imagine_note_rejection('image', 'violence', 'gouache')`)).rejects.toThrow(/permission denied/);
+    await expect(asRole('authenticated', null, `select * from imagine_rejections`)).rejects.toThrow(/permission denied/);
+  });
+
+  it('are deleted after 30 days by the regular clean-up', async () => {
+    await server(`select imagine_note_rejection('image', 'violence', 'gouache')`);
+    await at('2027-03-25T12:00:00Z');
+    await server(`select imagine_note_rejection('prompt', 'hate', 'papercut')`);
+    await at('2027-04-10T12:00:01Z');
+    await server(`select * from imagine_cleanup(10)`);
+    expect((await admin(`select category from imagine_rejections`)).map((r) => r.category)).toEqual(['hate']);
+  });
+
+  it('stop at 5,000 a day, so a flood of refusals cannot grow them without bound', async () => {
+    await admin(`insert into imagine_rejections (day, stage, category) select '2027-03-10', 'prompt', 'violence' from generate_series(1, 5000)`);
+    await server(`select imagine_note_rejection('image', 'sexual', 'gouache')`);
+    expect((await admin(`select count(*)::int as n from imagine_rejections`))[0].n).toBe(5000);
   });
 });
 
