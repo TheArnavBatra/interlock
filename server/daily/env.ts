@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { MODEL, generateImage } from './cloudflare';
-import { serverClient, supabaseArtStorage, supabaseDailyDb } from './store';
+import { GenError, MODEL, generateImage, type GenerateOptions } from './cloudflare';
+import { serverClient, supabaseArtStorage, supabaseDailyDb, supabaseLedger, type Ledger } from './store';
 import type { RunDeps } from './run';
 
 /**
@@ -23,6 +23,27 @@ export function jobDeps(env: Env, owner = `run-${randomUUID().slice(0, 8)}`): Ru
     storage: supabaseArtStorage(sb),
     model: MODEL,
     owner,
-    generate: (prompt, seed) => generateImage({ accountId: env.CLOUDFLARE_ACCOUNT_ID!, token: env.CLOUDFLARE_API_TOKEN!, prompt, seed }),
+    generate: dailyGenerator(supabaseLedger(sb), (o) => generateImage({ accountId: env.CLOUDFLARE_ACCOUNT_ID!, token: env.CLOUDFLARE_API_TOKEN!, ...o })),
+  };
+}
+
+/**
+ * The Daily's picture maker with every physical Cloudflare call (a seed retry
+ * included) recorded in the shared ledger first. A full ledger stops the call;
+ * a 429 pauses all calls (Daily and Imagine) for a while.
+ */
+export function dailyGenerator(ledger: Ledger, call: (o: Pick<GenerateOptions, 'prompt' | 'seed' | 'onCall'>) => Promise<Uint8Array>) {
+  return async (prompt: string, seed: number) => {
+    try {
+      return await call({
+        prompt, seed,
+        onCall: async () => {
+          if (!(await ledger.recordDailyCall('daily'))) throw new GenError('budget', 'The shared AI budget for today is used up');
+        },
+      });
+    } catch (e) {
+      if (e instanceof GenError && e.kind === 'rate_limited') await ledger.pause(e.retryAfter ?? 900).catch(() => {});
+      throw e;
+    }
   };
 }

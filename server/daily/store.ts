@@ -97,3 +97,15 @@ export function supabaseAdminStorage(sb: SupabaseClient): AdminStorage {
     },
   };
 }
+
+/** The shared Cloudflare ledger (migration 0017). */
+export interface Ledger {
+  recordDailyCall(ref: string): Promise<boolean>;
+  pause(seconds: number): Promise<void>;
+}
+export function supabaseLedger(sb: SupabaseClient): Ledger {
+  return {
+    async recordDailyCall(ref) { return must(await sb.rpc('ai_record_daily_call', { p_ref: ref })) as boolean; },
+    async pause(seconds) { must(await sb.rpc('ai_pause', { p_seconds: Math.round(seconds) })); },
+  };
+}
