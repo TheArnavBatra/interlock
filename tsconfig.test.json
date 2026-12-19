@@ -12,6 +12,9 @@
   },
   "include": [
     "src",
+    "server",
+    "api",
+    "scripts",
     "e2e",
     "vite.config.ts",
     "playwright.config.ts"
