@@ -8,7 +8,7 @@
  * Before deploying: set DAILY_LAUNCH (here and in the migration) to the launch day.
  * Until then it is a placeholder in the past so the Daily works in development.
  */
-export const DAILY_LAUNCH = '2026-12-01';
+export const DAILY_LAUNCH = '2026-12-19';
 
 const DAY = 86_400_000;
 const launchDay = Math.floor(Date.parse(`${DAILY_LAUNCH}T00:00:00Z`) / DAY);
@@ -79,10 +79,20 @@ export const editionOfId = (id: string) => (isDailyId(id) ? Number(id.slice(6)) 
 /** The Daily's fixed shape: 24 pieces, no turning. */
 export const DAILY_GRID = { cols: 6, rows: 4 } as const;
 
+/** What players call it. Edition numbers stay internal (tracking, streaks); players see dates. */
+export const DAILY_NAME = 'Daily Challenge';
+
+/** An edition's UTC day as players see it: "19 Dec 2026", or "19 Dec" without the year. */
+export function dailyDate(edition: number, withYear = true): string {
+  return new Date(`${editionDate(edition)}T12:00:00Z`).toLocaleDateString('en-GB', {
+    day: 'numeric', month: 'short', ...(withYear ? { year: 'numeric' } : {}), timeZone: 'UTC',
+  });
+}
+
 /** The public share line. No picture, room code, names or links to a private room. */
 export function shareText(opts: { edition: number; placed: number; together: boolean; streak: number; url: string }): string {
   const run = opts.streak > 1 ? ` · ${opts.streak} days in a row` : '';
-  return `Interlock Daily #${opts.edition} · ${opts.placed}/24 · ${opts.together ? 'Together' : 'Solo'}${run}\n${opts.url}`;
+  return `Interlock ${DAILY_NAME} · ${dailyDate(opts.edition)} · ${opts.placed}/24 · ${opts.together ? 'Together' : 'Solo'}${run}\n${opts.url}`;
 }
 
 /** The room seed for an edition's Daily room: the same cut and start for everyone. Matches daily_room_seed() in SQL. */

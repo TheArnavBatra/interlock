@@ -1,12 +1,15 @@
 import { expect, test, type Page } from '@playwright/test';
 import { giveName, loosePieces, quietTable } from './helpers';
-import { editionAt } from '../src/lib/daily';
+import { dailyDate, editionAt } from '../src/lib/daily';
 import { sceneJpeg } from '../server/daily/fixtures';
 
 /** The brief's Daily stories, in local mode (each tab is a player). */
 
-const heading = (page: Page) => page.getByRole('heading', { name: /^Interlock Daily #\d+$/ });
-const editionOn = async (page: Page) => Number((await heading(page).innerText()).split('#')[1]);
+const heading = (page: Page) => page.getByRole('heading', { name: 'Daily Challenge', exact: true });
+/** Today's edition by the page's clock (players never see the number). */
+const editionOn = async (page: Page) => { await heading(page).waitFor(); return editionAt(new Date(await page.evaluate(() => Date.now()))); };
+const boardTitle = (edition: number) => `Daily Challenge · ${dailyDate(edition, false)}`;
+const clue = (page: Page) => page.locator('blockquote.daily-clue');
 
 /** Place every loose piece with the keyboard; stop early after `leave` are left. */
 async function solveByKeyboard(page: Page, leave = 0) {
@@ -27,12 +30,13 @@ test('Mira plays the Daily alone: no spoilers, a hint, a result, a share', async
   const mira = await context.newPage();
   await mira.goto('/daily');
   const edition = await editionOn(mira);
-  // Before solving: number and clue only.
+  // Before solving: name and clue only, no number.
+  await expect(mira.locator('main')).not.toContainText(/#\d/);
   await expect(mira.locator('main img')).toHaveCount(0);
   await expect(mira.locator('blockquote.daily-clue')).not.toBeEmpty();
   await mira.getByRole('button', { name: 'Play solo' }).click();
   await expect(mira).toHaveURL(/\/r\/[A-Z0-9]{6}\/play$/);
-  await expect(mira.getByRole('heading', { name: `Daily #${edition}` })).toBeVisible();
+  await expect(mira.getByRole('heading', { name: boardTitle(edition) })).toBeVisible();
   await loosePieces(mira).first().waitFor();
   await expect(loosePieces(mira)).toHaveCount(24);
   // No picture: no guide control, no faint art, no Spread (it starts spread).
@@ -44,15 +48,15 @@ test('Mira plays the Daily alone: no spoilers, a hint, a result, a share', async
   await solveByKeyboard(mira);
   await mira.getByRole('button', { name: 'See your result' }).click();
   await expect(mira).toHaveURL(/\/daily$/);
-  await expect(mira.getByText(`Daily #${edition} · Solved`)).toBeVisible();
+  await expect(mira.getByText('Daily Challenge · Solved')).toBeVisible();
   await expect(mira.getByText(/^24\/24 · Solo · \d+:\d\d · 1 hint$/)).toBeVisible();
-  await expect(mira.getByRole('listitem', { name: new RegExp(`solved #${edition}`) })).toBeVisible();
+  await expect(mira.locator('.week-day.is-today')).toHaveAttribute('aria-label', /: solved$/);
   await mira.getByRole('button', { name: 'Share result' }).click();
   const shared = await mira.evaluate(() => navigator.clipboard.readText());
-  expect(shared).toBe(`Interlock Daily #${edition} · 24/24 · Solo\n${new URL(mira.url()).origin}/daily`);
+  expect(shared).toBe(`Interlock Daily Challenge · ${dailyDate(edition)} · 24/24 · Solo\n${new URL(mira.url()).origin}/daily`);
   // Starting again opens the same finished room, not a second attempt.
   await mira.goto('/');
-  await expect(mira.getByText(`Daily #${edition} · Solved`)).toBeVisible();
+  await expect(mira.getByText('Daily Challenge · Solved')).toBeVisible();
 });
 
 test('Jay and Mira play it together: one lobby, both credited', async ({ context }) => {
@@ -67,7 +71,7 @@ test('Jay and Mira play it together: one lobby, both credited', async ({ context
   await giveName(jay, 'Jay');
   const code = jay.url().split('/').pop()!;
   // The lobby keeps the secret too: the clue, no picture, no settings or Change puzzle.
-  await expect(jay.getByRole('heading', { name: `Daily #${edition}` })).toBeVisible();
+  await expect(jay.getByRole('heading', { name: boardTitle(edition) })).toBeVisible();
   await expect(jay.locator('main img')).toHaveCount(0);
   await expect(jay.getByRole('button', { name: /Change puzzle|View puzzles/ })).toHaveCount(0);
   await expect(jay.getByRole('radiogroup', { name: 'Number of pieces' })).toHaveCount(0);
@@ -89,10 +93,12 @@ test('the Daily moves on at midnight UTC on an open page', async ({ page, contex
   await quietTable(context);
   await page.clock.install({ time: new Date('2027-02-10T23:59:30Z') });
   await page.goto('/daily');
-  const before = await editionOn(page);
+  await heading(page).waitFor();
+  const before = await clue(page).innerText();
   await expect(page.getByText('New puzzle in under a minute')).toBeVisible();
   await page.clock.runFor(61_000);
-  await expect(heading(page)).toHaveText(`Interlock Daily #${before + 1}`);
+  await expect(clue(page)).not.toHaveText(before);
+  await expect(page.getByText(/New puzzle in 23 h/)).toBeVisible();
 });
 
 test('a Daily finished after midnight counts as practice', async ({ page, context }) => {
@@ -107,8 +113,8 @@ test('a Daily finished after midnight counts as practice', async ({ page, contex
   await page.clock.setSystemTime(new Date('2027-02-12T00:00:05Z'));
   await solveByKeyboard(page);
   await page.getByRole('button', { name: 'See your result' }).click();
-  await expect(page.getByText(`You finished Daily #${edition} after midnight (UTC), so it counts as practice.`)).toBeVisible();
-  await expect(heading(page)).toHaveText(`Interlock Daily #${edition + 1}`);
+  await expect(page.getByText(`You finished the Daily Challenge for ${dailyDate(edition, false)} after midnight (UTC), so it counts as practice.`)).toBeVisible();
+  await expect(heading(page)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Play solo' })).toBeVisible();
 });
 

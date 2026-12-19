@@ -14,7 +14,7 @@ $$;
 
 create function public.daily_edition(at timestamptz) returns int
 language sql immutable as $$
-  select ((at at time zone 'UTC')::date - date '2026-12-01') + 1
+  select ((at at time zone 'UTC')::date - date '2026-12-19') + 1
 $$;
 
 -- The room seed for an edition: everyone gets the same cut and the same start.

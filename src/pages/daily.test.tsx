@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { DailyCard, WeekStrip, shareDaily } from './DailyCard';
 import { dailySpec } from '../puzzle/daily-spec';
+import { dailyDate } from '../lib/daily';
 import type { DailyState } from './useDaily';
 
 // Canvas pictures are drawn by the gallery; here they're just a URL.
@@ -15,7 +16,9 @@ vi.mock('../puzzle/gallery', () => ({
 
 afterEach(cleanup);
 
-const E = 10; // out already (by the placeholder launch date), so the backend serves it
+// A fixed day well after the start, so edition 10 and the days around it are out.
+vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-09T12:00:00Z') });
+const E = 10; // out already, so the backend serves it
 const base = (over: Partial<DailyState> = {}): DailyState => ({
   edition: E,
   resetAt: Date.now() + (7 * 60 + 12) * 60_000 + 30_000,
@@ -30,10 +33,11 @@ const base = (over: Partial<DailyState> = {}): DailyState => ({
 const solved = { edition: E, roomId: 'r', mode: 'together' as const, placed: 9, seconds: 191, hints: 2, finishedAt: '2027-01-09T10:00:00Z' };
 
 describe('the Daily card before solving', () => {
-  it('shows the number, clue and buttons, and no picture or title', () => {
+  it('shows the name, clue and buttons, and no number, picture or title', () => {
     const play = vi.fn();
     render(<DailyCard state={base()} onPlay={play} />);
-    expect(screen.getByRole('heading', { name: `Interlock Daily #${E}` })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Daily Challenge' })).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/#\d/);
     expect(screen.getByText(dailySpec(E).clue)).toBeTruthy();
     expect(screen.queryByRole('img')).toBeNull();
     expect(screen.queryByText(dailySpec(E).title)).toBeNull();
@@ -81,7 +85,7 @@ describe('the week strip', () => {
     const days = screen.getAllByRole('listitem');
     expect(days).toHaveLength(7);
     expect(days.map((d) => d.getAttribute('aria-label'))).toEqual([
-      'Monday: not solved', 'Tuesday: not solved', `Wednesday: solved #${E - 1}`, `Thursday: solved #${E}`,
+      'Monday: not solved', 'Tuesday: not solved', 'Wednesday: solved', 'Thursday: solved',
       'Friday: not out yet', 'Saturday: not out yet', 'Sunday: not out yet',
     ]);
     // Pictures only for the two solved days, never for days not solved or not out.
@@ -97,7 +101,7 @@ describe('sharing', () => {
     const share = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal('navigator', { ...navigator, share, clipboard: { writeText: vi.fn() } });
     expect(await shareDaily(base({ result: solved, streak: { current: 6, best: 6 } }))).toBe('shared');
-    expect(share.mock.calls[0][0].text).toBe(`Interlock Daily #${E} · 24/24 · Together · 6 days in a row\n${window.location.origin}/daily`);
+    expect(share.mock.calls[0][0].text).toBe(`Interlock Daily Challenge · ${dailyDate(E)} · 24/24 · Together · 6 days in a row\n${window.location.origin}/daily`);
   });
 
   it('copies when there is no share sheet, and never includes a room code or name', async () => {

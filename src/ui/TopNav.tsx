@@ -13,7 +13,7 @@ export function TopNav({ active, onSettings }: { active?: 'library' | 'daily' | 
   const showSignIn = !isLocalMode && ready && !account && pathname !== '/sign-in';
   const links = [
     { id: 'library', label: 'Library', href: '/#library' },
-    { id: 'daily', label: 'Daily', href: '/daily' },
+    { id: 'daily', label: 'Daily Challenge', href: '/daily' },
   ] as const;
   return (
     <header className="nav">

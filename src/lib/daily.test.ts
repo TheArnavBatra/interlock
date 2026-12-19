@@ -107,12 +107,13 @@ describe('Daily ids and sharing', () => {
 
   it('shares the result without the picture, room code, names or a private link', () => {
     const text = shareText({ edition: 42, placed: 24, together: true, streak: 6, url: 'https://x.vercel.app/daily' });
-    expect(text).toBe('Interlock Daily #42 · 24/24 · Together · 6 days in a row\nhttps://x.vercel.app/daily');
+    expect(text).toBe('Interlock Daily Challenge · 29 Jan 2027 · 24/24 · Together · 6 days in a row\nhttps://x.vercel.app/daily');
+    expect(text).not.toMatch(/#\d/); // no edition numbers
     const spec = dailySpec(42);
     expect(text).not.toContain(spec.title);
     expect(text.toLowerCase()).not.toContain(spec.subject);
     expect(text).not.toMatch(/\/r\//);
-    expect(shareText({ edition: 3, placed: 24, together: false, streak: 1, url: 'u' })).toBe('Interlock Daily #3 · 24/24 · Solo\nu');
+    expect(shareText({ edition: 3, placed: 24, together: false, streak: 1, url: 'u' })).toBe('Interlock Daily Challenge · 21 Dec 2026 · 24/24 · Solo\nu');
   });
 });
 

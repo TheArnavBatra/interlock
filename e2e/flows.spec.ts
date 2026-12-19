@@ -52,10 +52,10 @@ test("Home: a first-time player sees today's Daily, without its picture, and can
   await quietTable(context);
   const page = await context.newPage();
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: /^Interlock Daily #\d+$/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Daily Challenge', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Play solo' }).click();
   await expect(page).toHaveURL(/\/r\/[A-Z0-9]{6}\/play$/);
-  await expect(page.getByRole('heading', { name: /^Daily #\d+$/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Daily Challenge · \d+ [A-Z][a-z]{2}$/ })).toBeVisible();
 });
 
 test('Home: joining checks the code', async ({ context }) => {

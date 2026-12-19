@@ -16,6 +16,8 @@ vi.mock('../puzzle/gallery', () => ({
   galleryImage: () => { throw new Error('not drawn here'); },
 }));
 
+// A few weeks after launch, so the editions before today exist.
+vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-20T12:00:00Z') });
 const today = editionAt(new Date());
 afterEach(() => localStorage.clear());
 

@@ -5,6 +5,7 @@ import { TopNav } from '../ui/TopNav';
 import { SettingsDialog } from '../ui/SettingsDialog';
 import { DailyCard, WeekStrip, shareDaily } from './DailyCard';
 import { useDaily, usePlayDaily } from './useDaily';
+import { DAILY_NAME, dailyDate } from '../lib/daily';
 import './daily.css';
 
 /** /daily: today's Daily, your result once it's solved, and the week. */
@@ -30,7 +31,7 @@ export function DailyPage() {
       <main className="daily-page">
         {late && (
           <p className="daily-note" role="status">
-            You finished Daily #{finished} after midnight (UTC), so it counts as practice.
+            You finished the {DAILY_NAME} for {dailyDate(finished, false)} after midnight (UTC), so it counts as practice.
           </p>
         )}
         {state ? (

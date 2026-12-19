@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Button, Card, Label } from '../ui/components';
 import { Icon } from '../ui/Icon';
 import { ArtImg } from '../net/photos';
-import { dailyId, editionDate, resetPhrase, shareText } from '../lib/daily';
+import { DAILY_NAME, dailyId, editionDate, resetPhrase, shareText } from '../lib/daily';
 import type { DailyState } from './useDaily';
 
 const WEEKDAY = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -26,7 +26,7 @@ function useCountdown(resetAt: number) {
 }
 
 /**
- * Today's Daily: before solving, only the number, the clue and the buttons (no
+ * Today's Daily Challenge: before solving, only the date, the clue and the buttons (no
  * picture or title). After, the picture, your result, Share and the week.
  */
 export function DailyCard({ state, compact, busy, onPlay, onShare }: {
@@ -37,7 +37,7 @@ export function DailyCard({ state, compact, busy, onPlay, onShare }: {
   onShare?: () => void;
 }) {
   const { edition, result, inProgress } = state;
-  const title = state.text?.title ?? `Daily #${edition}`;
+  const title = state.text?.title ?? DAILY_NAME;
   const countdown = useCountdown(state.resetAt);
   const Heading = compact ? 'h2' : 'h1';
 
@@ -46,7 +46,7 @@ export function DailyCard({ state, compact, busy, onPlay, onShare }: {
       <Card className={`daily-card daily-done${compact ? ' daily-card--compact' : ''}`}>
         <ArtImg className="daily-art" id={dailyId(edition)} alt={title} />
         <div className="daily-body">
-          <Label as="p">Daily #{edition} · Solved</Label>
+          <Label as="p">{DAILY_NAME} · Solved</Label>
           <Heading className="daily-title">{title}</Heading>
           <p className="daily-result">
             24/24 · {result.mode === 'together' ? 'Together' : 'Solo'} · {clock(result.seconds)}
@@ -66,7 +66,7 @@ export function DailyCard({ state, compact, busy, onPlay, onShare }: {
     <Card className={`daily-card${compact ? ' daily-card--compact' : ''}`}>
       <div className="daily-body">
         <Label as="p">{compact ? 'Today' : longDate(edition)} · 24 pieces</Label>
-        <Heading className="daily-title">Interlock Daily #{edition}</Heading>
+        <Heading className="daily-title">{DAILY_NAME}</Heading>
         {state.text && <blockquote className="daily-clue">{state.text.clue}</blockquote>}
         {inProgress ? (
           <>
@@ -101,7 +101,7 @@ export function WeekStrip({ state }: { state: DailyState }) {
       <ol className="week-days">
         {state.week.map(({ edition, result }, i) => {
           const future = edition > state.edition;
-          const label = `${WEEKDAY[i]}: ${edition < 1 ? 'before the Daily began' : result ? `solved #${edition}` : future ? 'not out yet' : `not solved`}`;
+          const label = `${WEEKDAY[i]}: ${edition < 1 ? 'before the Daily Challenge began' : result ? 'solved' : future ? 'not out yet' : `not solved`}`;
           return (
             <li key={edition} className={`week-day${edition === state.edition ? ' is-today' : ''}${future ? ' is-future' : ''}`} aria-label={label}>
               <span className="week-letter" aria-hidden="true">{WEEKDAY[i][0]}</span>
