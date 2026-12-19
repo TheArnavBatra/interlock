@@ -22,8 +22,10 @@ The design and behaviour follow the **Paper Table spec** at
 - **Database changes go in a new file** in `supabase/migrations/` (`0004_…`). The
   user's Supabase project has to be updated by hand: paste the file into the SQL
   editor and run it. Already applied: 0001 to 0013. Not yet: 0014 (Solo/Duo), 0015
-  (the Daily) and 0016 (Daily AI art); set the launch date first and follow
-  `docs/daily-art-setup.md`.
+  (the Daily), 0016 (Daily AI art) and 0017 (Imagine); set the launch date first and
+  follow `docs/daily-art-setup.md`, then `docs/imagine-setup.md`.
+- **No live AI calls** (Cloudflare, OpenAI) and no live migrations, pushes or
+  deploys for Imagine without the user's explicit approval.
 - **Verify changes in the browser** before calling them done (see Testing).
 
 ## Commands
@@ -54,12 +56,14 @@ deployed yet.
 | `src/pages/` | Home, NewPuzzle (`/new` and `/r/:code/puzzle`), Lobby, Play (the board screen), Finish, MyPuzzles, Profile, SignIn, DailyPage (`/daily`, with `DailyCard`, `useDaily`, `hint.ts`), Showcase (`/components`) and DailySheet (`/daily-sheet`), both dev-only. One CSS file per screen |
 | `src/board/` | `Board.tsx`: the SVG table (one `<g role=button>` per piece, camera in the viewBox, lift/settle/remote layers, fall and spread motion). `Overlays.tsx`: partner cursor, pings, reactions |
 | `src/engine/` | `cut.ts` (seeded bezier piece outlines), `sprites.ts` (pre-cut PNG per piece), `layout.ts` (table size, starting pile, `spread()`), `store.ts` (pieces, groups, snapping, placing), `build.ts`, `art.ts`, `filters.ts` (colour groups) |
-| `src/net/` | The `Backend` interface (`types.ts`) and two implementations: `supabase.ts` and `local.ts`. `useRoom.ts` is the room hook the screens use |
+| `src/net/` | The `Backend` interface (`types.ts`) and two implementations: `supabase.ts` and `local.ts` (with `local-imagine.ts`, Imagine's stand-in maker). `useRoom.ts` is the room hook the screens use |
 | `src/lib/` | `rng.ts` (mulberry32), `code.ts` (room codes), `feedback.ts` (WebAudio tones and taps, vibration), `photo.ts` (downscale uploads), `daily.ts` (Daily editions, streaks, week, share text) |
 | `src/puzzle/` | Built-in pictures drawn on canvas (`gallery.ts`); Daily editions: `daily-spec.ts` (which picture and clue each day gets) and `daily-art.ts` (drawing) |
 | `src/data/library.ts` | Built-in puzzles, piece-count options |
 | `server/daily/` | Server only: Daily AI art. `plan.ts`/`places.ts` (prompts, titles, clues), `cloudflare.ts` (Workers AI REST), `image.ts` (3:2 crop, checks, duplicate hash), `run.ts` (the job), `store.ts` (Supabase, service role), `admin.ts` (preview and replace) |
-| `api/cron/daily-art.ts` | The Vercel Cron endpoint (12:00 UTC daily, `CRON_SECRET`). Every file in `api/` is a public endpoint: keep tests out |
+| `api/cron/daily-art.ts` | The Vercel Cron endpoint (12:00 UTC daily, `CRON_SECRET`); also clears expired Imagine previews. Every file in `api/` is a public endpoint: keep tests out |
+| `api/imagine.ts`, `server/imagine/` | Imagine: the endpoint, the order of checks (`run.ts`), OpenAI moderation, Supabase store, clean-up. Off unless `IMAGINE_ENABLED=true` |
+| `src/lib/imagine.ts` | Shared by app and server: description checks, styles, reply types, messages |
 | `src/settings.ts` | Per-player settings in localStorage |
 | `supabase/migrations/` | Schema, RLS, RPCs (`create_room`, `join_room`, `claim_piece`, `release_piece`, `start_room`, `finish_room`, `set_guide`, `my_rooms`, `remove_player`, `delete_room`, `leave_room`), storage bucket |
 
@@ -137,6 +141,18 @@ deployed yet.
   was ready, otherwise the procedural drawing (`daily-art.ts`), the same for
   everyone. The app reads `daily_puzzle(n)` and never generates. Setup:
   `docs/daily-art-setup.md`; design: `docs/daily-and-modes-plan.md`.
+- **Imagine** (0017, `docs/imagine-setup.md`). The library's "Imagine a picture"
+  tab (`src/ui/ImaginePanel.tsx`): describe a scene, pick a style, get a private
+  preview, name it, save it and play it. Saved ones are photos with
+  `source='imagined'`, listed under the Imagined filter, with the usual rooms,
+  privacy and delete. Two attempts per account per UTC day; one Generate makes one
+  Cloudflare call. Text and final picture are checked by OpenAI moderation;
+  anything uncertain fails closed. Limits live in `ai_settings` (50 pictures and an
+  estimated 5,000 Neurons a day, 3,000 kept for the Daily); every Cloudflare call,
+  Daily ones included, goes in `ai_calls`. Local mode uses a stand-in maker that
+  never contacts a provider (tests force outcomes with
+  `interlock:local:imagine-fake`). Not offered to a guest browsing Change puzzle.
+  "Surprise your partner" was left out (user's choice).
 - **Rematch.** The first player to ask creates the room and records it on the
   finished room (`rematch_code`, `claim_rematch`, 0010), so both always land in
   the same one. Finishing alone says You finished it and offers Play this one again.
@@ -182,7 +198,13 @@ deployed yet.
     old game survives migrations 0014 and later. `src/net/daily-art.database.test.ts`:
     planning, job reservation, the call cap, midnight locking, hidden future art.
   - `server/**/*.test.ts`: the Daily art job with stand-in pictures and fake
-    Cloudflare replies (never real calls), the cron endpoint's auth, prompts and clues.
+    Cloudflare replies (never real calls), the cron endpoint's auth, prompts and clues;
+    Imagine's moderation, flow, endpoint and idempotency (they fail on any real request).
+  - `src/net/imagine.database.test.ts`: Imagine's attempts, budget, the Daily's
+    reserve, rate limits, saving, clean-up and RLS. PGlite is one connection, so
+    the races are tested as interleavings, not truly simultaneous.
+  - `src/ui/imagine.test.tsx`, `e2e/imagine.spec.ts`: the Imagine tab with the local
+    stand-in maker.
   - `src/net/database.test.ts`: every migration in an in-memory Postgres (PGlite)
     with Supabase stubbed (`supabase/test/supabase-stub.sql`), checking the RPCs
     and row-level security as different users. A new migration is picked up on
