@@ -10,13 +10,16 @@ You need accounts at **Cloudflare**, **Supabase** (you have one) and **Vercel** 
 
 ## 1. Pick the launch date
 
-Daily #1 is the day you launch. Before running any migration:
+The first Daily Challenge is on the launch date; each later day counts up from it
+(players never see the number, but the database and art job use it).
+**Done: the date is 19 December 2026**, set in both places below, and 0015 is
+applied to the live project.
 
-1. Open `src/lib/daily.ts` and set `DAILY_LAUNCH` to the date, for example `'2027-01-15'`.
-2. Open `supabase/migrations/0015_daily.sql`, find `date '2026-12-01'` in `daily_edition`, and change it to the same date.
-3. Run `npm test`. A test fails if the two dates don't match.
+1. `src/lib/daily.ts`: `DAILY_LAUNCH`.
+2. `supabase/migrations/0015_daily.sql`: `date '2026-12-19'` in `daily_edition`.
+3. `npm test` fails if the two dates don't match.
 
-Once 0015 is run, changing the date takes a new migration and renumbers every Daily, so pick carefully.
+Changing the date now takes a new migration and renumbers every day, so leave it.
 
 ## 2. Cloudflare: an account ID and a token
 
@@ -154,7 +157,7 @@ Nothing, within the free plans:
 
 The tests use stand-in pictures and fake replies; they never call Cloudflare. These things need a first real run:
 
-- That Cloudflare accepts `seed`: it's in their examples but not their parameter list. If it's refused, the app retries once without it.
+- ~~That Cloudflare accepts `seed`~~ Checked 19 Dec 2026: it was refused for every picture, so the Daily no longer sends one (one call per picture).
 - The exact size of Cloudflare's pictures (expected 1024 × 1024, cropped to 1024 × 683).
 - Whether the detail check suits real painted pictures. The limits were set from test images; see the table above.
 - The Supabase storage calls and the cron run on Vercel itself.

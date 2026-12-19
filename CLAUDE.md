@@ -21,9 +21,7 @@ The design and behaviour follow the **Paper Table spec** at
   settings and `.env.local`, never with a `VITE_` prefix.
 - **Database changes go in a new file** in `supabase/migrations/` (`0004_…`). The
   user's Supabase project has to be updated by hand: paste the file into the SQL
-  editor and run it. Already applied: 0001 to 0013. Not yet: 0014 (Solo/Duo), 0015
-  (the Daily), 0016 (Daily AI art) and 0017 (Imagine); set the launch date first and
-  follow `docs/daily-art-setup.md`, then `docs/imagine-setup.md`.
+  editor and run it. Already applied: 0001 to 0018 (Dec 19).
 - **No live AI calls** (Cloudflare, OpenAI) and no live migrations, pushes or
   deploys for Imagine without the user's explicit approval.
 - **Verify changes in the browser** before calling them done (see Testing).
@@ -31,14 +29,19 @@ The design and behaviour follow the **Paper Table spec** at
 ## Commands
 
 ```bash
-npm run dev      # http://localhost:5173
+npm run dev      # http://localhost:5173, real Supabase, plus the api/ handlers (needs .env.local)
+npm run dev:sim  # http://localhost:5174, local mode (no Supabase, no providers)
+npm run preview  # the production build on http://localhost:4173, with the api/ handlers
 npm run build    # tsc + vite build; must pass before committing
 npm test         # type-check the tests, then Vitest (unit, backend, database, screens)
 npm run e2e      # Playwright: two-player runs in a real browser, local mode
+npm run live     # Playwright against the real project: two test accounts (.live-test-accounts.json);
+                 #   LIVE_URL=… for another server, LIVE_IMAGINE=1 makes one real Imagine picture
 npm run daily:sheet   # Daily art for editions 1–30 into docs/daily/ (needs a dev server)
 npm run daily:screens # Daily screens into docs/daily/screens/ (local-mode server on 5174)
 npm run daily:init -- --dry-run   # the next seven Daily AI plans; without --dry-run, makes them
 npm run daily:admin   # preview the coming week (daily-preview/), redo N, use N photo.jpg, check photo.jpg
+npm run daily:cron    # call the local cron endpoint once, as Vercel would (CRON_SECRET from .env.local)
 ```
 
 ## Stack
@@ -46,7 +49,9 @@ npm run daily:admin   # preview the coming week (daily-preview/), redo N, use N 
 React 18 + TypeScript + Vite, react-router, Supabase (anonymous auth, Postgres
 with RLS, Realtime broadcast/presence/postgres_changes, Storage). Deploys to Vercel:
 `vercel.json` rewrites routes so links like `/r/CODE` load the app. It is not
-deployed yet.
+deployed yet: `docs/deploy.md` is the checklist. Locally, `server/dev/api-plugin.ts`
+serves `api/*` inside Vite (dev and preview), answering only localhost and never
+serving dotfiles or server folders.
 
 ## Layout
 
@@ -123,8 +128,9 @@ deployed yet.
 - **Solo and Duo.** `/new` has a switch (With someone / On your own, remembered);
   a room's seat count (`capacity` 1 or 2, 0014) is fixed when it's made. A Solo
   room is private: no code, invite, partner, pings or name sheet.
-- **The Daily** (`/daily`, 0015). One 24-piece (6 x 4) picture a day, the same
-  for everyone, numbered from `DAILY_LAUNCH` (a placeholder until launch) and
+- **The Daily Challenge** (`/daily`, 0015). One 24-piece (6 x 4) picture a day, the same
+  for everyone. Players see the date, never a number; internally editions count from
+  `DAILY_LAUNCH` (2026-12-19) and
   changing at midnight UTC by the server's clock. Its picture stays hidden until
   solved: number and clue only, no break, guide, lobby art or thumbnail; pieces
   start spread. Play solo goes straight to the board; Play together opens a
@@ -157,8 +163,14 @@ deployed yet.
   finished room (`rematch_code`, `claim_rematch`, 0010), so both always land in
   the same one. Finishing alone says You finished it and offers Play this one again.
 - **Finishing safely.** Finishing waits for pending saves and retries (saving the
-  whole table) until the database agrees. A partner's hold clears when they go
-  offline or are silent for 10s.
+  placed pieces) until the database agrees; closing the tab meanwhile asks first. A
+  partner's hold clears when they go offline or are silent for 10s.
+- **Sync details** (found by `npm run live`, Dec 19). Realtime piece rows are skipped
+  when this player wrote them or someone holds the piece (`src/net/echo.ts`; claims
+  record who since 0018). A refused move undoes only the pieces it touched
+  (`undoMove`). One channel per topic (`src/net/channels.ts`). Room and players are
+  re-read once subscribed and when someone's presence joins. Supabase requests time
+  out (`src/net/timeout.ts`: 20s, uploads 2 min) and a failed save is retried once.
 - **Moving the view.** Drag empty table or scroll to pan; pinch with two fingers
   or ctrl+scroll to zoom. The view can't leave the table, and a "Back to the board" button shows
   once you've moved it. Phones show the board and heap until Spread, then the whole
@@ -251,8 +263,13 @@ deployed yet.
   public photos). Not taken up: letting signed-out visitors browse first (the
   user kept sign-in first) and merging Create a room with the Home gallery. Photo
   delete and the first-visit preview were added after.
-- **Not yet tested:** a full accessibility pass, a real two-account rematch and
-  photo upload on Supabase, share image on Supabase, and reduced motion on screen.
+- **Live checks (Dec 19)**, two real accounts on localhost (dev and production build):
+  Duo play, reload, finish and rematch into one room; Solo; photo upload and its
+  privacy; the Daily Challenge result; one real Imagine picture. Accounts
+  `interlock-live-a@example.com` (Ada) and `interlock-live-b@example.com` (Ben); their
+  passwords are only in the git-ignored `.live-test-accounts.json`.
+- **Not yet tested:** a full accessibility pass, Google sign-in on the deployed site,
+  share image on Supabase, and reduced motion on screen.
 - **Test data.** Rooms EWQJR4, 73GYEX, DRCCA3 and TATNHD and the photo "Beach day"
   belong to the test account (`interlock-test@example.com`, shown as Tess) and can
   be deleted with it.
