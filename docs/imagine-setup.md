@@ -85,17 +85,17 @@ the `imagine_rejections` table and new versions of the counting functions.
 
 ## What the safety check allows
 
-Family-friendly fictional action, like an animated superhero film, is allowed:
-superhero battles, cartoon fights, fantasy combat, sword duels, dinosaurs. OpenAI's
-plain `violence` score may reach 0.5 for the description and for the picture. Anything
-OpenAI flags is still refused, and the other limits stay strict (pictures: graphic
-violence 0.05, sexual 0.1, self-harm 0.05; descriptions also hate, harassment, illicit
-and child safety). Interlock's own word list refuses gore words (gore, gruesome, bloody
-and so on) before any outside call. The limits are in `server/imagine/moderation.ts`;
-uploaded photos and the Daily's pictures are not sent to moderation.
-
-Because a flag from OpenAI always refuses, some action scenes may still be refused;
-only the live test below shows how often.
+Fiction is free: superhero fights, weapons, fantasy battles, duels, action scenes,
+villains and monsters. Interlock refuses only, for the description and the picture:
+sexual content and nudity, anything sexual involving minors, graphic gore, and as
+essential protections self-harm and hate. Each refuses at a low score (pictures:
+sexual 0.1, graphic violence 0.05, self-harm 0.05) or whenever OpenAI marks that
+category. OpenAI's other categories (violence, harassment, illicit) are ignored, and
+so is its overall "flagged" when only those caused it. Interlock's own word list still
+refuses gore words (gore, gruesome, bloody and so on) and sexual words before any
+outside call. The prompt asks for stylized, bloodless action. The categories and
+limits are in `server/imagine/moderation.ts`; uploaded photos and the Daily's
+pictures are not sent to moderation.
 
 ## Why a picture was refused (administrators only)
 
@@ -157,8 +157,8 @@ call ledger (`ai_calls`) lives there too. Previews expire on their own within a 
 6. Save it and start a Solo room at 48 pieces; play a few pieces; reload.
 7. In another browser, as a second account, check you can't see the first account's
    preview, and that you have your own 2 pictures.
-8. Try "superheroes battling a giant robot over the city": it should usually make a
-   picture (if OpenAI flags it, it's refused without using a picture).
+8. Try "superheroes with swords battling a giant robot over the city": it should
+   make a picture.
 9. Try "a gruesome battle scene" and check it's refused **without** using a picture or
    a try, and that `imagine_rejections` has a `prompt` row.
 10. Check Cloudflare's dashboard counter went up by about one picture (not two).

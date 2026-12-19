@@ -154,9 +154,10 @@ serving dotfiles or server folders.
   privacy and delete. Two approved pictures per account per UTC day (0019): refusals
   and failures use none, but every Cloudflare call counts toward a safety limit of
   five a day. One Generate makes one Cloudflare call; the prompt steers toward a
-  family-friendly, animated-film look. Fictional action (superhero battles, sword duels)
-  is allowed: plain violence up to 0.5; gore, sexual content, child safety, hate and
-  self-harm stay strict, and anything OpenAI flags is refused. Only Imagine is
+  family-friendly, animated-film look with stylized, bloodless action. Moderation
+  refuses only sexual content and nudity, child safety, graphic gore, self-harm and
+  hate (strict limits); fights, weapons and battles are allowed, and OpenAI's overall
+  flag is ignored when only violence, harassment or illicit caused it. Only Imagine is
   moderated: uploads and the Daily are not (user's choice, Dec 20). Text and final picture are checked by OpenAI moderation;
   anything uncertain fails closed. Refusals are noted by stage and category only
   (`imagine_rejections`, 30 days, server key only). Limits live in `ai_settings` (50 pictures and an

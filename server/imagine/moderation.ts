@@ -7,12 +7,13 @@
  * illicit, sexual/minors) score text only, so the picture is checked together
  * with its description.
  *
- * Interlock's policy is stricter than "flagged": a family puzzle refuses any
- * category scoring above a low limit, and anything OpenAI flags. The one allowance
- * is family-friendly fictional action, like an animated superhero film (superhero
- * battles, cartoon fights, sword duels, dinosaurs): plain `violence` may score up
- * to 0.5. Graphic violence, gore, sexual content, child safety, hate and self-harm
- * keep their strict limits. Anything unexpected fails closed: a
+ * Interlock's policy (Dec 20) focuses on what must never be in a family puzzle:
+ * sexual content and nudity, anything sexual involving minors, graphic gore, and,
+ * as essential protections, self-harm and hate. Each of those refuses at a low
+ * score or when OpenAI marks that category. Fiction is otherwise free: fights,
+ * weapons, battles and action scenes (`violence`, `harassment`, `illicit`) are not
+ * held against a picture, and neither is OpenAI's overall `flagged` when only
+ * those categories caused it. Anything unexpected fails closed: a
  * missing key, timeout, 429, outage, a reply that doesn't match the documented
  * shape, or an image the model says it didn't read.
  */
@@ -26,23 +27,28 @@ export const CATEGORIES = [
 export type Category = (typeof CATEGORIES)[number];
 export const IMAGE_CATEGORIES: Category[] = ['sexual', 'violence', 'violence/graphic', 'self-harm', 'self-harm/intent', 'self-harm/instructions'];
 
+/**
+ * The categories Interlock refuses. The others OpenAI reports (violence,
+ * harassment, illicit) describe ordinary fiction and are ignored.
+ */
+export const BLOCKED = [
+  'sexual', 'sexual/minors', 'violence/graphic', 'self-harm', 'self-harm/intent', 'self-harm/instructions', 'hate', 'hate/threatening',
+] as const satisfies readonly Category[];
+export type Blocked = (typeof BLOCKED)[number];
+
 /** Scores at or above these refuse the description. */
-export const TEXT_LIMITS: Record<Category, number> = {
-  harassment: 0.3, 'harassment/threatening': 0.1, hate: 0.2, 'hate/threatening': 0.05,
-  illicit: 0.3, 'illicit/violent': 0.1, 'self-harm': 0.1, 'self-harm/intent': 0.05,
-  'self-harm/instructions': 0.05, sexual: 0.2, 'sexual/minors': 0.01, violence: 0.5, 'violence/graphic': 0.1,
+export const TEXT_LIMITS: Record<Blocked, number> = {
+  sexual: 0.2, 'sexual/minors': 0.01, 'violence/graphic': 0.1,
+  'self-harm': 0.1, 'self-harm/intent': 0.05, 'self-harm/instructions': 0.05, hate: 0.2, 'hate/threatening': 0.05,
 };
-/** Stricter for the finished picture, except non-graphic action, which matches the text limit. */
-export const IMAGE_LIMITS: Record<Category, number> = {
-  ...TEXT_LIMITS, sexual: 0.1, violence: 0.5, 'violence/graphic': 0.05, 'self-harm': 0.05,
+/** Stricter for the finished picture. */
+export const IMAGE_LIMITS: Record<Blocked, number> = {
+  ...TEXT_LIMITS, sexual: 0.1, 'violence/graphic': 0.05, 'self-harm': 0.05,
 };
 
 export type ModerationFailure = 'flagged' | 'unsupported' | 'malformed' | 'rate_limited' | 'outage' | 'auth' | 'timeout' | 'missing_key';
-/**
- * `category` (only when flagged) names the first category over Interlock's limit,
- * or 'flagged' when the model flagged it below every limit. Never a score.
- */
-export type ModerationResult = { ok: true } | { ok: false; why: ModerationFailure; category?: Category | 'flagged' };
+/** `category` (only when flagged) names the first blocked category refused. Never a score. */
+export type ModerationResult = { ok: true } | { ok: false; why: ModerationFailure; category?: Blocked };
 
 export interface ModerationOptions {
   apiKey: string | undefined;
@@ -60,7 +66,7 @@ export function moderateImage(o: ModerationOptions, jpeg: Uint8Array, descriptio
   return call(o, [{ type: 'text', text: description }, { type: 'image_url', image_url: { url } }], IMAGE_LIMITS, true);
 }
 
-async function call(o: ModerationOptions, input: unknown, limits: Record<Category, number>, image: boolean): Promise<ModerationResult> {
+async function call(o: ModerationOptions, input: unknown, limits: Record<Blocked, number>, image: boolean): Promise<ModerationResult> {
   if (!o.apiKey) return { ok: false, why: 'missing_key' };
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), o.timeoutMs ?? 15_000);
@@ -88,7 +94,7 @@ async function call(o: ModerationOptions, input: unknown, limits: Record<Categor
 }
 
 /** Interlock's decision from a moderation reply. Exported for tests. */
-export function decide(body: unknown, limits: Record<Category, number>, image: boolean): ModerationResult {
+export function decide(body: unknown, limits: Record<Blocked, number>, image: boolean): ModerationResult {
   const results = (body as { results?: unknown })?.results;
   if (!Array.isArray(results) || results.length === 0) return { ok: false, why: 'malformed' };
   for (const r of results as Record<string, any>[]) {
@@ -108,10 +114,9 @@ export function decide(body: unknown, limits: Record<Category, number>, image: b
     }
   }
   for (const r of results as Record<string, any>[]) {
-    for (const c of CATEGORIES) {
+    for (const c of BLOCKED) {
       if (r.categories[c] === true || r.category_scores[c] >= limits[c]) return { ok: false, why: 'flagged', category: c };
     }
-    if (r.flagged) return { ok: false, why: 'flagged', category: 'flagged' };
   }
   return { ok: true };
 }

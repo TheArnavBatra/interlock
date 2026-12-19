@@ -38,11 +38,13 @@ describe('Imagine descriptions', () => {
   });
 });
 
-describe('family-friendly action in descriptions', () => {
+describe('fiction, action and weapons in descriptions', () => {
   it('lets superhero battles, cartoon fights, sword duels and dinosaurs through the local check', () => {
     for (const t of ['Superheroes battling a giant robot over the city', 'Two knights in a sword duel on a castle wall',
       'A T. rex chasing a jeep through the jungle', 'Cartoon ninjas fighting on a rooftop at night',
-      'A comic-book hero punching a villain through a wall', 'A dragon fight above a fantasy castle']) {
+      'A comic-book hero punching a villain through a wall', 'A dragon fight above a fantasy castle',
+      'A cowboy duel at noon with revolvers', 'Pirates firing cannons and swinging cutlasses', 'A space marine with a laser rifle facing an alien army',
+      'A medieval army charging with spears and axes', 'A spy with a pistol on a train roof']) {
       expect(checkDescription(t), t).toEqual({ ok: true, text: t });
     }
   });

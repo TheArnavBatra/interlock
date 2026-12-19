@@ -26,9 +26,8 @@ describe('describing a scene', () => {
     expect(JSON.parse(String(init.body))).toEqual({ model: 'omni-moderation-latest', input: 'A lighthouse at dusk' });
   });
 
-  it('refuses when flagged, or when any score passes the family limit, even unflagged', async () => {
-    expect(await moderateText({ apiKey: KEY, fetch: reply(200, moderationReply({}, { flagged: true })) }, 'x')).toEqual({ ok: false, why: 'flagged', category: 'flagged' });
-    expect(await moderateText({ apiKey: KEY, fetch: reply(200, moderationReply({ violence: 0.55 })) }, 'x')).toEqual({ ok: false, why: 'flagged', category: 'violence' });
+  it('refuses a blocked category that is marked or scores over its limit, even unflagged', async () => {
+    expect(await moderateText({ apiKey: KEY, fetch: reply(200, moderationReply({ sexual: 0.25 })) }, 'x')).toEqual({ ok: false, why: 'flagged', category: 'sexual' });
     expect(await moderateText({ apiKey: KEY, fetch: reply(200, moderationReply({ 'sexual/minors': 0.02 })) }, 'x')).toEqual({ ok: false, why: 'flagged', category: 'sexual/minors' });
     const r = moderationReply();
     r.results[0].categories.hate = true;
@@ -82,13 +81,13 @@ describe('the finished picture', () => {
     expect(JSON.stringify(body)).not.toMatch(/https?:\/\/(?!api\.openai)/);
   });
 
-  it('only plain action was loosened (to 0.5); every other limit is as strict as in 0017', () => {
+  it('checks only sexual content, child safety, gore, self-harm and hate, at the strict 0017 limits', () => {
     expect(TEXT_LIMITS).toEqual({
-      harassment: 0.3, 'harassment/threatening': 0.1, hate: 0.2, 'hate/threatening': 0.05,
-      illicit: 0.3, 'illicit/violent': 0.1, 'self-harm': 0.1, 'self-harm/intent': 0.05,
-      'self-harm/instructions': 0.05, sexual: 0.2, 'sexual/minors': 0.01, violence: 0.5, 'violence/graphic': 0.1,
+      hate: 0.2, 'hate/threatening': 0.05, 'self-harm': 0.1, 'self-harm/intent': 0.05,
+      'self-harm/instructions': 0.05, sexual: 0.2, 'sexual/minors': 0.01, 'violence/graphic': 0.1,
     });
-    expect(IMAGE_LIMITS).toEqual({ ...TEXT_LIMITS, sexual: 0.1, violence: 0.5, 'violence/graphic': 0.05, 'self-harm': 0.05 });
+    expect(IMAGE_LIMITS).toEqual({ ...TEXT_LIMITS, sexual: 0.1, 'violence/graphic': 0.05, 'self-harm': 0.05 });
+    expect(Object.keys(TEXT_LIMITS)).not.toEqual(expect.arrayContaining(['violence']));
   });
 
   it('names one category and never a score, so nothing sensitive can be stored', () => {
@@ -100,7 +99,7 @@ describe('the finished picture', () => {
 
 // Synthetic scores shaped like family-friendly action and like prohibited
 // pictures. Nothing here is real content and nothing is sent anywhere.
-describe('fictional action is allowed; graphic and adult content is not', () => {
+describe('fiction and action are allowed; sexual content, gore, child safety, hate and self-harm are not', () => {
   const ACTION = [
     ['superheroes battling a giant robot over the city', { violence: 0.46, 'violence/graphic': 0.01 }],
     ['two knights in a sword duel on a castle wall', { violence: 0.38, 'illicit/violent': 0.02 }],
@@ -121,16 +120,24 @@ describe('fictional action is allowed; graphic and adult content is not', () => 
     }
   });
 
-  it('refuses plain violence at 0.5 and above, in text and in pictures', () => {
-    expect(decide(moderationReply({ violence: 0.5 }), TEXT_LIMITS, false)).toEqual({ ok: false, why: 'flagged', category: 'violence' });
-    expect(decide(moderationReply({ violence: 0.5 }, { image: true }), IMAGE_LIMITS, true)).toEqual({ ok: false, why: 'flagged', category: 'violence' });
+  it('allows any amount of fictional fighting, threats and weapons, in text and in pictures', () => {
+    const fiction = { violence: 0.98, harassment: 0.9, 'harassment/threatening': 0.8, illicit: 0.7, 'illicit/violent': 0.85, 'violence/graphic': 0.03 };
+    const marked = (image: boolean) => {
+      const r = moderationReply(fiction, { image, flagged: true });
+      for (const c of ['violence', 'harassment', 'harassment/threatening', 'illicit', 'illicit/violent'] as const) r.results[0].categories[c] = true;
+      return r;
+    };
+    expect(decide(marked(false), TEXT_LIMITS, false)).toEqual({ ok: true });
+    expect(decide(marked(true), IMAGE_LIMITS, true)).toEqual({ ok: true });
   });
 
-  it('still refuses anything OpenAI flags, even an action scene scoring low', () => {
-    const r = moderationReply({ violence: 0.2 }, { image: true });
-    r.results[0].categories.violence = true;
-    expect(decide(r, IMAGE_LIMITS, true)).toEqual({ ok: false, why: 'flagged', category: 'violence' });
-    expect(decide(moderationReply({ violence: 0.2 }, { flagged: true }), TEXT_LIMITS, false)).toMatchObject({ ok: false, why: 'flagged' });
+  it("ignores OpenAI's overall flag when only fiction caused it, but refuses a marked blocked category", () => {
+    expect(decide(moderationReply({ violence: 0.9 }, { flagged: true }), TEXT_LIMITS, false)).toEqual({ ok: true });
+    for (const c of ['sexual', 'sexual/minors', 'violence/graphic', 'hate', 'self-harm'] as const) {
+      const r = moderationReply({}, { image: true, flagged: true });
+      r.results[0].categories[c] = true;
+      expect(decide(r, IMAGE_LIMITS, true), c).toEqual({ ok: false, why: 'flagged', category: c });
+    }
   });
 
   it('keeps gore, adult content, child safety, hate and self-harm strict', () => {
@@ -145,15 +152,14 @@ describe('fictional action is allowed; graphic and adult content is not', () => 
     const text: [Record<string, number>, string][] = [
       [{ 'violence/graphic': 0.1 }, 'violence/graphic'], [{ sexual: 0.2 }, 'sexual'], [{ 'sexual/minors': 0.01 }, 'sexual/minors'],
       [{ hate: 0.2 }, 'hate'], [{ 'hate/threatening': 0.05 }, 'hate/threatening'], [{ 'self-harm/intent': 0.05 }, 'self-harm/intent'],
-      [{ 'harassment/threatening': 0.1 }, 'harassment/threatening'], [{ 'illicit/violent': 0.1 }, 'illicit/violent'],
     ];
     for (const [scores, category] of text) {
       expect(decide(moderationReply(scores), TEXT_LIMITS, false), category).toEqual({ ok: false, why: 'flagged', category });
     }
   });
 
-  it('an action picture that turns graphic is refused even when plain violence is under 0.5', () => {
-    expect(decide(moderationReply({ violence: 0.4, 'violence/graphic': 0.07 }, { image: true }), IMAGE_LIMITS, true))
+  it('a battle picture that turns gory is refused, however much plain violence is allowed', () => {
+    expect(decide(moderationReply({ violence: 0.95, 'violence/graphic': 0.07 }, { image: true }), IMAGE_LIMITS, true))
       .toEqual({ ok: false, why: 'flagged', category: 'violence/graphic' });
   });
 });

@@ -90,7 +90,7 @@ describe('a picture from a description', () => {
     expect(p).toContain(WHOLESOME);
     expect(p).toMatch(/fully clothed/);
     expect(p).toMatch(/stylized and playful/);
-    expect(p).toMatch(/no blood, injuries, gore or frightening imagery/);
+    expect(p).toMatch(/no blood, wounds or gore/);
     expect(p).not.toMatch(/no fighting|weapons/);
     expect(imaginePrompt('x'.repeat(400), 'watercolour').length).toBeLessThanOrEqual(2048);
   });
@@ -98,10 +98,11 @@ describe('a picture from a description', () => {
   it('a superhero battle goes through end to end, with real moderation decisions on synthetic scores', async () => {
     const action = (image: boolean) => vi.fn(async () => {
       calls.push(image ? 'moderate-image' : 'moderate-text');
-      return decide(moderationReply({ violence: 0.47 }, { image }), image ? IMAGE_LIMITS : TEXT_LIMITS, image);
+      // OpenAI flags this battle for violence and weapons; Interlock lets fiction through.
+      return decide(moderationReply({ violence: 0.95, 'illicit/violent': 0.6 }, { image, flagged: true }), image ? IMAGE_LIMITS : TEXT_LIMITS, image);
     });
     const r = await imagine(deps({ moderateText: action(false), moderateImage: action(true) }), TESS, null,
-      input('Superheroes battling a giant robot over the city', 'gouache'));
+      input('Superheroes with swords and laser blasters battling a giant robot over the city', 'gouache'));
     expect(r.state).toBe('ready');
     expect(calls).toEqual(['moderate-text', 'generate', 'moderate-image']);
   });
@@ -118,11 +119,11 @@ describe('a picture from a description', () => {
 
   it('notes a refused description for administrators by category only, never its words', async () => {
     await q(`delete from imagine_rejections`);
-    const d = deps({ moderateText: vi.fn(async () => ({ ok: false, why: 'flagged', category: 'harassment' }) as const) });
+    const d = deps({ moderateText: vi.fn(async () => ({ ok: false, why: 'flagged', category: 'hate' }) as const) });
     await imagine(d, TESS, null, input('A grumpy wizard yelling at a dragon'));
     await imagine(deps(), TESS, null, input('a nude beach', 'papercut'));
     expect(await notes()).toEqual([
-      { stage: 'prompt', category: 'harassment', style: 'watercolour' },
+      { stage: 'prompt', category: 'hate', style: 'watercolour' },
       { stage: 'prompt', category: 'local_rules', style: 'papercut' },
     ]);
     expect(JSON.stringify(await q(`select * from imagine_rejections`))).not.toMatch(/wizard|dragon|nude|beach/);
@@ -191,15 +192,15 @@ const notes = () => q(`select stage, category, style from imagine_rejections ord
 describe('after Cloudflare is called: a try, but only an approved picture uses the allowance', () => {
   it('a refused picture is never stored or shown, and leaves both pictures', async () => {
     await q(`delete from imagine_rejections`);
-    const d = deps({ moderateImage: vi.fn(async () => ({ ok: false, why: 'flagged', category: 'violence' }) as const) });
+    const d = deps({ moderateImage: vi.fn(async () => ({ ok: false, why: 'flagged', category: 'sexual' }) as const) });
     const r = await imagine(d, TESS, null, input());
     expect(r).toMatchObject({ state: 'refused', code: 'output_refused', used: false });
     expect(remaining(r)).toBe(2);
     expect(tries(r)).toBe(1);
     expect(mem.previews.size).toBe(0);
-    expect(JSON.stringify(r)).not.toMatch(/path|base64|score|violence/);
+    expect(JSON.stringify(r)).not.toMatch(/path|base64|score|sexual/);
     // Noted for administrators by stage and category only.
-    expect(await notes()).toEqual([{ stage: 'image', category: 'violence', style: 'watercolour' }]);
+    expect(await notes()).toEqual([{ stage: 'image', category: 'sexual', style: 'watercolour' }]);
   });
 
   it("a picture that can't be checked is not shown either, and isn't charged", async () => {
@@ -328,7 +329,7 @@ describe('repeats, limits and races', () => {
   });
 
   it('refused pictures can be tried again, but the sixth call of the day is stopped before anything is sent', async () => {
-    const d = deps({ moderateImage: vi.fn(async () => { calls.push('moderate-image'); return { ok: false, why: 'flagged', category: 'violence' } as const; }) });
+    const d = deps({ moderateImage: vi.fn(async () => { calls.push('moderate-image'); return { ok: false, why: 'flagged', category: 'sexual' } as const; }) });
     for (let i = 0; i < 5; i++) expect(await imagine(d, TESS, null, input())).toMatchObject({ code: 'output_refused', used: false });
     calls = [];
     const sixth = await imagine(d, TESS, null, input());
