@@ -50,7 +50,8 @@ React 18 + TypeScript + Vite, react-router, Supabase (anonymous auth, Postgres
 with RLS, Realtime broadcast/presence/postgres_changes, Storage). Deploys to Vercel:
 `vercel.json` rewrites routes so links like `/r/CODE` load the app. Live at
 **https://interlock-coral.vercel.app** since 20 Dec (Vercel project `interlock`,
-deploys every push to `main`); `docs/deploy.md` has the steps. Files in `api/` run
+deploys every push to `main`; Vercel's login protection covers previews only);
+`docs/deploy.md` has the steps. Files in `api/` run
 as plain Node modules there, so their relative imports name `.js` files
 (`server/dev/api-imports.test.ts` checks). Locally, `server/dev/api-plugin.ts`
 serves `api/*` inside Vite (dev and preview), answering only localhost and never

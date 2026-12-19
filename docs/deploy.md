@@ -4,6 +4,13 @@
 `interlock`; every push to `main` deploys). Steps 1–3 and the live checks are done;
 publishing the Google OAuth app (step 4) is still open. The checklist below is kept
 for reference.
+
+**Vercel Deployment Protection (set 20 Dec):** Vercel Authentication covers
+**preview deployments only** (Settings → Deployment Protection, "Only Preview
+Deployments"). Production addresses (`interlock-coral.vercel.app`, the team alias and
+production deployment links) are public; Interlock's own sign-in still guards every
+screen, and the database refuses signed-out reads. Preview links need a Vercel login
+on the team, and have no server secrets, so their API can't call providers.
 Everything here was checked on localhost on 19 Dec 2026 against the real Supabase
 project, Cloudflare Workers AI and OpenAI moderation, both with `npm run dev` and with
 the production build (`npm run build && npm run preview`, port 4173).
