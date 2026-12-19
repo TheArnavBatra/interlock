@@ -1,16 +1,21 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { DailyCard, WeekStrip, shareDaily } from './DailyCard';
 import { dailySpec } from '../puzzle/daily-spec';
 import type { DailyState } from './useDaily';
 
 // Canvas pictures are drawn by the gallery; here they're just a URL.
-vi.mock('../puzzle/gallery', () => ({ galleryThumbUrl: (id: string) => `thumb:${id}` }));
+vi.mock('../puzzle/gallery', () => ({
+  galleryThumbUrl: (id: string) => `thumb:${id}`,
+  galleryUrl: (id: string) => `full:${id}`,
+  findGallery: (id: string) => ({ id, name: id, draw: () => {} }),
+  galleryImage: () => { throw new Error('not drawn in these tests'); },
+}));
 
 afterEach(cleanup);
 
-const E = 40;
+const E = 10; // out already (by the placeholder launch date), so the backend serves it
 const base = (over: Partial<DailyState> = {}): DailyState => ({
   edition: E,
   resetAt: Date.now() + (7 * 60 + 12) * 60_000 + 30_000,
@@ -19,6 +24,7 @@ const base = (over: Partial<DailyState> = {}): DailyState => ({
   streak: { current: 0, best: 3 },
   week: Array.from({ length: 7 }, (_, i) => ({ edition: E - 3 + i, result: null })),
   results: [],
+  text: { title: dailySpec(E).title, clue: dailySpec(E).clue },
   ...over,
 });
 const solved = { edition: E, roomId: 'r', mode: 'together' as const, placed: 9, seconds: 191, hints: 2, finishedAt: '2027-01-09T10:00:00Z' };
@@ -55,10 +61,10 @@ describe('the Daily card before solving', () => {
 });
 
 describe('the Daily card after solving', () => {
-  it('reveals the picture and title, with the result and Share', () => {
+  it('reveals the picture and title, with the result and Share', async () => {
     const share = vi.fn();
     render(<DailyCard state={base({ result: solved, streak: { current: 5, best: 5 } })} onPlay={() => {}} onShare={share} />);
-    expect(screen.getByRole('img', { name: dailySpec(E).title })).toBeTruthy();
+    expect(await screen.findByRole('img', { name: dailySpec(E).title })).toBeTruthy();
     expect(screen.getByText('24/24 · Together · 3:11 · 2 hints')).toBeTruthy();
     expect(screen.getByText('5 days in a row')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Play solo' })).toBeNull();
@@ -68,7 +74,7 @@ describe('the Daily card after solving', () => {
 });
 
 describe('the week strip', () => {
-  it('shows pictures only for solved days, and names every day', () => {
+  it('shows pictures only for solved days, and names every day', async () => {
     const week = base().week.map((d) => (d.edition === E - 1 || d.edition === E ? { ...d, result: { ...solved, edition: d.edition } } : d));
     render(<WeekStrip state={base({ week, streak: { current: 2, best: 3 } })} />);
     expect(screen.getByText('Streak 2 · Best 3')).toBeTruthy();
@@ -79,7 +85,7 @@ describe('the week strip', () => {
       'Friday: not out yet', 'Saturday: not out yet', 'Sunday: not out yet',
     ]);
     // Pictures only for the two solved days, never for days not solved or not out.
-    expect(document.querySelectorAll('img.week-art')).toHaveLength(2);
+    await waitFor(() => expect(document.querySelectorAll('img.week-art')).toHaveLength(2));
     expect([...document.querySelectorAll('img.week-art')].map((i) => i.getAttribute('src'))).toEqual([`thumb:daily:${E - 1}`, `thumb:daily:${E}`]);
   });
 });

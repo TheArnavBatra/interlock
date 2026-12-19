@@ -6,6 +6,7 @@ import { getName } from '../net/identity';
 import { loadArt } from '../engine/art';
 import { freshRecords } from '../engine/build';
 import { streakOf, weekOf, type Streak } from '../lib/daily';
+import { dailyText, getDailyPuzzle } from '../net/daily-puzzle';
 
 export interface DailyState {
   edition: number;
@@ -19,6 +20,8 @@ export interface DailyState {
   /** Monday to Sunday (UTC) around today, with your result for each day you solved. */
   week: { edition: number; result: DailyResult | null }[];
   results: DailyResult[];
+  /** Today's title (shown once solved) and clue: stored with its picture, or the drawn one's. */
+  text: { title: string; clue: string } | null;
 }
 
 /**
@@ -33,7 +36,11 @@ export function useDaily() {
 
   const load = useCallback(async () => {
     try {
-      const [today, results, rooms] = await Promise.all([backend.dailyToday(), backend.myDaily(), backend.myRooms().catch(() => [] as MyRoom[])]);
+      const today = await backend.dailyToday();
+      const [results, rooms, puzzle] = await Promise.all([
+        backend.myDaily(), backend.myRooms().catch(() => [] as MyRoom[]),
+        today.edition >= 1 ? getDailyPuzzle(today.edition) : Promise.resolve(null),
+      ]);
       const skew = today.serverNow - Date.now();
       const byEdition = new Map(results.map((r) => [r.edition, r]));
       setState({
@@ -44,6 +51,7 @@ export function useDaily() {
         streak: streakOf(results.map((r) => r.edition), today.edition),
         week: weekOf(today.edition).map((e) => ({ edition: e, result: byEdition.get(e) ?? null })),
         results,
+        text: puzzle ? dailyText(today.edition, puzzle) : null,
       });
       setFailed(false);
     } catch {

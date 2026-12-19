@@ -43,6 +43,14 @@ export interface DailyToday {
 }
 
 /** A Daily result: one per player per edition, earned by finishing that day. */
+export interface DailyPuzzle {
+  edition: number;
+  kind: 'art' | 'drawn';
+  title: string | null;
+  clue: string | null;
+  artPath: string | null;
+}
+
 export interface DailyResult {
   edition: number;
   roomId: string | null;
@@ -171,6 +179,14 @@ export interface Backend {
   startDaily(together: boolean, name: string): Promise<RoomInfo>;
   /** Your Daily results, any edition. */
   myDaily(): Promise<DailyResult[]>;
+  /**
+   * An edition that is out: its stored picture, title and clue ('art'), or 'drawn'
+   * (the app draws the procedural picture for that number). Rejects with
+   * Error('daily_not_out') for a future edition. Never generates anything.
+   */
+  dailyPuzzle(edition: number): Promise<DailyPuzzle>;
+  /** A loadable address for a stored Daily picture (from dailyPuzzle's artPath). */
+  dailyArtUrl(artPath: string): Promise<string>;
   /** Records `code` as this finished room's rematch unless one is set; returns the one that stands. */
   claimRematch(roomId: string, code: string): Promise<string>;
   recentRoom(): Promise<RecentRoom | null>;

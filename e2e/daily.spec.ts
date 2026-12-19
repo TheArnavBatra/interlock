@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { giveName, loosePieces, quietTable } from './helpers';
+import { editionAt } from '../src/lib/daily';
+import { sceneJpeg } from '../server/daily/fixtures';
 
 /** The brief's Daily stories, in local mode (each tab is a player). */
 
@@ -153,3 +155,24 @@ for (const [name, viewport, motion] of [
     await context.close();
   });
 }
+
+test('a stored Daily picture is used for the board, clue and result, and play never calls the picture maker', async ({ context }) => {
+  test.setTimeout(90_000);
+  await quietTable(context);
+  const today = editionAt(new Date());
+  const art = { title: 'Lights over the river', clue: 'A hundred small wishes drifting upward.', url: `data:image/jpeg;base64,${Buffer.from(sceneJpeg(5, 600, 400)).toString('base64')}` };
+  await context.addInitScript(([key, value]) => localStorage.setItem(key, value), ['interlock:local:daily-art', JSON.stringify({ [today]: art })]);
+  const requests: string[] = [];
+  context.on('request', (r) => requests.push(r.url()));
+  const page = await context.newPage();
+  await page.goto('/daily');
+  await expect(page.locator('blockquote.daily-clue')).toHaveText(art.clue);
+  await page.getByRole('button', { name: 'Play solo' }).click();
+  await loosePieces(page).first().waitFor();
+  await expect(loosePieces(page)).toHaveCount(24);
+  await solveByKeyboard(page);
+  await page.getByRole('button', { name: 'See your result' }).click();
+  await expect(page.getByRole('heading', { name: art.title })).toBeVisible();
+  await expect(page.locator('img.daily-art')).toHaveAttribute('src', /^data:image\/jpeg/);
+  expect(requests.filter((u) => /cloudflare|\/api\//.test(u))).toEqual([]);
+});

@@ -17,7 +17,7 @@ import { useRoom, type RoomError } from '../net/useRoom';
 import type { RoomInfo } from '../net/types';
 import './lobby.css';
 import { ArtImg, usePuzzle } from '../net/photos';
-import { dailySpec } from '../puzzle/daily-spec';
+import { useDailyText } from '../net/daily-puzzle';
 
 export function Lobby() {
   const params = useParams();
@@ -106,6 +106,7 @@ function LobbyReady({ code, r, settingsOpen, setSettingsOpen, onStarted }: {
   const readOnly = !r.isHost;
   const solo = room.capacity === 1;
   const daily = room.dailyEdition;
+  const dailyClue = useDailyText(daily);
 
   // Option changes still on their way to the database; Start waits for them.
   const pendingOptions = useRef(new Set<Promise<unknown>>());
@@ -184,7 +185,7 @@ function LobbyReady({ code, r, settingsOpen, setSettingsOpen, onStarted }: {
         <section className="lobby-art lobby-daily" aria-labelledby="lobby-title">
           <h1 id="lobby-title" className="h1">{puzzle.title}</h1>
           <p className="muted lobby-sub">24 pieces · The picture stays hidden until it's solved</p>
-          <blockquote className="daily-clue">{dailySpec(daily).clue}</blockquote>
+          {dailyClue && <blockquote className="daily-clue">{dailyClue.clue}</blockquote>}
           <p className="muted">Start whenever you're ready. Your friend can join from the link while you play.</p>
         </section>
         ) : (

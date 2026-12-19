@@ -182,6 +182,22 @@ export const supabaseBackend: Backend = {
     }));
   },
 
+  async dailyPuzzle(edition) {
+    await ensureUser();
+    const { data, error } = await sb().rpc('daily_puzzle', { p_edition: edition });
+    fail(error);
+    const r = (data as { edition: number; kind: 'art' | 'drawn'; title: string | null; clue: string | null; art_path: string | null }[])[0];
+    return { edition: r.edition, kind: r.kind, title: r.title, clue: r.clue, artPath: r.art_path };
+  },
+
+  // Daily pictures are in a private bucket that serves only editions that are out (0016).
+  async dailyArtUrl(artPath) {
+    await ensureUser();
+    const { data, error } = await sb().storage.from('daily-art').download(artPath);
+    if (error || !data) throw error ?? new Error('art_failed');
+    return URL.createObjectURL(data);
+  },
+
   async recentRoom() {
     const uid = await ensureUser().catch(() => null);
     if (!uid) return null;

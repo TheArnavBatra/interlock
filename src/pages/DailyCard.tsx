@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Button, Card, Label } from '../ui/components';
 import { Icon } from '../ui/Icon';
-import { dailySpec } from '../puzzle/daily-spec';
-import { galleryThumbUrl } from '../puzzle/gallery';
+import { ArtImg } from '../net/photos';
 import { dailyId, editionDate, resetPhrase, shareText } from '../lib/daily';
 import type { DailyState } from './useDaily';
 
@@ -38,17 +37,17 @@ export function DailyCard({ state, compact, busy, onPlay, onShare }: {
   onShare?: () => void;
 }) {
   const { edition, result, inProgress } = state;
-  const spec = dailySpec(edition);
+  const title = state.text?.title ?? `Daily #${edition}`;
   const countdown = useCountdown(state.resetAt);
   const Heading = compact ? 'h2' : 'h1';
 
   if (result) {
     return (
       <Card className={`daily-card daily-done${compact ? ' daily-card--compact' : ''}`}>
-        <img className="daily-art" src={galleryThumbUrl(dailyId(edition))} alt={spec.title} />
+        <ArtImg className="daily-art" id={dailyId(edition)} alt={title} />
         <div className="daily-body">
           <Label as="p">Daily #{edition} · Solved</Label>
-          <Heading className="daily-title">{spec.title}</Heading>
+          <Heading className="daily-title">{title}</Heading>
           <p className="daily-result">
             24/24 · {result.mode === 'together' ? 'Together' : 'Solo'} · {clock(result.seconds)}
             {result.hints ? ` · ${result.hints} ${result.hints === 1 ? 'hint' : 'hints'}` : ''}
@@ -68,7 +67,7 @@ export function DailyCard({ state, compact, busy, onPlay, onShare }: {
       <div className="daily-body">
         <Label as="p">{compact ? 'Today' : longDate(edition)} · 24 pieces</Label>
         <Heading className="daily-title">Interlock Daily #{edition}</Heading>
-        <blockquote className="daily-clue">{spec.clue}</blockquote>
+        {state.text && <blockquote className="daily-clue">{state.text.clue}</blockquote>}
         {inProgress ? (
           <>
             <p className="muted">{inProgress.done} of 24 placed{inProgress.partnerName ? ` with ${inProgress.partnerName}` : ''}</p>
@@ -107,7 +106,7 @@ export function WeekStrip({ state }: { state: DailyState }) {
             <li key={edition} className={`week-day${edition === state.edition ? ' is-today' : ''}${future ? ' is-future' : ''}`} aria-label={label}>
               <span className="week-letter" aria-hidden="true">{WEEKDAY[i][0]}</span>
               {result
-                ? <img src={galleryThumbUrl(dailyId(edition))} alt="" className="week-art" />
+                ? <ArtImg id={dailyId(edition)} alt="" className="week-art" />
                 : <span className="week-empty" aria-hidden="true" />}
             </li>
           );

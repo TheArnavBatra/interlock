@@ -1,4 +1,5 @@
 import { findGallery, galleryImage, galleryThumbUrl, galleryUrl } from '../puzzle/gallery';
+import { editionOfId } from '../lib/daily';
 
 /** The picture a room is cut from: a built-in gallery id, or "upload:<url>" for a player's photo. */
 export interface Art {
@@ -14,9 +15,30 @@ export const LOCAL_UPLOAD = 'interlock:local:upload:';
 /** True for a picture this version of the app can draw or fetch. */
 export const isKnownArt = (puzzleId: string) => isUpload(puzzleId) || !!findGallery(puzzleId);
 
+/**
+ * A Daily's picture is stored on the server (made ahead by the daily job) or, if
+ * none was ready when its day began, drawn here from its number. The backend says
+ * which: the resolver returns a loadable address, or null for "drawn". If it
+ * can't be reached the picture fails to load rather than guessing, so partners
+ * never see different pictures.
+ */
+let dailyResolver: ((edition: number) => Promise<string | null>) | null = null;
+export function setDailyResolver(fn: (edition: number) => Promise<string | null>) { dailyResolver = fn; }
+const dailyArt = new Map<number, Promise<string | null>>();
+function resolveDaily(edition: number): Promise<string | null> {
+  let p = dailyArt.get(edition);
+  if (!p) {
+    p = dailyResolver ? dailyResolver(edition) : Promise.resolve(null);
+    p.catch(() => dailyArt.delete(edition));
+    dailyArt.set(edition, p);
+  }
+  return p;
+}
+
 /** The address stored in the puzzle id: a gallery image, a local photo, or a photo's storage address ('' if unknown). */
 function storedUrl(puzzleId: string): string {
   if (!isKnownArt(puzzleId)) return '';
+  if (editionOfId(puzzleId)) return ''; // a Daily is resolved first (artUrlAsync)
   if (!isUpload(puzzleId)) return galleryThumbUrl(puzzleId);
   const rest = puzzleId.slice('upload:'.length);
   return rest.startsWith('local:') ? localStorage.getItem(LOCAL_UPLOAD + rest.slice(6)) ?? '' : rest;
@@ -41,7 +63,9 @@ export function artUrlAsync(puzzleId: string): Promise<string> {
   if (!p) {
     const stored = storedUrl(puzzleId);
     const remote = isUpload(puzzleId) && fetchUpload && /^https?:/.test(stored);
-    p = (!stored && (isUpload(puzzleId) || !isKnownArt(puzzleId)) ? Promise.reject(new Error('art_gone'))
+    const edition = editionOfId(puzzleId);
+    p = (edition ? resolveDaily(edition).then((u) => u ?? galleryThumbUrl(puzzleId))
+      : !stored && (isUpload(puzzleId) || !isKnownArt(puzzleId)) ? Promise.reject(new Error('art_gone'))
       : remote ? fetchUpload!(stored) : Promise.resolve(stored)).then((u) => { readyUrls.set(puzzleId, u); return u; });
     p.catch(() => urls.delete(puzzleId));
     urls.set(puzzleId, p);
@@ -53,7 +77,7 @@ export function artUrlAsync(puzzleId: string): Promise<string> {
 export function artUrl(puzzleId: string): string {
   if (readyUrls.has(puzzleId)) return readyUrls.get(puzzleId)!;
   const stored = storedUrl(puzzleId);
-  return isUpload(puzzleId) && fetchUpload && /^https?:/.test(stored) ? '' : stored;
+  return (isUpload(puzzleId) && fetchUpload && /^https?:/.test(stored)) || editionOfId(puzzleId) ? '' : stored;
 }
 
 const cache = new Map<string, Promise<Art>>();
@@ -61,23 +85,29 @@ const cache = new Map<string, Promise<Art>>();
 export function loadArt(puzzleId: string): Promise<Art> {
   let p = cache.get(puzzleId);
   if (!p) {
+    const edition = editionOfId(puzzleId);
+    const drawn = () => {
+      const c = galleryImage(puzzleId);
+      return { source: c, width: c.width, height: c.height, url: galleryUrl(puzzleId) };
+    };
     p = !isKnownArt(puzzleId) ? Promise.reject(new Error('art_gone'))
-      : isUpload(puzzleId)
-      ? artUrlAsync(puzzleId).then((src) => new Promise<Art>((resolve, reject) => {
-          const img = new Image();
-          img.crossOrigin = 'anonymous';
-          img.onload = () => resolve({ source: img, width: img.naturalWidth, height: img.naturalHeight, url: img.src });
-          img.onerror = () => reject(new Error('art_failed'));
-          img.src = src;
-        }))
-      : Promise.resolve().then(() => {
-          const c = galleryImage(puzzleId);
-          return { source: c, width: c.width, height: c.height, url: galleryUrl(puzzleId) };
-        });
+      : edition ? resolveDaily(edition).then((src) => (src ? image(src) : drawn()))
+      : isUpload(puzzleId) ? artUrlAsync(puzzleId).then(image)
+      : Promise.resolve().then(drawn);
     p.catch(() => cache.delete(puzzleId));
     cache.set(puzzleId, p);
   }
   return p;
+}
+
+function image(src: string): Promise<Art> {
+  return new Promise<Art>((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => resolve({ source: img, width: img.naturalWidth, height: img.naturalHeight, url: img.src });
+    img.onerror = () => reject(new Error('art_failed'));
+    img.src = src;
+  });
 }
 
 /** Average colour of every cell, from the picture shrunk to one pixel per piece. */

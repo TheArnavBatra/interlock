@@ -24,6 +24,8 @@ const PHOTOS = 'interlock:local:photos';
 /** Daily results and each player's Daily room per edition (mirrors daily_results and daily_attempts). */
 const DAILY = 'interlock:local:daily';
 const ATTEMPTS = 'interlock:local:daily-attempts';
+/** Stored Daily pictures, for tests: in real use they come from the server. */
+export const DAILY_ART = 'interlock:local:daily-art';
 type StoredResult = DailyResult & { userId: string };
 type StoredPhoto = { puzzleId: string; owner: string; name: string; at: number; deleted?: boolean };
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -291,6 +293,22 @@ const raw: Backend = {
       .filter((d) => d.userId === me)
       .map(({ userId: _u, ...d }) => d)
       .sort((a, b) => a.edition - b.edition);
+  },
+
+  // Local mode draws every Daily, unless a test has stored a picture for an edition
+  // (localStorage 'interlock:local:daily-art': { [edition]: { title, clue, url } }).
+  async dailyPuzzle(edition) {
+    if (!Number.isInteger(edition) || edition < 1 || edition > editionAt(new Date())) throw new Error('daily_not_out');
+    const art = read<Record<string, { title: string; clue: string; url: string }>>(DAILY_ART, {})[edition];
+    return art
+      ? { edition, kind: 'art' as const, title: art.title, clue: art.clue, artPath: `local:${edition}` }
+      : { edition, kind: 'drawn' as const, title: null, clue: null, artPath: null };
+  },
+
+  async dailyArtUrl(artPath) {
+    const art = read<Record<string, { url: string }>>(DAILY_ART, {})[artPath.slice('local:'.length)];
+    if (!art) throw new Error('art_failed');
+    return art.url;
   },
 
   async recentRoom(): Promise<RecentRoom | null> {
