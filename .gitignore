@@ -10,3 +10,6 @@ playwright-report/
 
 # Daily art preview (shows pictures players have not seen)
 daily-preview/
+
+# Local test accounts for the live checks (generated passwords)
+.live-test-accounts.json

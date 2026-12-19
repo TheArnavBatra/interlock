@@ -70,6 +70,8 @@ export async function handleImagine(request: Request, env: Env, test?: HandlerDe
   if (!enabled(env) || (testing && !test)) {
     return request.method === 'GET' ? json(200, { state: 'off' }) : json(503, { state: 'error', code: 'unavailable', used: false, allowance: null });
   }
+  // Only this site's own pages may post (a browser always sends Origin on POST).
+  if (request.method === 'POST' && !sameOrigin(request)) return json(403, { state: 'error', code: 'signed_out', used: false, allowance: null });
   const h = test ?? liveDeps(env);
 
   const auth = request.headers.get('authorization') ?? '';
@@ -103,6 +105,12 @@ export async function handleImagine(request: Request, env: Env, test?: HandlerDe
     // The database or storage failed: say so plainly, never the details.
     return json(503, { state: 'error', code: 'unavailable', used: false, allowance: null });
   }
+}
+
+function sameOrigin(request: Request): boolean {
+  const origin = request.headers.get('origin');
+  if (!origin) return true; // not a browser page (curl, server to server): the session token still decides
+  try { return new URL(origin).origin === new URL(request.url).origin; } catch { return false; }
 }
 
 async function readLimited(request: Request, max: number): Promise<string | null> {

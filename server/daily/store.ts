@@ -12,7 +12,17 @@ export const BUCKET = 'daily-art';
 export function serverClient(env: Record<string, string | undefined> = process.env): SupabaseClient {
   const url = env.SUPABASE_URL, key = env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) throw new Error('SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set');
-  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  return createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    // The server never opens realtime. Node 20 (the local dev server) has no
+    // WebSocket, and the client refuses to start without one; Vercel's Node 22 has it.
+    ...(typeof globalThis.WebSocket === 'undefined' ? { realtime: { transport: NoSocket as never } } : {}),
+  });
+}
+
+/** Stands in for WebSocket where Node lacks one; using it is a bug. */
+class NoSocket {
+  constructor() { throw new Error('realtime is not used on the server'); }
 }
 
 const must = <T>(r: { data: T; error: { message: string } | null }): T => {

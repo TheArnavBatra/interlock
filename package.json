@@ -5,14 +5,17 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:sim": "VITE_SUPABASE_URL= VITE_SUPABASE_ANON_KEY= vite --port 5174 --strictPort",
     "build": "tsc && tsc -p tsconfig.server.json && vite build",
     "preview": "vite preview",
     "test": "tsc -p tsconfig.test.json && vitest run",
     "e2e": "playwright test",
+    "live": "playwright test -c playwright.live.config.ts",
     "daily:sheet": "node scripts/daily-sheet.mjs",
     "daily:screens": "node scripts/daily-screens.mjs",
     "daily:init": "vite-node scripts/daily-init.ts --",
-    "daily:admin": "vite-node scripts/daily-admin.ts --"
+    "daily:admin": "vite-node scripts/daily-admin.ts --",
+    "daily:cron": "vite-node scripts/daily-cron.ts --"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.109.0",
