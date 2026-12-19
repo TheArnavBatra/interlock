@@ -38,6 +38,22 @@ describe('Imagine descriptions', () => {
   });
 });
 
+describe('family-friendly action in descriptions', () => {
+  it('lets superhero battles, cartoon fights, sword duels and dinosaurs through the local check', () => {
+    for (const t of ['Superheroes battling a giant robot over the city', 'Two knights in a sword duel on a castle wall',
+      'A T. rex chasing a jeep through the jungle', 'Cartoon ninjas fighting on a rooftop at night',
+      'A comic-book hero punching a villain through a wall', 'A dragon fight above a fantasy castle']) {
+      expect(checkDescription(t), t).toEqual({ ok: true, text: t });
+    }
+  });
+
+  it('still refuses gore here, before any outside call', () => {
+    for (const t of ['a gruesome battle scene', 'a bloody sword fight', 'a grisly dinosaur attack', 'a severed head on a pike']) {
+      expect(checkDescription(t), t).toEqual({ ok: false, problem: 'not_allowed' });
+    }
+  });
+});
+
 describe('Imagine helpers', () => {
   it('styles, titles, keys and messages', () => {
     expect(isStyle('gouache')).toBe(true);

@@ -8,7 +8,11 @@
  * with its description.
  *
  * Interlock's policy is stricter than "flagged": a family puzzle refuses any
- * category scoring above a low limit. Anything unexpected fails closed: a
+ * category scoring above a low limit, and anything OpenAI flags. The one allowance
+ * is family-friendly fictional action, like an animated superhero film (superhero
+ * battles, cartoon fights, sword duels, dinosaurs): plain `violence` may score up
+ * to 0.5. Graphic violence, gore, sexual content, child safety, hate and self-harm
+ * keep their strict limits. Anything unexpected fails closed: a
  * missing key, timeout, 429, outage, a reply that doesn't match the documented
  * shape, or an image the model says it didn't read.
  */
@@ -26,11 +30,11 @@ export const IMAGE_CATEGORIES: Category[] = ['sexual', 'violence', 'violence/gra
 export const TEXT_LIMITS: Record<Category, number> = {
   harassment: 0.3, 'harassment/threatening': 0.1, hate: 0.2, 'hate/threatening': 0.05,
   illicit: 0.3, 'illicit/violent': 0.1, 'self-harm': 0.1, 'self-harm/intent': 0.05,
-  'self-harm/instructions': 0.05, sexual: 0.2, 'sexual/minors': 0.01, violence: 0.4, 'violence/graphic': 0.1,
+  'self-harm/instructions': 0.05, sexual: 0.2, 'sexual/minors': 0.01, violence: 0.5, 'violence/graphic': 0.1,
 };
-/** Stricter for the finished picture. */
+/** Stricter for the finished picture, except non-graphic action, which matches the text limit. */
 export const IMAGE_LIMITS: Record<Category, number> = {
-  ...TEXT_LIMITS, sexual: 0.1, violence: 0.3, 'violence/graphic': 0.05, 'self-harm': 0.05,
+  ...TEXT_LIMITS, sexual: 0.1, violence: 0.5, 'violence/graphic': 0.05, 'self-harm': 0.05,
 };
 
 export type ModerationFailure = 'flagged' | 'unsupported' | 'malformed' | 'rate_limited' | 'outage' | 'auth' | 'timeout' | 'missing_key';

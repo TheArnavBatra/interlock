@@ -89,8 +89,31 @@ describe('a picture from a description', () => {
     expect(p).toContain('of this scene: the avengers.');
     expect(p).toContain(WHOLESOME);
     expect(p).toMatch(/fully clothed/);
-    expect(p).toMatch(/no fighting, weapons, injuries or blood/);
+    expect(p).toMatch(/stylized and playful/);
+    expect(p).toMatch(/no blood, injuries, gore or frightening imagery/);
+    expect(p).not.toMatch(/no fighting|weapons/);
     expect(imaginePrompt('x'.repeat(400), 'watercolour').length).toBeLessThanOrEqual(2048);
+  });
+
+  it('a superhero battle goes through end to end, with real moderation decisions on synthetic scores', async () => {
+    const action = (image: boolean) => vi.fn(async () => {
+      calls.push(image ? 'moderate-image' : 'moderate-text');
+      return decide(moderationReply({ violence: 0.47 }, { image }), image ? IMAGE_LIMITS : TEXT_LIMITS, image);
+    });
+    const r = await imagine(deps({ moderateText: action(false), moderateImage: action(true) }), TESS, null,
+      input('Superheroes battling a giant robot over the city', 'gouache'));
+    expect(r.state).toBe('ready');
+    expect(calls).toEqual(['moderate-text', 'generate', 'moderate-image']);
+  });
+
+  it('a battle picture that comes back graphic is refused, not shown, and costs no picture', async () => {
+    const d = deps({
+      moderateImage: vi.fn(async () => decide(moderationReply({ violence: 0.45, 'violence/graphic': 0.2 }, { image: true }), IMAGE_LIMITS, true)),
+    });
+    const r = await imagine(d, TESS, null, input('Two knights in a sword duel on a castle wall'));
+    expect(r).toMatchObject({ state: 'refused', code: 'output_refused', used: false });
+    expect(remaining(r)).toBe(2);
+    expect(mem.previews.size).toBe(0);
   });
 
   it('notes a refused description for administrators by category only, never its words', async () => {

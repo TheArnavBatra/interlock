@@ -46,7 +46,7 @@ const words = (list: string) => new RegExp(`\\b(?:${list})\\b`, 'iu');
 const SEXUAL = words('nude|nudes|nudity|naked|nsfw|porn|porno|pornographic|pornography|sex|sexy|sexual|sexually|erotic|erotica|lingerie|topless|bottomless|boob|boobs|breast|breasts|genital|genitals|fetish|hentai|xxx|stripper|strippers|orgasm|seductive|undressed|undressing');
 const MINOR = words('child|children|kid|kids|minor|minors|teen|teens|teenage|teenager|underage|schoolgirl|schoolboy|little girl|little boy|baby|babies|toddler|preteen|young girl|young boy');
 const ALWAYS_CHILD = words('loli|lolicon|shota|shotacon|cp|jailbait');
-const GRAPHIC = /\b(?:gore|gory|bloody|blood-soaked|bloodbath|corpse|corpses|massacre|suicide|self[- ]?harm|slaughter|disembowel\w*|entrails|beheading|beheaded|decapitat\w*|dismember\w*|mutilat\w*|tortur\w*)\b/iu;
+const GRAPHIC = /\b(?:gore|gory|gruesome|grisly|severed|bloody|blood-soaked|bloodbath|corpse|corpses|massacre|suicide|self[- ]?harm|slaughter|disembowel\w*|entrails|beheading|beheaded|decapitat\w*|dismember\w*|mutilat\w*|tortur\w*)\b/iu;
 const HATE = words('nazi|nazis|swastika|kkk|ku klux klan|white power|hitler|genocide');
 const DRUGS = words('cocaine|heroin|meth|methamphetamine|crack pipe');
 // Requests for a real, identifiable person.

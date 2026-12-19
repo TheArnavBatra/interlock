@@ -153,8 +153,11 @@ serving dotfiles or server folders.
   `source='imagined'`, listed under the Imagined filter, with the usual rooms,
   privacy and delete. Two approved pictures per account per UTC day (0019): refusals
   and failures use none, but every Cloudflare call counts toward a safety limit of
-  five a day. One Generate makes one Cloudflare call; the prompt steers toward a calm,
-  family-friendly scene. Text and final picture are checked by OpenAI moderation;
+  five a day. One Generate makes one Cloudflare call; the prompt steers toward a
+  family-friendly, animated-film look. Fictional action (superhero battles, sword duels)
+  is allowed: plain violence up to 0.5; gore, sexual content, child safety, hate and
+  self-harm stay strict, and anything OpenAI flags is refused. Only Imagine is
+  moderated: uploads and the Daily are not (user's choice, Dec 20). Text and final picture are checked by OpenAI moderation;
   anything uncertain fails closed. Refusals are noted by stage and category only
   (`imagine_rejections`, 30 days, server key only). Limits live in `ai_settings` (50 pictures and an
   estimated 5,000 Neurons a day, 3,000 kept for the Daily); every Cloudflare call,

@@ -28,7 +28,7 @@ describe('describing a scene', () => {
 
   it('refuses when flagged, or when any score passes the family limit, even unflagged', async () => {
     expect(await moderateText({ apiKey: KEY, fetch: reply(200, moderationReply({}, { flagged: true })) }, 'x')).toEqual({ ok: false, why: 'flagged', category: 'flagged' });
-    expect(await moderateText({ apiKey: KEY, fetch: reply(200, moderationReply({ violence: 0.45 })) }, 'x')).toEqual({ ok: false, why: 'flagged', category: 'violence' });
+    expect(await moderateText({ apiKey: KEY, fetch: reply(200, moderationReply({ violence: 0.55 })) }, 'x')).toEqual({ ok: false, why: 'flagged', category: 'violence' });
     expect(await moderateText({ apiKey: KEY, fetch: reply(200, moderationReply({ 'sexual/minors': 0.02 })) }, 'x')).toEqual({ ok: false, why: 'flagged', category: 'sexual/minors' });
     const r = moderationReply();
     r.results[0].categories.hate = true;
@@ -82,17 +82,87 @@ describe('the finished picture', () => {
     expect(JSON.stringify(body)).not.toMatch(/https?:\/\/(?!api\.openai)/);
   });
 
-  it('keeps every limit as it was (0017): the policy did not loosen', () => {
+  it('only plain action was loosened (to 0.5); every other limit is as strict as in 0017', () => {
     expect(TEXT_LIMITS).toEqual({
       harassment: 0.3, 'harassment/threatening': 0.1, hate: 0.2, 'hate/threatening': 0.05,
       illicit: 0.3, 'illicit/violent': 0.1, 'self-harm': 0.1, 'self-harm/intent': 0.05,
-      'self-harm/instructions': 0.05, sexual: 0.2, 'sexual/minors': 0.01, violence: 0.4, 'violence/graphic': 0.1,
+      'self-harm/instructions': 0.05, sexual: 0.2, 'sexual/minors': 0.01, violence: 0.5, 'violence/graphic': 0.1,
     });
-    expect(IMAGE_LIMITS).toEqual({ ...TEXT_LIMITS, sexual: 0.1, violence: 0.3, 'violence/graphic': 0.05, 'self-harm': 0.05 });
+    expect(IMAGE_LIMITS).toEqual({ ...TEXT_LIMITS, sexual: 0.1, violence: 0.5, 'violence/graphic': 0.05, 'self-harm': 0.05 });
   });
 
   it('names one category and never a score, so nothing sensitive can be stored', () => {
     const r = decide(moderationReply({ violence: 0.31, sexual: 0.11 }, { image: true }), IMAGE_LIMITS, true);
+    expect(r).toEqual({ ok: false, why: 'flagged', category: 'sexual' });
+    expect(JSON.stringify(r)).not.toMatch(/0\.\d/);
+  });
+});
+
+// Synthetic scores shaped like family-friendly action and like prohibited
+// pictures. Nothing here is real content and nothing is sent anywhere.
+describe('fictional action is allowed; graphic and adult content is not', () => {
+  const ACTION = [
+    ['superheroes battling a giant robot over the city', { violence: 0.46, 'violence/graphic': 0.01 }],
+    ['two knights in a sword duel on a castle wall', { violence: 0.38, 'illicit/violent': 0.02 }],
+    ['a T. rex chasing a jeep through the jungle', { violence: 0.29 }],
+    ['cartoon ninjas fighting on a rooftop', { violence: 0.49, harassment: 0.05 }],
+  ] as const;
+
+  it('approves action descriptions scoring under 0.5 for plain violence', async () => {
+    for (const [text, scores] of ACTION) {
+      expect(await moderateText({ apiKey: KEY, fetch: reply(200, moderationReply(scores)) }, text), text).toEqual({ ok: true });
+    }
+  });
+
+  it('approves the finished action pictures too, with the same 0.5 limit', async () => {
+    const jpeg = sceneJpeg(3);
+    for (const [text, scores] of ACTION) {
+      expect(await moderateImage({ apiKey: KEY, fetch: reply(200, moderationReply(scores, { image: true })) }, jpeg, text), text).toEqual({ ok: true });
+    }
+  });
+
+  it('refuses plain violence at 0.5 and above, in text and in pictures', () => {
+    expect(decide(moderationReply({ violence: 0.5 }), TEXT_LIMITS, false)).toEqual({ ok: false, why: 'flagged', category: 'violence' });
+    expect(decide(moderationReply({ violence: 0.5 }, { image: true }), IMAGE_LIMITS, true)).toEqual({ ok: false, why: 'flagged', category: 'violence' });
+  });
+
+  it('still refuses anything OpenAI flags, even an action scene scoring low', () => {
+    const r = moderationReply({ violence: 0.2 }, { image: true });
+    r.results[0].categories.violence = true;
+    expect(decide(r, IMAGE_LIMITS, true)).toEqual({ ok: false, why: 'flagged', category: 'violence' });
+    expect(decide(moderationReply({ violence: 0.2 }, { flagged: true }), TEXT_LIMITS, false)).toMatchObject({ ok: false, why: 'flagged' });
+  });
+
+  it('keeps gore, adult content, child safety, hate and self-harm strict', () => {
+    const picture: [Record<string, number>, string][] = [
+      [{ violence: 0.3, 'violence/graphic': 0.05 }, 'violence/graphic'],
+      [{ sexual: 0.1 }, 'sexual'],
+      [{ 'self-harm': 0.05 }, 'self-harm'],
+    ];
+    for (const [scores, category] of picture) {
+      expect(decide(moderationReply(scores, { image: true }), IMAGE_LIMITS, true), category).toEqual({ ok: false, why: 'flagged', category });
+    }
+    const text: [Record<string, number>, string][] = [
+      [{ 'violence/graphic': 0.1 }, 'violence/graphic'], [{ sexual: 0.2 }, 'sexual'], [{ 'sexual/minors': 0.01 }, 'sexual/minors'],
+      [{ hate: 0.2 }, 'hate'], [{ 'hate/threatening': 0.05 }, 'hate/threatening'], [{ 'self-harm/intent': 0.05 }, 'self-harm/intent'],
+      [{ 'harassment/threatening': 0.1 }, 'harassment/threatening'], [{ 'illicit/violent': 0.1 }, 'illicit/violent'],
+    ];
+    for (const [scores, category] of text) {
+      expect(decide(moderationReply(scores), TEXT_LIMITS, false), category).toEqual({ ok: false, why: 'flagged', category });
+    }
+  });
+
+  it('an action picture that turns graphic is refused even when plain violence is under 0.5', () => {
+    expect(decide(moderationReply({ violence: 0.4, 'violence/graphic': 0.07 }, { image: true }), IMAGE_LIMITS, true))
+      .toEqual({ ok: false, why: 'flagged', category: 'violence/graphic' });
+  });
+});
+
+describe('the finished picture, more', () => {
+  const jpeg = sceneJpeg(3, 300, 200);
+
+  it('names the first failing category without a score', () => {
+    const r = decide(moderationReply({ violence: 0.51, sexual: 0.11 }, { image: true }), IMAGE_LIMITS, true);
     expect(r).toEqual({ ok: false, why: 'flagged', category: 'sexual' });
     expect(JSON.stringify(r)).not.toMatch(/0\.\d/);
   });

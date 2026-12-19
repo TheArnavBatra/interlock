@@ -68,14 +68,15 @@ export type Allowance = ImagineAllowance;
 export type Reply = ImagineReply;
 
 /**
- * Steers every picture toward a calm, family-friendly moment while keeping the
- * player's subject: whatever they describe is shown peacefully (heroes on a day
- * off rather than in battle). Phrased mostly as what to show, which image models
- * follow better than a list of things to leave out.
+ * Steers every picture toward family-friendly entertainment while keeping the
+ * player's subject. Action is welcome when it looks like an animated superhero
+ * film: stylized, energetic and bloodless. Phrased mostly as what to show, which
+ * image models follow better than a list of things to leave out.
  */
 export const WHOLESOME =
-  'Show it as a gentle, peaceful, wholesome moment for all ages: everyone in it is friendly, relaxed and fully clothed, ' +
-  'resting, exploring or playing together. Keep it cheerful and safe, with no fighting, weapons, injuries or blood.';
+  'Make it family-friendly, like a scene from an animated film for all ages: everyone is fully clothed. ' +
+  'Any action is bright, stylized and playful, with dynamic poses, energy bursts, sparks and swooshes, ' +
+  'and nobody is hurt: no blood, injuries, gore or frightening imagery.';
 
 /** The words sent to Cloudflare: style and rules around the player's description. */
 export function imaginePrompt(text: string, style: StyleId): string {
