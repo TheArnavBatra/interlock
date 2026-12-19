@@ -8,7 +8,10 @@
 export const MAX_CHARS = 400;
 /** Bytes a request body may have (a 400-character description fits many times). */
 export const MAX_BODY_BYTES = 4096;
+/** Approved pictures per player per UTC day (the server's ai_settings decide). */
 export const ATTEMPTS_PER_DAY = 2;
+/** Safety limit: picture requests sent to the painter per player per UTC day, approved or not. */
+export const REQUESTS_PER_DAY = 5;
 export const SAVED_LIMIT = 10;
 
 export type StyleId = 'gouache' | 'papercut' | 'watercolour';
@@ -83,28 +86,31 @@ export const PROBLEM_TEXT: Record<DescriptionProblem, string> = {
 /** Why a picture couldn't be made, as the server reports it. */
 export type ImagineCode =
   | 'prompt_refused' | 'output_refused' | 'unusable' | 'check_failed' | 'failed'
-  | 'no_attempts' | 'slow_down' | 'in_progress' | 'busy' | 'capacity' | 'paused'
+  | 'no_attempts' | 'request_limit' | 'slow_down' | 'in_progress' | 'busy' | 'capacity' | 'paused'
   | 'storage_full' | 'saved_full' | 'unavailable' | 'key_reused' | 'signed_out'
   | 'invalid' | 'expired' | 'not_found' | 'name_taken' | 'bad_name';
 
 /**
  * The message for each outcome. Neutral, never a score or the provider's words.
- * `used` says whether the attempt was spent.
+ * Only an approved picture uses one of the day's pictures, so no failure here
+ * reduces the allowance. `reset` is when the day's limits start again, in the
+ * player's words ("at 1:00 AM"); `tries` is the day's safety limit.
  */
-export function codeText(code: ImagineCode, used = false): string {
-  const spent = used ? ' This used one of your attempts.' : '';
-  const kept = used ? spent : ' Your attempts are unchanged.';
+export function codeText(code: ImagineCode, o: { reset?: string; tries?: number } = {}): string {
+  const kept = " Your picture allowance hasn't been reduced.";
+  const reset = o.reset ?? 'at midnight UTC';
   switch (code) {
-    case 'prompt_refused': return "Interlock can't make a picture from that description. Try a place, an animal or a scene instead. Your attempts are unchanged.";
-    case 'output_refused': return `The picture didn't pass Interlock's safety check, so it isn't shown.${spent} Try describing it differently.`;
-    case 'unusable': return `The picture wasn't detailed enough to make a good puzzle.${spent}`;
-    case 'check_failed': return `The finished picture couldn't be checked, so it isn't shown.${spent}`;
-    case 'failed': return `Something went wrong while making the picture.${spent} Try again later.`;
-    case 'no_attempts': return "You've used today's attempts. More come at the time shown.";
+    case 'prompt_refused': return `Interlock can't make a picture from that description. Try a place, an animal or a scene instead.${kept}`;
+    case 'output_refused': return "That picture didn't pass our safety check. Your picture allowance hasn't been reduced. Try describing something different.";
+    case 'unusable': return `The picture wasn't detailed enough to make a good puzzle.${kept} Try describing a busier scene.`;
+    case 'check_failed': return `The finished picture couldn't be checked, so it isn't shown.${kept} Try again later.`;
+    case 'failed': return `Something went wrong while making the picture.${kept} Try again later.`;
+    case 'no_attempts': return `You've made today's pictures. You can make more ${reset}.`;
+    case 'request_limit': return `You've reached today's limit of ${o.tries ?? REQUESTS_PER_DAY} tries, which keeps Imagine free to run. It resets ${reset}.`;
     case 'slow_down': return 'Too many tries in a short time. Wait a few minutes, then try again.';
     case 'in_progress': return 'A picture is already being made for you. It will appear here.';
     case 'busy':
-    case 'capacity': return "Imagine has made all the pictures it can today. Try again tomorrow. Your attempts are unchanged.";
+    case 'capacity': return `Imagine has made all the pictures it can today. Try again tomorrow.${kept}`;
     case 'paused': return `Imagine is taking a short break. Try again later.${kept}`;
     case 'storage_full': return `Imagine is out of space for new pictures right now. Try again later.${kept}`;
     case 'saved_full': return `You have ${SAVED_LIMIT} imagined pictures, the most you can keep. Delete one under Imagined to make room.`;
@@ -126,10 +132,14 @@ export interface ImagineAllowance {
   enabled: boolean;
   /** Cloudflare asked for a pause; new pictures wait. */
   paused: boolean;
+  /** Approved pictures today, the day's number, and how many are left. */
   used: number;
   attempts: number;
   remaining: number;
-  /** When today's attempts come back (midnight UTC). */
+  /** Picture requests sent today, approved or not, and the day's safety limit. */
+  requestsUsed: number;
+  requestsLimit: number;
+  /** When both reset (midnight UTC). */
   resetAt: string;
   saved: number;
   savedLimit: number;

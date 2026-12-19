@@ -1,14 +1,15 @@
 import { galleryImage } from '../puzzle/gallery';
 import { dailyId } from '../lib/daily';
 import {
-  ATTEMPTS_PER_DAY, checkDescription, defaultTitle, isStyle, KEY_PATTERN, SAVED_LIMIT,
+  ATTEMPTS_PER_DAY, checkDescription, defaultTitle, isStyle, KEY_PATTERN, REQUESTS_PER_DAY, SAVED_LIMIT,
   type ImagineAllowance, type ImagineCode, type ImaginePreview, type ImagineReply, type StyleId,
 } from '../lib/imagine';
 
 /**
  * Imagine in local mode: a stand-in picture maker with the server's rules (two
- * attempts per player per UTC day, one at a time, idempotent keys, refusals,
- * 24-hour previews, ten saved pictures). It never contacts Cloudflare or OpenAI,
+ * approved pictures per player per UTC day, at most five picture requests a day
+ * whatever happens to them, one at a time, idempotent keys, refusals, 24-hour
+ * previews, ten saved pictures). It never contacts Cloudflare or OpenAI,
  * whatever keys are in .env. Pictures are drawn here from the built-in Daily
  * drawings and labelled as test pictures.
  *
@@ -67,7 +68,9 @@ export function localImagine(env: LocalImagineEnv) {
 
   function allowance(s = state()): ImagineAllowance {
     const now = Date.now();
-    const used = mine(s).filter((j) => j.charged && j.day === utcDay(now)).length;
+    const today = mine(s).filter((j) => j.charged && j.day === utcDay(now));
+    // Approved pictures: shown to the player (kept, discarded or expired since).
+    const used = today.filter((j) => j.status === 'ready' || j.status === 'saved' || j.status === 'discarded').length;
     const previews: ImaginePreview[] = mine(s)
       .filter((j) => j.status === 'ready' && j.expiresAt && Date.parse(j.expiresAt) > now)
       .sort((a, b) => b.at - a.at)
@@ -75,6 +78,7 @@ export function localImagine(env: LocalImagineEnv) {
     return {
       enabled: true, paused: !!s.pausedUntil && s.pausedUntil > now, used, attempts: ATTEMPTS_PER_DAY,
       remaining: Math.max(0, ATTEMPTS_PER_DAY - used), resetAt: resetAt(now),
+      requestsUsed: today.length, requestsLimit: REQUESTS_PER_DAY,
       saved: myPhotos().filter((p) => p.source === 'imagined').length, savedLimit: SAVED_LIMIT,
       previews, working: mine(s).some((j) => j.status === 'working'), test: true,
     };
@@ -89,7 +93,8 @@ export function localImagine(env: LocalImagineEnv) {
     }
     if (j.status === 'saved') return { state: 'saved', puzzleId: j.puzzleId!, allowance: al };
     if (j.status === 'discarded') return { state: 'error', code: 'expired', used: true, allowance: al };
-    return { state: j.status, code: j.code ?? 'failed', used: j.charged, allowance: al };
+    // A refused or failed picture never uses one of the day's pictures.
+    return { state: j.status, code: j.code ?? 'failed', used: false, allowance: al };
   }
 
   const update = (id: string, patch: Partial<Job>) => {
@@ -119,6 +124,7 @@ export function localImagine(env: LocalImagineEnv) {
       }
       const al = allowance(s);
       if (al.remaining <= 0) return { state: 'error', code: 'no_attempts', used: false, allowance: al };
+      if (al.requestsUsed >= al.requestsLimit) return { state: 'error', code: 'request_limit', used: false, allowance: al };
       if (al.working) return { state: 'error', code: 'in_progress', used: false, allowance: al };
       if (al.paused) return { state: 'error', code: 'paused', used: false, allowance: al };
       const f = fake();

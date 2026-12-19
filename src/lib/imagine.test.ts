@@ -44,16 +44,21 @@ describe('Imagine helpers', () => {
     expect(isStyle('photo')).toBe(false);
     expect(defaultTitle('papercut')).toBe('Paper cut-out picture');
     for (let i = 0; i < 20; i++) expect(newKey()).toMatch(KEY_PATTERN);
-    expect(codeText('output_refused', true)).toMatch(/used one of your attempts/);
-    expect(codeText('prompt_refused')).toMatch(/attempts are unchanged/);
+    expect(codeText('output_refused')).toBe("That picture didn't pass our safety check. Your picture allowance hasn't been reduced. Try describing something different.");
+    expect(codeText('prompt_refused')).toMatch(/allowance hasn't been reduced/);
     expect(codeText('capacity')).not.toMatch(/score|OpenAI|Cloudflare/);
   });
 
-  it("never says attempts are unchanged when the request reached Cloudflare", () => {
-    for (const code of ['paused', 'storage_full', 'unavailable'] as const) {
-      expect(codeText(code, false)).toMatch(/attempts are unchanged/);
-      expect(codeText(code, true)).toMatch(/used one of your attempts/);
-      expect(codeText(code, true)).not.toMatch(/unchanged/);
+  it('every failure says the picture allowance is untouched; none says it was used', () => {
+    for (const code of ['prompt_refused', 'output_refused', 'unusable', 'check_failed', 'failed', 'paused', 'storage_full', 'unavailable', 'capacity'] as const) {
+      expect(codeText(code), code).toMatch(/allowance hasn't been reduced/);
+      expect(codeText(code), code).not.toMatch(/used one|used an attempt/);
     }
+  });
+
+  it('says when the limits reset, and how many tries the safety limit allows', () => {
+    expect(codeText('request_limit', { reset: 'at 1:00 AM', tries: 5 })).toBe("You've reached today's limit of 5 tries, which keeps Imagine free to run. It resets at 1:00 AM.");
+    expect(codeText('no_attempts', { reset: 'tomorrow at 1:00 AM' })).toBe("You've made today's pictures. You can make more tomorrow at 1:00 AM.");
+    expect(codeText('request_limit')).toMatch(/limit of 5 tries.*midnight UTC/);
   });
 });

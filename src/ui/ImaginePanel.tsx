@@ -111,7 +111,11 @@ export function ImaginePanel({ onPlay, playLabel, onSaved, onShowImagined }: {
 
   const suggestName = () => `Imagined ${new Date().toLocaleDateString([], { day: 'numeric', month: 'short' })}`;
   const remaining = allowance?.remaining ?? 0;
-  const blocked = !allowance || remaining <= 0 || allowance.paused || !allowance.enabled;
+  const triesLeft = allowance ? Math.max(0, allowance.requestsLimit - allowance.requestsUsed) : 0;
+  const blocked = !allowance || remaining <= 0 || triesLeft <= 0 || allowance.paused || !allowance.enabled;
+  /** Words for an outcome, with when the day's limits reset. */
+  const say = (code: ImagineCode, al = allowance) =>
+    codeText(code, al ? { reset: resetPhrase(al.resetAt), tries: al.requestsLimit } : {});
 
   /** One deliberate press: one key. Retries of the same press reuse it, so nothing is made twice. */
   async function generate() {
@@ -161,8 +165,8 @@ export function ImaginePanel({ onPlay, playLabel, onSaved, onShowImagined }: {
     if (r.state === 'invalid') { setProblem((r.problem in PROBLEM_TEXT ? r.problem : 'empty') as DescriptionProblem); textRef.current?.focus(); return; }
     if (r.state === 'refused' || r.state === 'error') {
       setMessage({
-        text: codeText(r.code, r.used), tone: 'error',
-        action: r.code === 'saved_full' ? 'imagined' : r.code === 'prompt_refused' ? 'example' : undefined,
+        text: say(r.code, r.allowance ?? allowance), tone: 'error',
+        action: r.code === 'saved_full' ? 'imagined' : r.code === 'prompt_refused' || r.code === 'output_refused' ? 'example' : undefined,
       });
     }
   }
@@ -258,14 +262,19 @@ export function ImaginePanel({ onPlay, playLabel, onSaved, onShowImagined }: {
           {allowance ? (
             <>
               <p className="imagine-left">
-                <strong>{remaining} {remaining === 1 ? 'attempt' : 'attempts'} left today</strong>
+                <strong>{remaining} {remaining === 1 ? 'picture' : 'pictures'} left today</strong>
                 {remaining < allowance.attempts && <> · more {resetPhrase(allowance.resetAt)}</>}
               </p>
-              <p className="muted imagine-cost">Generate uses an attempt once it's sent, even if the picture can't be shown. Editing your description is free.</p>
-              {allowance.paused && <p className="imagine-problem">{codeText('paused')}</p>}
-              {remaining <= 0 && <p className="muted">{codeText('no_attempts')}</p>}
+              <p className="muted imagine-cost">
+                A picture counts only once you see it. If one can't be shown, it doesn't count and you can try again
+                ({triesLeft} of {allowance.requestsLimit} tries left today).
+              </p>
+              {allowance.paused && <p className="imagine-problem">{say('paused')}</p>}
+              {remaining <= 0
+                ? <p className="muted">{say('no_attempts')}</p>
+                : triesLeft <= 0 && <p className="imagine-problem">{say('request_limit')}</p>}
             </>
-          ) : <p className="muted">Checking your attempts…</p>}
+          ) : <p className="muted">Checking your pictures for today…</p>}
         </div>
 
         <p id={`${ids}-notice`} className="imagine-notice">
@@ -278,7 +287,7 @@ export function ImaginePanel({ onPlay, playLabel, onSaved, onShowImagined }: {
         </p>
 
         <Button type="submit" disabled={!!busy || blocked || !prompt.trim()} aria-disabled={!!busy || blocked || undefined}>
-          {busy === 'making' ? 'Making your picture…' : preview ? `Try another (uses 1 of ${remaining})` : 'Generate picture'}
+          {busy === 'making' ? 'Making your picture…' : preview ? `Make another (${remaining} left)` : 'Generate picture'}
         </Button>
       </form>
 

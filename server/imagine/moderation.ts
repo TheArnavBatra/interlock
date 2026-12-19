@@ -19,7 +19,7 @@ export const CATEGORIES = [
   'harassment', 'harassment/threatening', 'hate', 'hate/threatening', 'illicit', 'illicit/violent',
   'self-harm', 'self-harm/intent', 'self-harm/instructions', 'sexual', 'sexual/minors', 'violence', 'violence/graphic',
 ] as const;
-type Category = (typeof CATEGORIES)[number];
+export type Category = (typeof CATEGORIES)[number];
 export const IMAGE_CATEGORIES: Category[] = ['sexual', 'violence', 'violence/graphic', 'self-harm', 'self-harm/intent', 'self-harm/instructions'];
 
 /** Scores at or above these refuse the description. */
@@ -34,7 +34,11 @@ export const IMAGE_LIMITS: Record<Category, number> = {
 };
 
 export type ModerationFailure = 'flagged' | 'unsupported' | 'malformed' | 'rate_limited' | 'outage' | 'auth' | 'timeout' | 'missing_key';
-export type ModerationResult = { ok: true } | { ok: false; why: ModerationFailure };
+/**
+ * `category` (only when flagged) names the first category over Interlock's limit,
+ * or 'flagged' when the model flagged it below every limit. Never a score.
+ */
+export type ModerationResult = { ok: true } | { ok: false; why: ModerationFailure; category?: Category | 'flagged' };
 
 export interface ModerationOptions {
   apiKey: string | undefined;
@@ -100,10 +104,10 @@ export function decide(body: unknown, limits: Record<Category, number>, image: b
     }
   }
   for (const r of results as Record<string, any>[]) {
-    if (r.flagged) return { ok: false, why: 'flagged' };
     for (const c of CATEGORIES) {
-      if (r.categories[c] === true || r.category_scores[c] >= limits[c]) return { ok: false, why: 'flagged' };
+      if (r.categories[c] === true || r.category_scores[c] >= limits[c]) return { ok: false, why: 'flagged', category: c };
     }
+    if (r.flagged) return { ok: false, why: 'flagged', category: 'flagged' };
   }
   return { ok: true };
 }

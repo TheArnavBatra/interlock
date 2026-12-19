@@ -35,10 +35,10 @@ function library(onPick = vi.fn(), viewOnly = false) {
 }
 async function openImagine() {
   await userEvent.click(screen.getByRole('button', { name: 'Imagine a picture' }));
-  await screen.findByText('2 attempts left today');
+  await screen.findByText('2 pictures left today');
 }
 const box = () => screen.getByRole('textbox', { name: 'Your scene' });
-const generate = () => screen.getByRole('button', { name: /Generate picture|Try another/ });
+const generate = () => screen.getByRole('button', { name: /Generate picture|Make another/ });
 
 beforeEach(() => {
   localStorage.clear();
@@ -53,7 +53,7 @@ describe('Imagine tab', () => {
     const spy = vi.spyOn(b, 'imagine');
     library();
     await openImagine();
-    expect(screen.getByText(/Generate uses an attempt once it's sent/)).toBeInTheDocument();
+    expect(screen.getByText(/A picture counts only once you see it\. If one can't be shown, it doesn't count/)).toBeInTheDocument();
     expect(screen.getByText(/Local mode: pictures are stand-ins/)).toBeInTheDocument();
     expect(box()).toHaveAttribute('placeholder', EXAMPLE);
     expect(generate()).toBeDisabled();
@@ -70,7 +70,7 @@ describe('Imagine tab', () => {
     expect(box()).toHaveAttribute('aria-invalid', 'true');
     expect(box()).toHaveValue('my garden at www.example.com'); // kept for editing
     expect(spy).not.toHaveBeenCalled();
-    expect(screen.getByText('2 attempts left today')).toBeInTheDocument();
+    expect(screen.getByText('2 pictures left today')).toBeInTheDocument();
   });
 
   it('counts characters and marks a description over 400', async () => {
@@ -87,9 +87,9 @@ describe('Imagine tab', () => {
     await userEvent.type(box(), SCENE);
     await userEvent.click(generate());
     expect(await screen.findByRole('heading', { name: 'Your picture' })).toHaveFocus();
-    expect(screen.getByText('1 attempt left today')).toBeInTheDocument();
+    expect(screen.getByText('1 picture left today')).toBeInTheDocument();
     expect(screen.getByText('Test picture')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Try another (uses 1 of 1)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Make another (1 left)' })).toBeInTheDocument();
     await userEvent.clear(screen.getByRole('textbox', { name: 'Name' }));
     await userEvent.type(screen.getByRole('textbox', { name: 'Name' }), 'Lighthouse');
     await userEvent.click(screen.getByRole('radio', { name: '48' }));
@@ -128,7 +128,7 @@ describe('Imagine tab', () => {
     await screen.findByRole('heading', { name: 'Your picture' });
     vi.useRealTimers();
     expect(new Set(keys).size).toBe(1);
-    expect(screen.getByText('1 attempt left today')).toBeInTheDocument();
+    expect(screen.getByText('1 picture left today')).toBeInTheDocument();
   });
 
   it('explains a refused description, keeps it, offers an example and uses no attempt', async () => {
@@ -137,21 +137,39 @@ describe('Imagine tab', () => {
     await openImagine();
     await userEvent.type(box(), SCENE);
     await userEvent.click(generate());
-    await shows(codeText('prompt_refused', false));
+    await shows(codeText('prompt_refused'));
     expect(box()).toHaveValue(SCENE);
-    expect(screen.getByText('2 attempts left today')).toBeInTheDocument();
+    expect(screen.getByText('2 pictures left today')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Try an example' }));
     expect(box()).toHaveValue(SAFE_EXAMPLE);
   });
 
-  it('says a refused picture used the attempt', async () => {
+  it("says a refused picture didn't reduce the allowance, and counts it as one of the day's tries", async () => {
     fake({ next: 'output_refused' });
     library();
     await openImagine();
+    expect(screen.getByText(/5 of 5 tries left today/)).toBeInTheDocument();
     await userEvent.type(box(), SCENE);
     await userEvent.click(generate());
-    await shows(codeText('output_refused', true));
-    expect(screen.getByText('1 attempt left today')).toBeInTheDocument();
+    await shows("That picture didn't pass our safety check. Your picture allowance hasn't been reduced. Try describing something different.");
+    expect(screen.getByText('2 pictures left today')).toBeInTheDocument();
+    expect(screen.getByText(/4 of 5 tries left today/)).toBeInTheDocument();
+    expect(box()).toHaveValue(SCENE);
+    expect(generate()).toBeEnabled();
+  });
+
+  it('after five tries in a day, explains the safety limit and when it resets', async () => {
+    library();
+    await openImagine();
+    await userEvent.type(box(), SCENE);
+    for (let i = 0; i < 5; i++) {
+      fake({ next: i % 2 ? 'failed' : 'output_refused' });
+      await userEvent.click(generate());
+      await screen.findByText(new RegExp(`${4 - i} of 5 tries left today`));
+    }
+    expect(screen.getByText('2 pictures left today')).toBeInTheDocument();
+    expect(screen.getByText(/You've reached today's limit of 5 tries, which keeps Imagine free to run\. It resets (at|tomorrow at) /)).toBeInTheDocument();
+    expect(generate()).toBeDisabled();
   });
 
   it('says when Interlock is out of pictures for today, without using an attempt', async () => {
@@ -160,8 +178,8 @@ describe('Imagine tab', () => {
     await openImagine();
     await userEvent.type(box(), SCENE);
     await userEvent.click(generate());
-    await shows(codeText('capacity', false));
-    expect(screen.getByText('2 attempts left today')).toBeInTheDocument();
+    await shows(codeText('capacity'));
+    expect(screen.getByText('2 pictures left today')).toBeInTheDocument();
   });
 
   it('stops at two attempts a day and says when more come', async () => {
@@ -169,11 +187,11 @@ describe('Imagine tab', () => {
     await openImagine();
     await userEvent.type(box(), SCENE);
     await userEvent.click(generate());
-    await screen.findByText('1 attempt left today');
-    await userEvent.click(screen.getByRole('button', { name: 'Try another (uses 1 of 1)' }));
-    await screen.findByText('0 attempts left today');
-    expect(screen.getByText(codeText('no_attempts'))).toBeInTheDocument();
-    expect(screen.getByText(/more (at|tomorrow at)/)).toBeInTheDocument();
+    await screen.findByText('1 picture left today');
+    await userEvent.click(screen.getByRole('button', { name: 'Make another (1 left)' }));
+    await screen.findByText('0 pictures left today');
+    expect(screen.getByText(/^You've made today's pictures\. You can make more (at|tomorrow at) /)).toBeInTheDocument();
+    expect(screen.getByText(/· more (at|tomorrow at)/)).toBeInTheDocument();
     expect(generate()).toBeDisabled();
   });
 
@@ -188,7 +206,7 @@ describe('Imagine tab', () => {
     library();
     await openImagine().catch(() => {});
     expect(await screen.findByRole('heading', { name: 'Your picture' })).toBeInTheDocument();
-    expect(screen.getByText('1 attempt left today')).toBeInTheDocument();
+    expect(screen.getByText('1 picture left today')).toBeInTheDocument();
     expect(spy).not.toHaveBeenCalled();
   });
 
@@ -213,7 +231,7 @@ describe('Imagine tab', () => {
     await userEvent.clear(screen.getByRole('textbox', { name: 'Name' }));
     await userEvent.type(screen.getByRole('textbox', { name: 'Name' }), 'lighthouse');
     await userEvent.click(screen.getByRole('button', { name: 'Save for later' }));
-    await shows(codeText('name_taken', true));
+    await shows(codeText('name_taken'));
   });
 
   it('says Imagine is unavailable when the server has it off', async () => {
@@ -259,6 +277,17 @@ describe('local stand-in maker', () => {
     expect(same.state).toBe('ready');
     const jobs = JSON.parse(localStorage.getItem(IMAGINE_JOBS)!).jobs;
     expect(jobs).toHaveLength(1);
+  });
+
+  it('counts only shown pictures; refusals and failures are tries, five a day', async () => {
+    for (const [i, next] of (['output_refused', 'failed', 'unusable', 'check_failed'] as const).entries()) {
+      localStorage.setItem('interlock:local:imagine-fake', JSON.stringify({ next, delayMs: 0 }));
+      expect(await b.imagine({ key: `tess-key-10000000000000${i}`, prompt: SCENE, style: 'gouache' })).toMatchObject({ code: next, used: false });
+    }
+    const ok = await b.imagine({ key: 'tess-key-1000000000000009', prompt: SCENE, style: 'gouache' });
+    expect(ok.state).toBe('ready');
+    expect(ok.allowance).toMatchObject({ remaining: 1, requestsUsed: 5, requestsLimit: 5 });
+    expect(await b.imagine({ key: 'tess-key-1000000000000010', prompt: SCENE, style: 'gouache' })).toMatchObject({ code: 'request_limit', used: false });
   });
 
   it('gives the attempts back the next UTC day', async () => {

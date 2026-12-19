@@ -12,12 +12,15 @@ import type { ModerationResult } from './moderation';
  *  2. admit: idempotency key, the day's attempts, rate limits (database, before
  *     any outside call; a repeat returns the job as it stands);
  *  3. moderate the description (OpenAI); refused or unchecked: no attempt used;
- *  4. reserve: attempt, shared Cloudflare budget, storage (one transaction);
+ *  4. reserve: a place among the day's pictures and tries, the shared
+ *     Cloudflare budget and storage (one transaction);
  *  5. dispatch (owned by this worker), then one Cloudflare call, no retries;
  *  6. check and crop the picture, then moderate the exact final picture;
  *  7. only then store it as a private preview.
- * From step 5 on the attempt is used whatever happens. Unapproved pictures stay
- * in memory and are dropped. Nothing logs the description or the picture.
+ * Only an approved picture uses one of the day's pictures (0019). From step 5 on
+ * the call counts toward the day's tries whatever happens. Unapproved pictures
+ * stay in memory and are dropped. Nothing logs the description or the picture;
+ * a refusal is noted for administrators by stage and category only.
  */
 export interface ImagineDb {
   status(user: string): Promise<StatusRow>;
@@ -25,6 +28,8 @@ export interface ImagineDb {
   job(user: string, job: string): Promise<JobRow | null>;
   closeUnchecked(job: string, status: 'blocked' | 'abandoned', reason: string): Promise<boolean>;
   reserve(job: string, owner: string): Promise<string>;
+  /** For administrators: which check refused, and the moderation category. Nothing else. */
+  noteRejection(stage: 'prompt' | 'image', category: string, style: StyleId | null): Promise<void>;
   dispatch(job: string, owner: string): Promise<boolean>;
   refund(job: string, owner: string, reason: string): Promise<boolean>;
   finish(job: string, owner: string, path: string, bytes: number, width: number, height: number, title: string): Promise<boolean>;
@@ -62,10 +67,20 @@ export interface ImagineDeps {
 export type Allowance = ImagineAllowance;
 export type Reply = ImagineReply;
 
+/**
+ * Steers every picture toward a calm, family-friendly moment while keeping the
+ * player's subject: whatever they describe is shown peacefully (heroes on a day
+ * off rather than in battle). Phrased mostly as what to show, which image models
+ * follow better than a list of things to leave out.
+ */
+export const WHOLESOME =
+  'Show it as a gentle, peaceful, wholesome moment for all ages: everyone in it is friendly, relaxed and fully clothed, ' +
+  'resting, exploring or playing together. Keep it cheerful and safe, with no fighting, weapons, injuries or blood.';
+
 /** The words sent to Cloudflare: style and rules around the player's description. */
 export function imaginePrompt(text: string, style: StyleId): string {
   const s = PROMPT_STYLES[style];
-  const p = `${s.lead} of this scene: ${text.replace(/[.!?\s]+$/, '')}. ${s.finish[0].toUpperCase()}${s.finish.slice(1)}. ${COMPOSITION} ${RULES} No real or identifiable people.`;
+  const p = `${s.lead} of this scene: ${text.replace(/[.!?\s]+$/, '')}. ${WHOLESOME} ${s.finish[0].toUpperCase()}${s.finish.slice(1)}. ${COMPOSITION} ${RULES} No real or identifiable people.`;
   if (p.length > 2048) throw new Error('prompt_too_long');
   return p;
 }
@@ -79,9 +94,15 @@ export async function allowance(db: ImagineDb, user: string): Promise<Allowance>
   return { ...s, remaining: Math.max(0, s.attempts - s.used) };
 }
 
+/** Notes a refusal for administrators; never fails or slows the request's answer. */
+async function note(d: ImagineDeps, stage: 'prompt' | 'image', category: string | undefined, style: StyleId | null) {
+  await d.db.noteRejection(stage, category ?? 'flagged', style).catch(() => {});
+}
+
 const DENIED: Record<string, ImagineCode> = {
   no_attempts: 'no_attempts', capacity: 'capacity', paused: 'paused', storage_full: 'storage_full',
   saved_full: 'saved_full', disabled: 'unavailable', slow_down: 'slow_down', busy: 'busy', in_progress: 'in_progress',
+  request_limit: 'request_limit',
 };
 
 /** Tidies stale jobs and old previews a few at a time; never fails the request. */
@@ -99,7 +120,10 @@ export async function imagine(d: ImagineDeps, user: string, network: string | nu
   await tidy(d);
   if (!checked.ok) {
     // Refused locally: nothing leaves the server, no attempt used.
-    if (checked.problem === 'not_allowed') return { state: 'refused', code: 'prompt_refused', used: false, allowance: await allowance(d.db, user) };
+    if (checked.problem === 'not_allowed') {
+      await note(d, 'prompt', 'local_rules', style);
+      return { state: 'refused', code: 'prompt_refused', used: false, allowance: await allowance(d.db, user) };
+    }
     return { state: 'invalid', problem: checked.problem, allowance: await allowance(d.db, user) };
   }
   const text = checked.text;
@@ -114,6 +138,7 @@ export async function imagine(d: ImagineDeps, user: string, network: string | nu
   if (!verdict.ok) {
     if (verdict.why === 'flagged') {
       await d.db.closeUnchecked(job, 'blocked', 'prompt_refused');
+      await note(d, 'prompt', verdict.category, style);
       return { state: 'refused', code: 'prompt_refused', used: false, allowance: await allowance(d.db, user) };
     }
     // Couldn't be checked: fail closed, no attempt used, never generate.
@@ -128,10 +153,11 @@ export async function imagine(d: ImagineDeps, user: string, network: string | nu
     return { state: 'error', code: 'failed', used: false, allowance: await allowance(d.db, user) };
   }
 
-  // Dispatched: from here the attempt is used, and nothing is sent again.
+  // Dispatched: from here the call counts as one of the day's tries, and nothing is
+  // sent again. Only an approved picture uses one of the day's pictures.
   const fail = async (code: ImagineCode, reason: string): Promise<Reply> => {
     await d.db.fail(job, d.owner, reason);
-    return { state: code === 'output_refused' ? 'refused' : 'error', code, used: true, allowance: await allowance(d.db, user) };
+    return { state: code === 'output_refused' ? 'refused' : 'error', code, used: false, allowance: await allowance(d.db, user) };
   };
   let raw: Uint8Array;
   try {
@@ -154,7 +180,11 @@ export async function imagine(d: ImagineDeps, user: string, network: string | nu
   }
   if (!(await d.db.imageCheck())) return fail('check_failed', 'moderation_capacity');
   const seen = await d.moderateImage(art.jpeg, text);
-  if (!seen.ok) return fail(seen.why === 'flagged' ? 'output_refused' : 'check_failed', seen.why === 'flagged' ? 'output_refused' : `moderation_${seen.why}`);
+  if (!seen.ok) {
+    if (seen.why !== 'flagged') return fail('check_failed', `moderation_${seen.why}`);
+    await note(d, 'image', seen.category, style);
+    return fail('output_refused', 'output_refused');
+  }
 
   const path = `${user}/${job}.jpg`;
   try {
@@ -187,7 +217,7 @@ export async function replyFor(d: ImagineDeps, user: string, job: string): Promi
       const r = j.reason ?? '';
       const code: ImagineCode = r === 'output_refused' ? 'output_refused' : r.startsWith('image_') ? 'unusable'
         : r.startsWith('moderation_') ? 'check_failed' : r === 'provider_rate_limited' ? 'paused' : 'failed';
-      return { state: code === 'output_refused' ? 'refused' : 'error', code, used: true, allowance: al };
+      return { state: code === 'output_refused' ? 'refused' : 'error', code, used: false, allowance: al };
     }
     default: return { state: 'error', code: 'expired', used: true, allowance: al };
   }

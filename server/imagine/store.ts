@@ -17,6 +17,8 @@ export const statusFromRow = (r: Record<string, any>): StatusRow => ({
   enabled: r.enabled, paused: r.paused, used: r.used, attempts: r.attempts,
   resetAt: new Date(r.reset_at).toISOString(), saved: r.saved, savedLimit: r.saved_limit,
   working: !!r.working,
+  // Before 0019 there is no safety limit column: report the 0017 limit (every call counted).
+  requestsUsed: r.requests_used ?? r.used, requestsLimit: r.requests_limit ?? r.attempts,
   previews: (typeof r.previews === 'string' ? JSON.parse(r.previews) : r.previews ?? []).map((p: any) => ({ ...p, expiresAt: new Date(p.expiresAt).toISOString() })),
 });
 
@@ -38,6 +40,7 @@ export function supabaseImagineDb(sb: SupabaseClient): ImagineDb {
     },
     closeUnchecked: (job, status, reason) => rpc('imagine_close_unchecked', { p_job: job, p_status: status, p_reason: reason }),
     reserve: (job, owner) => rpc('imagine_reserve', { p_job: job, p_owner: owner }),
+    async noteRejection(stage, category, style) { await rpc('imagine_note_rejection', { p_stage: stage, p_category: category, p_style: style }); },
     dispatch: (job, owner) => rpc('imagine_dispatch', { p_job: job, p_owner: owner }),
     refund: (job, owner, reason) => rpc('imagine_refund', { p_job: job, p_owner: owner, p_reason: reason }),
     finish: (job, owner, path, bytes, width, height, title) =>

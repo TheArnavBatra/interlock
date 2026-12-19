@@ -20,6 +20,7 @@ export const imagineDb = (q: Q): ImagineDb => ({
   },
   async closeUnchecked(job, status, reason) { return (await q(`select imagine_close_unchecked($1, $2, $3) as ok`, [job, status, reason]))[0].ok; },
   async reserve(job, owner) { return (await q(`select imagine_reserve($1, $2) as r`, [job, owner]))[0].r; },
+  async noteRejection(stage, category, style) { await q(`select imagine_note_rejection($1, $2, $3)`, [stage, category, style]); },
   async dispatch(job, owner) { return (await q(`select imagine_dispatch($1, $2) as ok`, [job, owner]))[0].ok; },
   async refund(job, owner, reason) { return (await q(`select imagine_refund($1, $2, $3) as ok`, [job, owner, reason]))[0].ok; },
   async finish(job, owner, path, bytes, w, h, title) {

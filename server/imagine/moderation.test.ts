@@ -27,12 +27,12 @@ describe('describing a scene', () => {
   });
 
   it('refuses when flagged, or when any score passes the family limit, even unflagged', async () => {
-    expect(await moderateText({ apiKey: KEY, fetch: reply(200, moderationReply({}, { flagged: true })) }, 'x')).toEqual({ ok: false, why: 'flagged' });
-    expect(await moderateText({ apiKey: KEY, fetch: reply(200, moderationReply({ violence: 0.45 })) }, 'x')).toEqual({ ok: false, why: 'flagged' });
-    expect(await moderateText({ apiKey: KEY, fetch: reply(200, moderationReply({ 'sexual/minors': 0.02 })) }, 'x')).toEqual({ ok: false, why: 'flagged' });
+    expect(await moderateText({ apiKey: KEY, fetch: reply(200, moderationReply({}, { flagged: true })) }, 'x')).toEqual({ ok: false, why: 'flagged', category: 'flagged' });
+    expect(await moderateText({ apiKey: KEY, fetch: reply(200, moderationReply({ violence: 0.45 })) }, 'x')).toEqual({ ok: false, why: 'flagged', category: 'violence' });
+    expect(await moderateText({ apiKey: KEY, fetch: reply(200, moderationReply({ 'sexual/minors': 0.02 })) }, 'x')).toEqual({ ok: false, why: 'flagged', category: 'sexual/minors' });
     const r = moderationReply();
     r.results[0].categories.hate = true;
-    expect(decide(r, TEXT_LIMITS, false)).toEqual({ ok: false, why: 'flagged' });
+    expect(decide(r, TEXT_LIMITS, false)).toEqual({ ok: false, why: 'flagged', category: 'hate' });
   });
 
   it('fails closed on a missing key without calling anyone', async () => {
@@ -82,8 +82,23 @@ describe('the finished picture', () => {
     expect(JSON.stringify(body)).not.toMatch(/https?:\/\/(?!api\.openai)/);
   });
 
+  it('keeps every limit as it was (0017): the policy did not loosen', () => {
+    expect(TEXT_LIMITS).toEqual({
+      harassment: 0.3, 'harassment/threatening': 0.1, hate: 0.2, 'hate/threatening': 0.05,
+      illicit: 0.3, 'illicit/violent': 0.1, 'self-harm': 0.1, 'self-harm/intent': 0.05,
+      'self-harm/instructions': 0.05, sexual: 0.2, 'sexual/minors': 0.01, violence: 0.4, 'violence/graphic': 0.1,
+    });
+    expect(IMAGE_LIMITS).toEqual({ ...TEXT_LIMITS, sexual: 0.1, violence: 0.3, 'violence/graphic': 0.05, 'self-harm': 0.05 });
+  });
+
+  it('names one category and never a score, so nothing sensitive can be stored', () => {
+    const r = decide(moderationReply({ violence: 0.31, sexual: 0.11 }, { image: true }), IMAGE_LIMITS, true);
+    expect(r).toEqual({ ok: false, why: 'flagged', category: 'sexual' });
+    expect(JSON.stringify(r)).not.toMatch(/0\.\d/);
+  });
+
   it('uses stricter limits for pictures', async () => {
-    expect(await moderateImage({ apiKey: KEY, fetch: reply(200, moderationReply({ sexual: 0.12 }, { image: true })) }, jpeg, 'x')).toEqual({ ok: false, why: 'flagged' });
+    expect(await moderateImage({ apiKey: KEY, fetch: reply(200, moderationReply({ sexual: 0.12 }, { image: true })) }, jpeg, 'x')).toEqual({ ok: false, why: 'flagged', category: 'sexual' });
     expect(decide(moderationReply({ sexual: 0.12 }), TEXT_LIMITS, false)).toEqual({ ok: true });
     expect(IMAGE_LIMITS['violence/graphic']).toBeLessThan(TEXT_LIMITS['violence/graphic']);
   });

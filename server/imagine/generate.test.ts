@@ -5,7 +5,7 @@ import { encode } from '../daily/image';
 import { freshDb, type Row } from '../daily/testing/pg';
 import { handleImagine, networkKey, type HandlerDeps } from './handler';
 import { decide, IMAGE_LIMITS, TEXT_LIMITS, type ModerationResult } from './moderation';
-import { imagine, imaginePrompt, requestHash, save, discard, type ImagineDeps, type Reply } from './run';
+import { imagine, imaginePrompt, requestHash, save, discard, WHOLESOME, type ImagineDeps, type Reply } from './run';
 import { imagineDb, memImagineStorage, moderationReply, noNetwork } from './testing/pg';
 
 /**
@@ -84,6 +84,33 @@ describe('a picture from a description', () => {
     expect(prompt).toMatch(/No text, letters/);
   });
 
+  it("keeps the player's subject but asks for a calm, family-friendly moment", async () => {
+    const p = imaginePrompt('the avengers', 'gouache');
+    expect(p).toContain('of this scene: the avengers.');
+    expect(p).toContain(WHOLESOME);
+    expect(p).toMatch(/fully clothed/);
+    expect(p).toMatch(/no fighting, weapons, injuries or blood/);
+    expect(imaginePrompt('x'.repeat(400), 'watercolour').length).toBeLessThanOrEqual(2048);
+  });
+
+  it('notes a refused description for administrators by category only, never its words', async () => {
+    await q(`delete from imagine_rejections`);
+    const d = deps({ moderateText: vi.fn(async () => ({ ok: false, why: 'flagged', category: 'harassment' }) as const) });
+    await imagine(d, TESS, null, input('A grumpy wizard yelling at a dragon'));
+    await imagine(deps(), TESS, null, input('a nude beach', 'papercut'));
+    expect(await notes()).toEqual([
+      { stage: 'prompt', category: 'harassment', style: 'watercolour' },
+      { stage: 'prompt', category: 'local_rules', style: 'papercut' },
+    ]);
+    expect(JSON.stringify(await q(`select * from imagine_rejections`))).not.toMatch(/wizard|dragon|nude|beach/);
+  });
+
+  it("a refusal is still answered if the note can't be written", async () => {
+    const db = imagineDb(q);
+    const d = deps({ db: { ...db, noteRejection: vi.fn(async () => { throw new Error('db down'); }) }, moderateImage: vi.fn(async () => ({ ok: false, why: 'flagged', category: 'sexual' }) as const) });
+    expect(await imagine(d, TESS, null, input())).toMatchObject({ state: 'refused', code: 'output_refused', used: false });
+  });
+
   it('never stores the description: only a one-way hash to recognise a retry', async () => {
     const text = 'A lantern festival on a river';
     await imagine(deps(), TESS, null, input(text));
@@ -135,44 +162,65 @@ describe('a picture from a description', () => {
   });
 });
 
-describe('after Cloudflare is called, the attempt is used', () => {
-  it('a refused picture is never stored or shown', async () => {
-    const d = deps({ moderateImage: vi.fn(async () => ({ ok: false, why: 'flagged' }) as const) });
+const tries = (r: Reply) => r.allowance?.requestsUsed;
+const notes = () => q(`select stage, category, style from imagine_rejections order by id`);
+
+describe('after Cloudflare is called: a try, but only an approved picture uses the allowance', () => {
+  it('a refused picture is never stored or shown, and leaves both pictures', async () => {
+    await q(`delete from imagine_rejections`);
+    const d = deps({ moderateImage: vi.fn(async () => ({ ok: false, why: 'flagged', category: 'violence' }) as const) });
     const r = await imagine(d, TESS, null, input());
-    expect(r).toMatchObject({ state: 'refused', code: 'output_refused', used: true });
-    expect(remaining(r)).toBe(1);
+    expect(r).toMatchObject({ state: 'refused', code: 'output_refused', used: false });
+    expect(remaining(r)).toBe(2);
+    expect(tries(r)).toBe(1);
     expect(mem.previews.size).toBe(0);
-    expect(JSON.stringify(r)).not.toMatch(/path|base64|score/);
+    expect(JSON.stringify(r)).not.toMatch(/path|base64|score|violence/);
+    // Noted for administrators by stage and category only.
+    expect(await notes()).toEqual([{ stage: 'image', category: 'violence', style: 'watercolour' }]);
   });
 
-  it("a picture that can't be checked is not shown either", async () => {
+  it("a picture that can't be checked is not shown either, and isn't charged", async () => {
     const d = deps({ moderateImage: vi.fn(async () => ({ ok: false, why: 'unsupported' }) as const) });
-    expect(await imagine(d, TESS, null, input())).toMatchObject({ state: 'error', code: 'check_failed', used: true });
+    const r = await imagine(d, TESS, null, input());
+    expect(r).toMatchObject({ state: 'error', code: 'check_failed', used: false });
+    expect(remaining(r)).toBe(2);
     expect(mem.previews.size).toBe(0);
   });
 
-  it('corrupt, flat or oversized pictures are unusable', async () => {
+  it('corrupt, flat or oversized pictures are unusable, and not charged', async () => {
     const flat = encode({ width: 1024, height: 1024, data: new Uint8Array(1024 * 1024 * 4).fill(200) });
     const huge = sceneJpeg(1, 2600, 1800);
-    await q(`update ai_settings set attempts_per_day = 10`);
+    let last: Reply | null = null;
     for (const bytes of [new Uint8Array([1, 2, 3, 4]), flat, huge]) {
       const d = deps({ generate: vi.fn(async () => bytes) });
-      expect(await imagine(d, TESS, null, input())).toMatchObject({ state: 'error', code: 'unusable', used: true });
+      last = await imagine(d, TESS, null, input());
+      expect(last).toMatchObject({ state: 'error', code: 'unusable', used: false });
       expect(d.moderateImage).not.toHaveBeenCalled();
     }
-    await q(`update ai_settings set attempts_per_day = 2`);
+    expect(remaining(last!)).toBe(2);
+    expect(tries(last!)).toBe(3);
     expect(mem.previews.size).toBe(0);
   });
 
-  it('a provider error uses the attempt and is not retried', async () => {
+  it('a provider error is not charged and is not retried', async () => {
     const d = deps({ generate: vi.fn(async () => { throw new GenError('server', 'boom'); }) });
-    expect(await imagine(d, TESS, null, input())).toMatchObject({ state: 'error', code: 'failed', used: true });
+    const r = await imagine(d, TESS, null, input());
+    expect(r).toMatchObject({ state: 'error', code: 'failed', used: false });
+    expect(remaining(r)).toBe(2);
+    expect(d.generate).toHaveBeenCalledTimes(1);
+  });
+
+  it('a timeout is not charged and is not retried', async () => {
+    const d = deps({ generate: vi.fn(async () => { throw new GenError('timeout', 'slow'); }) });
+    const r = await imagine(d, TESS, null, input());
+    expect(r).toMatchObject({ state: 'error', code: 'failed', used: false });
+    expect([remaining(r), tries(r)]).toEqual([2, 1]);
     expect(d.generate).toHaveBeenCalledTimes(1);
   });
 
   it('a 429 pauses Imagine and the Daily; nothing is sent until the pause ends', async () => {
     const d = deps({ generate: vi.fn(async () => { throw new GenError('rate_limited', 'slow', 120); }) });
-    expect(await imagine(d, TESS, null, input())).toMatchObject({ state: 'error', code: 'paused', used: true });
+    expect(await imagine(d, TESS, null, input())).toMatchObject({ state: 'error', code: 'paused', used: false });
     const after = deps();
     const r = await imagine(after, SAM, null, input());
     expect(r).toMatchObject({ state: 'error', code: 'paused', used: false });
@@ -181,9 +229,11 @@ describe('after Cloudflare is called, the attempt is used', () => {
     expect((await q(`select ai_record_daily_call('daily') as ok`))[0].ok).toBe(false);
   });
 
-  it('a storage failure uses the attempt and leaves nothing behind', async () => {
+  it('a storage failure is not charged and leaves nothing behind', async () => {
     mem = memImagineStorage({ put: true });
-    expect(await imagine(deps(), TESS, null, input())).toMatchObject({ state: 'error', code: 'failed', used: true });
+    const r = await imagine(deps(), TESS, null, input());
+    expect(r).toMatchObject({ state: 'error', code: 'failed', used: false });
+    expect(remaining(r)).toBe(2);
     expect(mem.previews.size).toBe(0);
   });
 
@@ -197,7 +247,8 @@ describe('after Cloudflare is called, the attempt is used', () => {
       }),
     });
     const r = await imagine(d, TESS, null, input());
-    expect(r).toMatchObject({ state: 'error', code: 'failed', used: true });
+    expect(r).toMatchObject({ state: 'error', code: 'failed', used: false });
+    expect(remaining(r)).toBe(2);
     expect(mem.previews.size).toBe(0);
   });
 
@@ -243,6 +294,40 @@ describe('repeats, limits and races', () => {
     expect(await imagine(d, TESS, null, input(undefined, undefined, k))).toMatchObject({ state: 'ready' });
   });
 
+  it('two approved pictures, then no more that day; making another after the first uses the second', async () => {
+    const d = deps();
+    const first = await imagine(d, TESS, null, input());
+    expect(remaining(first)).toBe(1);
+    const second = await imagine(d, TESS, null, input());
+    expect(remaining(second)).toBe(0);
+    expect(await imagine(d, TESS, null, input())).toMatchObject({ state: 'error', code: 'no_attempts', used: false });
+    expect(d.generate).toHaveBeenCalledTimes(2);
+  });
+
+  it('refused pictures can be tried again, but the sixth call of the day is stopped before anything is sent', async () => {
+    const d = deps({ moderateImage: vi.fn(async () => { calls.push('moderate-image'); return { ok: false, why: 'flagged', category: 'violence' } as const; }) });
+    for (let i = 0; i < 5; i++) expect(await imagine(d, TESS, null, input())).toMatchObject({ code: 'output_refused', used: false });
+    calls = [];
+    const sixth = await imagine(d, TESS, null, input());
+    expect(sixth).toMatchObject({ state: 'error', code: 'request_limit', used: false });
+    expect(calls).toEqual([]);
+    expect(sixth.allowance).toMatchObject({ remaining: 2, requestsUsed: 5, requestsLimit: 5 });
+    expect(d.generate).toHaveBeenCalledTimes(5);
+    // A new UTC day starts both counts again.
+    await setClock(new Date(Date.UTC(2027, 4, 1 + day++, 12)));
+    expect(await imagine(deps(), TESS, null, input())).toMatchObject({ state: 'ready' });
+  });
+
+  it('mixed outcomes: three failures and two pictures fill the day exactly', async () => {
+    const bad = deps({ generate: vi.fn(async () => { throw new GenError('server', 'boom'); }) });
+    for (let i = 0; i < 3; i++) await imagine(bad, TESS, null, input());
+    const good = deps();
+    await imagine(good, TESS, null, input());
+    const last = await imagine(good, TESS, null, input());
+    expect(last.allowance).toMatchObject({ remaining: 0, requestsUsed: 5 });
+    expect(await imagine(good, TESS, null, input())).toMatchObject({ code: 'no_attempts' });
+  });
+
   it('three different requests at once from one player: at most two pictures, and one at a time', async () => {
     const d = deps();
     const results = await Promise.all([0, 1, 2].map(() => imagine(d, TESS, null, input())));
@@ -268,7 +353,7 @@ describe('repeats, limits and races', () => {
   });
 
   it("the Daily's reserve survives Imagine using its whole budget", async () => {
-    await q(`update ai_settings set imagine_calls = 1000, imagine_neurons = 1000000, attempts_per_day = 1000, user_per_10min = 10000, user_per_day = 10000, moderation_per_day = 100000, moderation_per_minute = 100000`);
+    await q(`update ai_settings set imagine_calls = 1000, imagine_neurons = 1000000, attempts_per_day = 1000, requests_per_day = 1000, user_per_10min = 10000, user_per_day = 10000, moderation_per_day = 100000, moderation_per_minute = 100000`);
     const d = deps();
     let made = 0;
     for (let i = 0; i < 60; i++) {
@@ -281,7 +366,7 @@ describe('repeats, limits and races', () => {
     let daily = 0;
     while ((await q(`select ai_record_daily_call('daily') as ok`))[0].ok) daily++;
     expect(daily).toBe(30); // 3,000 Neurons reserved for the Daily
-    await q(`update ai_settings set imagine_calls = 50, imagine_neurons = 5000, attempts_per_day = 2, moderation_per_day = 1500, moderation_per_minute = 100`);
+    await q(`update ai_settings set imagine_calls = 50, imagine_neurons = 5000, attempts_per_day = 2, requests_per_day = 5, moderation_per_day = 1500, moderation_per_minute = 100`);
   });
 
   it('turned off in the database: refused before any outside call', async () => {

@@ -9,12 +9,17 @@ services yet. All tests use stand-in pictures and fake replies (see the end of t
 
 ## The rules players see
 
-- **Two attempts per account per day.** A day is a UTC day, so the reset shows at
-  your local time (midnight UTC is 7 PM the day before in New York, 5:30 AM in India).
-- **Generate and Try another each use an attempt once they're sent**, even if the
-  picture can't be shown (it failed the safety check, or something broke on the way).
-- **A description that's refused first uses nothing**, and neither does "Imagine
-  has made all the pictures it can today".
+- **Two pictures per account per day** (0019). A day is a UTC day, so the reset shows
+  at your local time (midnight UTC is 7 PM the day before in New York, 5:30 AM in India).
+- **Only a picture you see counts.** Generate and Make another use one of the two once
+  an approved picture is shown; discarding it gives nothing back. A refused description,
+  a picture that fails the safety check, a timeout, an outage or a storage failure
+  uses nothing, and the message says "Your picture allowance hasn't been reduced".
+- **A safety limit of five tries a day** (`ai_settings.requests_per_day`). Every request
+  that reaches Cloudflare counts, approved or not, so refusals can't be retried without
+  end. The sixth is stopped before anything is sent, with the reset time. It is counted
+  in the database per account, so a reload, another tab or another device changes nothing.
+- No automatic retries: each Generate is one Cloudflare call at most.
 - Editing the description is free. Opening the tab, reloading or a partner joining
   never makes a picture.
 - Previews are private and kept **24 hours** unless saved. Up to **10** saved
@@ -28,10 +33,13 @@ services yet. All tests use stand-in pictures and fake replies (see the end of t
 | `server/imagine/` | `run.ts` (the order of checks), `moderation.ts` (OpenAI), `store.ts` (Supabase), `handler.ts` (HTTP), `cleanup.ts` |
 | `server/daily/cloudflare.ts`, `image.ts` | Shared with the Daily: the FLUX.1 schnell call (4 steps, no retry for Imagine) and the crop and checks |
 | `supabase/migrations/0017_imagine.sql` | Attempts, the shared AI ledger, limits (`ai_settings`), private previews |
+| `supabase/migrations/0019_imagine_fair_allowance.sql` | Counts approved pictures only; the five-try limit; private rejection notes |
 | `src/net/local-imagine.ts` | Local mode's stand-in picture maker. It never contacts Cloudflare or OpenAI |
 
 One Generate goes: local checks on the text → rate limits → OpenAI checks the text →
-reserve the attempt and capacity in one transaction → **one** Cloudflare call →
+reserve a place among the day's pictures and tries, and capacity, in one transaction →
+**one** Cloudflare call (the prompt asks for a calm, family-friendly moment around the
+player's own words) →
 crop and checks → OpenAI checks the exact final picture → private preview.
 Anything uncertain fails closed: no picture is shown.
 
@@ -64,10 +72,27 @@ In Supabase → **SQL Editor**, run each file in a new query, in this order (001
 2. `supabase/migrations/0015_daily.sql`
 3. `supabase/migrations/0016_daily_art.sql`
 4. `supabase/migrations/0017_imagine.sql`
+5. `supabase/migrations/0019_imagine_fair_allowance.sql` (after 0018). Until it runs,
+   the server falls back to the 0017 counts: every call uses an attempt.
 
 0017 adds the `imagine-previews` private bucket and leaves every existing photo, room
 and Daily as they are. Players can't change their own counts: every Imagine function
 is for the server key only.
+
+0019 changes no rows: it adds two settings (`requests_per_day` 5, `rejection_days` 30),
+the `imagine_rejections` table and new versions of the counting functions.
+
+## Why a picture was refused (administrators only)
+
+Each refusal is noted in `imagine_rejections` with only the day, the stage (`prompt` or
+`image`), the moderation category (e.g. `violence`, or `local_rules` for Interlock's
+own word list) and the style. No description, picture, score or account is stored;
+notes are deleted after 30 days and capped at 5,000 a day. Players can't read them.
+
+```sql
+select day, stage, category, count(*) from imagine_rejections
+ group by 1, 2, 3 order by 1 desc, 4 desc;
+```
 
 ## 3. Settings, in Vercel only
 
@@ -107,17 +132,18 @@ call ledger (`ai_calls`) lives there too. Previews expire on their own within a 
 2. Lower the global cap for the test:
    `update ai_settings set imagine_calls = 3;`
 3. Signed in with Google or email (not anonymous), open **Imagine a picture**. Check
-   it says 2 attempts left and shows the reset in your local time.
+   it says 2 pictures left and 5 of 5 tries, and shows the reset in your local time.
 4. Generate the example description. Expect a picture within about half a minute, and
-   **1 attempt left**.
+   **1 picture left**, 4 of 5 tries.
 5. In Supabase, check:
    - `select status, charged from imagine_jobs order by created_at desc limit 3;`
      should show one `ready` job, charged.
    - `select kind, count(*) from ai_calls group by 1;` should show one `imagine` call.
 6. Save it and start a Solo room at 48 pieces; play a few pieces; reload.
 7. In another browser, as a second account, check you can't see the first account's
-   preview, and that you have your own 2 attempts.
-8. Try "a gruesome battle scene" and check it's refused **without** using an attempt.
+   preview, and that you have your own 2 pictures.
+8. Try "a gruesome battle scene" and check it's refused **without** using a picture or
+   a try, and that `imagine_rejections` has a `prompt` row.
 9. Check Cloudflare's dashboard counter went up by about one picture (not two).
 10. Set the cap back: `update ai_settings set imagine_calls = 50;`
 
@@ -137,14 +163,16 @@ call ledger (`ai_calls`) lives there too. Previews expire on their own within a 
 
 ## What players see when capacity is gone
 
-| Situation | Message | Attempt used? |
+| Situation | Message | Picture used? |
 | --- | --- | --- |
 | 50 pictures made today, or the Neuron estimate reached | "Imagine has made all the pictures it can today. Try again tomorrow." | No |
-| Cloudflare answered 429 | "Imagine is taking a short break. Try again later." | Yes, if that request reached Cloudflare |
+| Cloudflare answered 429 | "Imagine is taking a short break. Try again later." | No (one of the five tries, if it reached Cloudflare) |
 | 200 MiB of Imagine pictures | "Imagine is out of space for new pictures right now." | No |
-| Storing the finished picture failed | "Something went wrong while making the picture." | Yes |
+| The finished picture failed the safety check | "That picture didn't pass our safety check. Your picture allowance hasn't been reduced. Try describing something different." | No (one try) |
+| Storing the finished picture failed | "Something went wrong while making the picture." | No (one try) |
+| Five tries used today | "You've reached today's limit of 5 tries…", with the reset time | n/a |
 | Feature off, or settings missing | The tab says "Imagine isn't available right now" | No |
-| Your 2 attempts used | "You've used today's attempts", with the reset time | n/a |
+| Your 2 pictures made | "You've made today's pictures", with the reset time | n/a |
 
 The library, uploads, saved imagined pictures and the Daily keep working in every case.
 

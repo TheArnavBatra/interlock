@@ -12,11 +12,11 @@ async function openImagine(page: Page, mode: 'With someone' | 'On your own') {
   await page.goto('/new');
   await page.getByRole('radio', { name: mode }).click();
   await page.getByRole('button', { name: 'Imagine a picture' }).click();
-  await expect(page.getByText('2 attempts left today')).toBeVisible();
+  await expect(page.getByText('2 pictures left today')).toBeVisible();
 }
 async function makePicture(page: Page, scene = SCENE) {
   await page.getByRole('textbox', { name: 'Your scene' }).fill(scene);
-  await page.getByRole('button', { name: /Generate picture|Try another/ }).click();
+  await page.getByRole('button', { name: /Generate picture|Make another/ }).click();
 }
 const forceNext = (page: Page, next: string) =>
   page.evaluate((n) => localStorage.setItem('interlock:local:imagine-fake', JSON.stringify({ next: n, delayMs: 200 })), next);
@@ -33,7 +33,7 @@ test.describe('Imagine', () => {
     await makePicture(tess);
     await expect(tess.getByRole('heading', { name: 'Your picture' })).toBeFocused();
     await expect(tess.getByText('Test picture')).toBeVisible();
-    await expect(tess.getByText('1 attempt left today')).toBeVisible();
+    await expect(tess.getByText('1 picture left today')).toBeVisible();
     await tess.getByRole('textbox', { name: 'Name' }).fill('Lighthouse');
     await tess.getByRole('radio', { name: '48' }).click();
     await tess.getByRole('button', { name: 'Save and play' }).click();
@@ -70,7 +70,7 @@ test.describe('Imagine', () => {
     expect(await jobCount(tess)).toBe(1);
   });
 
-  test('a refused description keeps the text and costs nothing; a refused picture costs one; then the day runs out', async ({ context }) => {
+  test('a refused description or picture keeps the text and costs no picture; two shown pictures end the day', async ({ context }) => {
     await quietTable(context);
     const page = await context.newPage();
     await openImagine(page, 'With someone');
@@ -79,41 +79,67 @@ test.describe('Imagine', () => {
     await makePicture(page);
     await expect(page.locator('.imagine-message')).toContainText("can't make a picture from that description");
     await expect(page.getByRole('textbox', { name: 'Your scene' })).toHaveValue(SCENE);
-    await expect(page.getByText('2 attempts left today')).toBeVisible();
+    await expect(page.getByText('2 pictures left today')).toBeVisible();
 
     await forceNext(page, 'output_refused');
     await makePicture(page);
-    await expect(page.locator('.imagine-message')).toContainText("didn't pass Interlock's safety check");
-    await expect(page.getByText('1 attempt left today')).toBeVisible();
+    await expect(page.locator('.imagine-message')).toHaveText(
+      "That picture didn't pass our safety check. Your picture allowance hasn't been reduced. Try describing something different.Try an example");
+    await expect(page.getByText('2 pictures left today')).toBeVisible();
+    await expect(page.getByText(/4 of 5 tries left today/)).toBeVisible();
 
     await forceNext(page, 'capacity');
     await makePicture(page);
     await expect(page.locator('.imagine-message')).toContainText('made all the pictures it can today');
-    await expect(page.getByText('1 attempt left today')).toBeVisible();
+    await expect(page.getByText('2 pictures left today')).toBeVisible();
 
     await makePicture(page);
     await expect(page.getByRole('heading', { name: 'Your picture' })).toBeVisible();
-    await expect(page.getByText('0 attempts left today')).toBeVisible();
-    await expect(page.getByRole('button', { name: /Try another/ })).toBeDisabled();
+    await expect(page.getByText('1 picture left today')).toBeVisible();
+    // Making another counts as the second picture; discarding the first gives nothing back.
+    await page.getByRole('button', { name: 'Make another (1 left)' }).click();
+    await expect(page.getByText('0 pictures left today')).toBeVisible();
+    await expect(page.getByRole('button', { name: /Make another/ })).toBeDisabled();
 
     // A reload keeps the preview and the count, and makes nothing.
     await page.reload();
     await page.getByRole('button', { name: 'Imagine a picture' }).click();
     await expect(page.getByRole('heading', { name: 'Your picture' })).toBeVisible();
-    await expect(page.getByText('0 attempts left today')).toBeVisible();
-    expect(await jobCount(page)).toBe(2); // refused descriptions and 'out of pictures' make no job
+    await expect(page.getByText('0 pictures left today')).toBeVisible();
+    expect(await jobCount(page)).toBe(3); // refused descriptions and 'out of pictures' make no job
   });
 
-  test('a 429 from Cloudflare pauses new pictures and says so; the attempt that reached it is used', async ({ context }) => {
+  test('a 429 from Cloudflare pauses new pictures and says so; it costs a try, not a picture', async ({ context }) => {
     await quietTable(context);
     const page = await context.newPage();
     await openImagine(page, 'With someone');
     await forceNext(page, 'paused');
     await makePicture(page);
     await expect(page.locator('.imagine-message')).toContainText('Imagine is taking a short break');
-    await expect(page.getByText('1 attempt left today')).toBeVisible();
+    await expect(page.getByText('2 pictures left today')).toBeVisible();
+    await expect(page.getByText(/4 of 5 tries left today/)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Generate picture' })).toBeDisabled();
     await expect(page.getByRole('textbox', { name: 'Your scene' })).toHaveValue(SCENE);
+  });
+
+  test('five tries a day, then the safety limit with its reset time; a reload or new tab of the same player keeps it', async ({ context }) => {
+    await quietTable(context);
+    const page = await context.newPage();
+    await openImagine(page, 'On your own');
+    for (let i = 0; i < 5; i++) {
+      await forceNext(page, ['output_refused', 'failed', 'unusable', 'check_failed', 'output_refused'][i]);
+      await makePicture(page);
+      await expect(page.getByText(new RegExp(`${4 - i} of 5 tries left today`))).toBeVisible();
+    }
+    await expect(page.getByText('2 pictures left today')).toBeVisible();
+    const limit = page.getByText(/You've reached today's limit of 5 tries, which keeps Imagine free to run\. It resets (at|tomorrow at) /);
+    await expect(limit.first()).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Generate picture' })).toBeDisabled();
+    await page.reload();
+    await page.getByRole('button', { name: 'Imagine a picture' }).click();
+    await expect(limit.first()).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Generate picture' })).toBeDisabled();
+    expect(await jobCount(page)).toBe(5);
   });
 
   test("one player can't load or save another player's preview", async ({ context }) => {
@@ -135,21 +161,21 @@ test.describe('Imagine', () => {
     }, job);
     expect(result).toEqual({ load: 'not_yours', save: 'error' });
     await sam.getByRole('button', { name: 'Imagine a picture' }).click();
-    await expect(sam.getByText('2 attempts left today')).toBeVisible();
+    await expect(sam.getByText('2 pictures left today')).toBeVisible();
     await expect(sam.getByRole('heading', { name: 'Your picture' })).toHaveCount(0);
   });
 
-  test('the attempts come back at midnight UTC', async ({ context }) => {
+  test('the day\'s pictures and tries come back at midnight UTC', async ({ context }) => {
     await quietTable(context);
     const page = await context.newPage();
     await page.clock.install({ time: new Date('2027-02-10T23:58:00Z') });
     await openImagine(page, 'With someone');
     await makePicture(page);
-    await expect(page.getByText('1 attempt left today')).toBeVisible();
+    await expect(page.getByText('1 picture left today')).toBeVisible();
     await page.clock.setSystemTime(new Date('2027-02-11T00:00:30Z'));
     await page.reload();
     await page.getByRole('button', { name: 'Imagine a picture' }).click();
-    await expect(page.getByText('2 attempts left today')).toBeVisible();
+    await expect(page.getByText('2 pictures left today')).toBeVisible();
   });
 
   test('fits a phone and the guest browsing Change puzzle cannot make pictures', async ({ context }) => {
