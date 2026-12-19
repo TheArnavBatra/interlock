@@ -1,6 +1,9 @@
 # Deploying Interlock to Vercel
 
-Interlock is not deployed yet. This is the checklist for when you decide to.
+**Deployed 20 Dec 2026** at https://interlock-coral.vercel.app (Vercel project
+`interlock`; every push to `main` deploys). Steps 1–3 and the live checks are done;
+publishing the Google OAuth app (step 4) is still open. The checklist below is kept
+for reference.
 Everything here was checked on localhost on 19 Dec 2026 against the real Supabase
 project, Cloudflare Workers AI and OpenAI moderation, both with `npm run dev` and with
 the production build (`npm run build && npm run preview`, port 4173).

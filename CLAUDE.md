@@ -18,7 +18,7 @@ The design and behaviour follow the **Paper Table spec** at
   "Generated with Claude Code" lines to commits or PRs.
 - **`.env` is never committed.** It holds the Supabase URL and publishable key.
   Server secrets (Cloudflare, Supabase service role, cron) live only in Vercel's
-  settings and `.env.local`, never with a `VITE_` prefix.
+  settings and the git-ignored `.env`, never with a `VITE_` prefix.
 - **Database changes go in a new file** in `supabase/migrations/` (`0004_…`). The
   user's Supabase project has to be updated by hand: paste the file into the SQL
   editor and run it. Already applied: 0001 to 0018 (Dec 19) and 0019 (Dec 20).
@@ -48,8 +48,11 @@ npm run daily:cron    # call the local cron endpoint once, as Vercel would (CRON
 
 React 18 + TypeScript + Vite, react-router, Supabase (anonymous auth, Postgres
 with RLS, Realtime broadcast/presence/postgres_changes, Storage). Deploys to Vercel:
-`vercel.json` rewrites routes so links like `/r/CODE` load the app. It is not
-deployed yet: `docs/deploy.md` is the checklist. Locally, `server/dev/api-plugin.ts`
+`vercel.json` rewrites routes so links like `/r/CODE` load the app. Live at
+**https://interlock-coral.vercel.app** since 20 Dec (Vercel project `interlock`,
+deploys every push to `main`); `docs/deploy.md` has the steps. Files in `api/` run
+as plain Node modules there, so their relative imports name `.js` files
+(`server/dev/api-imports.test.ts` checks). Locally, `server/dev/api-plugin.ts`
 serves `api/*` inside Vite (dev and preview), answering only localhost and never
 serving dotfiles or server folders.
 
@@ -195,7 +198,8 @@ serving dotfiles or server folders.
 - **Supabase:** Site URL `http://localhost:5173`; redirect URLs allow
   `http://localhost:5173/**`; anonymous sign-ins and manual linking are on; the Google
   provider is on. Email provider: "Confirm email" off, magic links off, minimum
-  password length 8. Add the Vercel URL to the Site URL and redirects once deployed.
+  password length 8. Site URL is `https://interlock-coral.vercel.app` (Dec 20), and
+  redirects allow it too.
 - **Google Cloud:** project "Interlock", OAuth client "Interlock web", redirect URI
   `https://fcyqvgvpxqpatznhhfna.supabase.co/auth/v1/callback`. The app is in testing
   mode: only listed test users can sign in until it's published (Audience page).
@@ -261,9 +265,10 @@ serving dotfiles or server folders.
 - **No domain (decided Dec 18).** The user won't buy one; Interlock launches on
   its free `*.vercel.app` address. So: no email from Interlock and no password
   reset; Google's sign-in screen keeps showing the Supabase address.
-- **Vercel deploy.** Ask the user before deploying. After it: add the Vercel URL
-  to Supabase (Site URL, redirect URLs) and publish the Google OAuth app
-  (Audience page) so anyone can sign in, not just test users.
+- **Vercel deploy (Dec 20).** Live at https://interlock-coral.vercel.app; Supabase's
+  Site URL and redirects point there (localhost kept). `npm run live` passed against
+  it (Duo, Solo, photos). Still to do: publish the Google OAuth app (Audience page) so
+  anyone can sign in with Google, not just test users.
 - **Phones.** Tested at 375px in local mode (Dec 18): every screen, two players, drag, snap, spread, rotate, pinch zoom, guide card, finish and replay. On the phone board the header avatars open a Players sheet (Invite, and Remove for the host), and the status strip has Invite until the partner joins. Landscape (844 x 390) and turning the phone tested Dec 18.
 - **Review fixes (Dec 18).** An outside review's bugs are fixed (wrong-slot win,
   rematch split, landscape, save size, crop, portrait shapes, sync edge cases,
