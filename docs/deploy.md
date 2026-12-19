@@ -2,7 +2,8 @@
 
 **Deployed 20 Dec 2026** at https://interlock-coral.vercel.app (Vercel project
 `interlock`; every push to `main` deploys). Steps 1–3 and the live checks are done;
-publishing the Google OAuth app (step 4) is still open. The checklist below is kept
+the Google OAuth app was published the same day (step 4), with `/terms` as its
+privacy and terms page. The checklist below is kept
 for reference.
 
 **Vercel Deployment Protection (set 20 Dec):** Vercel Authentication covers

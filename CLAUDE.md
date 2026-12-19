@@ -203,8 +203,8 @@ serving dotfiles or server folders.
   password length 8. Site URL is `https://interlock-coral.vercel.app` (Dec 20), and
   redirects allow it too.
 - **Google Cloud:** project "Interlock", OAuth client "Interlock web", redirect URI
-  `https://fcyqvgvpxqpatznhhfna.supabase.co/auth/v1/callback`. The app is in testing
-  mode: only listed test users can sign in until it's published (Audience page).
+  `https://fcyqvgvpxqpatznhhfna.supabase.co/auth/v1/callback`. Published (In
+  production) on Dec 20, so any Google account can sign in.
 - **Email:** the app sends none. There's no domain (see Open items), so there's
   no email sender and no password reset.
 - **Never paste secrets** (OAuth client secret, service keys) into any form; the user
@@ -269,8 +269,10 @@ serving dotfiles or server folders.
   reset; Google's sign-in screen keeps showing the Supabase address.
 - **Vercel deploy (Dec 20).** Live at https://interlock-coral.vercel.app; Supabase's
   Site URL and redirects point there (localhost kept). `npm run live` passed against
-  it (Duo, Solo, photos). Still to do: publish the Google OAuth app (Audience page) so
-  anyone can sign in with Google, not just test users.
+  it (Duo, Solo, photos). The Google OAuth app is published (In production, Dec 20):
+  Branding has the home page, `/terms` as privacy and terms links, and authorized
+  domains `fcyqvgvpxqpatznhhfna.supabase.co` and `interlock-coral.vercel.app`. No
+  verification needed (no logo, only email and profile). Adding a logo would need it.
 - **Phones.** Tested at 375px in local mode (Dec 18): every screen, two players, drag, snap, spread, rotate, pinch zoom, guide card, finish and replay. On the phone board the header avatars open a Players sheet (Invite, and Remove for the host), and the status strip has Invite until the partner joins. Landscape (844 x 390) and turning the phone tested Dec 18.
 - **Review fixes (Dec 18).** An outside review's bugs are fixed (wrong-slot win,
   rematch split, landscape, save size, crop, portrait shapes, sync edge cases,
