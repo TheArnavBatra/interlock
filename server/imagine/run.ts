@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { GenError, STEPS } from '../daily/cloudflare';
 import { ImageRejected, prepare } from '../daily/image';
 import { COMPOSITION, RULES, STYLES as PROMPT_STYLES } from '../daily/plan';
-import { checkDescription, defaultTitle, isStyle, KEY_PATTERN, type ImagineCode, type StyleId } from '../../src/lib/imagine';
+import { checkDescription, defaultTitle, isStyle, KEY_PATTERN, type ImagineAllowance, type ImagineCode, type ImaginePreview, type ImagineReply, type StyleId } from '../../src/lib/imagine';
 import type { ModerationResult } from './moderation';
 
 /**
@@ -35,11 +35,8 @@ export interface ImagineDb {
   discard(job: string, user: string): Promise<string | null>;
   cleanup(limit: number): Promise<string[]>;
 }
-export interface StatusRow {
-  enabled: boolean; paused: boolean; used: number; attempts: number; resetAt: string;
-  saved: number; savedLimit: number; previews: Preview[];
-}
-export interface Preview { job: string; title: string; style: StyleId; path: string; width: number; height: number; expiresAt: string }
+export type StatusRow = Omit<ImagineAllowance, 'remaining' | 'test'>;
+export type Preview = ImaginePreview;
 export interface JobRow {
   id: string; status: string; reason: string | null; charged: boolean; title: string | null; style: StyleId;
   preview_path: string | null; width: number | null; height: number | null; expires_at: string | null; puzzle_id: string | null;
@@ -62,14 +59,8 @@ export interface ImagineDeps {
   owner: string;
 }
 
-export type Allowance = StatusRow & { remaining: number };
-export type Reply =
-  | { state: 'ready'; preview: Preview; allowance: Allowance }
-  | { state: 'saved'; puzzleId: string; allowance: Allowance }
-  | { state: 'working'; allowance: Allowance }
-  | { state: 'discarded'; allowance: Allowance }
-  | { state: 'refused' | 'error'; code: ImagineCode; used: boolean; allowance: Allowance }
-  | { state: 'invalid'; problem: string; allowance: Allowance | null };
+export type Allowance = ImagineAllowance;
+export type Reply = ImagineReply;
 
 /** The words sent to Cloudflare: style and rules around the player's description. */
 export function imaginePrompt(text: string, style: StyleId): string {

@@ -93,6 +93,7 @@ export type ImagineCode =
  */
 export function codeText(code: ImagineCode, used = false): string {
   const spent = used ? ' This used one of your attempts.' : '';
+  const kept = used ? spent : ' Your attempts are unchanged.';
   switch (code) {
     case 'prompt_refused': return "Interlock can't make a picture from that description. Try a place, an animal or a scene instead. Your attempts are unchanged.";
     case 'output_refused': return `The picture didn't pass Interlock's safety check, so it isn't shown.${spent} Try describing it differently.`;
@@ -104,10 +105,10 @@ export function codeText(code: ImagineCode, used = false): string {
     case 'in_progress': return 'A picture is already being made for you. It will appear here.';
     case 'busy':
     case 'capacity': return "Imagine has made all the pictures it can today. Try again tomorrow. Your attempts are unchanged.";
-    case 'paused': return "Imagine is resting for a little while. Try again later. Your attempts are unchanged.";
-    case 'storage_full': return "Imagine is out of space for new pictures right now. Try again later. Your attempts are unchanged.";
+    case 'paused': return `Imagine is taking a short break. Try again later.${kept}`;
+    case 'storage_full': return `Imagine is out of space for new pictures right now. Try again later.${kept}`;
     case 'saved_full': return `You have ${SAVED_LIMIT} imagined pictures, the most you can keep. Delete one under Imagined to make room.`;
-    case 'unavailable': return "Imagine isn't available right now. Your attempts are unchanged.";
+    case 'unavailable': return `Imagine isn't available right now.${kept}`;
     case 'key_reused': return 'That request changed while it was being sent. Press Generate again.';
     case 'signed_out': return 'Sign in to use Imagine.';
     case 'invalid': return 'Check the description and style, then try again.';
@@ -117,3 +118,32 @@ export function codeText(code: ImagineCode, used = false): string {
     case 'bad_name': return 'Give the picture a name of 1 to 40 characters.';
   }
 }
+
+/** A picture made for you, kept privately for 24 hours unless you save it. */
+export interface ImaginePreview { job: string; title: string; style: StyleId; path: string; width: number; height: number; expiresAt: string }
+/** Your Imagine allowance, always from the server (or the local fake). */
+export interface ImagineAllowance {
+  enabled: boolean;
+  /** Cloudflare asked for a pause; new pictures wait. */
+  paused: boolean;
+  used: number;
+  attempts: number;
+  remaining: number;
+  /** When today's attempts come back (midnight UTC). */
+  resetAt: string;
+  saved: number;
+  savedLimit: number;
+  previews: ImaginePreview[];
+  /** A picture is being made for you right now. */
+  working: boolean;
+  /** Local mode: pictures come from the stand-in maker, not AI. */
+  test?: boolean;
+}
+export type ImagineReply =
+  | { state: 'ready'; preview: ImaginePreview; allowance: ImagineAllowance }
+  | { state: 'saved'; puzzleId: string; allowance: ImagineAllowance }
+  | { state: 'working'; allowance: ImagineAllowance }
+  | { state: 'discarded'; allowance: ImagineAllowance }
+  | { state: 'refused' | 'error'; code: ImagineCode; used: boolean; allowance: ImagineAllowance | null }
+  | { state: 'invalid'; problem: string; allowance: ImagineAllowance | null };
+export type ImagineStatusReply = { state: 'off' } | { state: 'status'; allowance: ImagineAllowance };

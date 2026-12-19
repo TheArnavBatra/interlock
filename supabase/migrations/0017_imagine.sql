@@ -216,10 +216,11 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 -- What the player sees: attempts left (from the database), when they come back,
--- whether Imagine can take work now, and previews still waiting.
+-- whether Imagine can take work now, previews still waiting, and whether a
+-- picture is being made for them right now (after a reload, say).
 create function public.imagine_status(p_user uuid)
 returns table (enabled boolean, paused boolean, used int, attempts int, reset_at timestamptz,
-               saved int, saved_limit int, previews jsonb)
+               saved int, saved_limit int, previews jsonb, working boolean)
 language sql stable security definer set search_path = public as $$
   select s.imagine_enabled,
          s.paused_until is not null and s.paused_until > daily_now(),
@@ -230,7 +231,9 @@ language sql stable security definer set search_path = public as $$
              'job', j.id, 'title', j.title, 'style', j.style, 'path', j.preview_path,
              'width', j.width, 'height', j.height, 'expiresAt', j.expires_at) order by j.ready_at desc)
            from imagine_jobs j
-          where j.user_id = p_user and j.status = 'ready' and j.expires_at > daily_now()), '[]'::jsonb)
+          where j.user_id = p_user and j.status = 'ready' and j.expires_at > daily_now()), '[]'::jsonb),
+         exists (select 1 from imagine_jobs w where w.user_id = p_user
+                   and w.status in ('checking', 'reserved', 'dispatched') and w.lease_until > daily_now())
     from ai_settings s;
 $$;
 

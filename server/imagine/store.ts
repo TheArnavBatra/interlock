@@ -16,6 +16,7 @@ const must = <T>(r: { data: T; error: { message: string } | null }): T => {
 export const statusFromRow = (r: Record<string, any>): StatusRow => ({
   enabled: r.enabled, paused: r.paused, used: r.used, attempts: r.attempts,
   resetAt: new Date(r.reset_at).toISOString(), saved: r.saved, savedLimit: r.saved_limit,
+  working: !!r.working,
   previews: (typeof r.previews === 'string' ? JSON.parse(r.previews) : r.previews ?? []).map((p: any) => ({ ...p, expiresAt: new Date(p.expiresAt).toISOString() })),
 });
 

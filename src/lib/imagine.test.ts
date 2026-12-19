@@ -48,4 +48,12 @@ describe('Imagine helpers', () => {
     expect(codeText('prompt_refused')).toMatch(/attempts are unchanged/);
     expect(codeText('capacity')).not.toMatch(/score|OpenAI|Cloudflare/);
   });
+
+  it("never says attempts are unchanged when the request reached Cloudflare", () => {
+    for (const code of ['paused', 'storage_full', 'unavailable'] as const) {
+      expect(codeText(code, false)).toMatch(/attempts are unchanged/);
+      expect(codeText(code, true)).toMatch(/used one of your attempts/);
+      expect(codeText(code, true)).not.toMatch(/unchanged/);
+    }
+  });
 });
