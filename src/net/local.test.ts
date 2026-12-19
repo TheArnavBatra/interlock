@@ -286,7 +286,7 @@ describe('photos', () => {
   it('saves a named photo and lists it for its owner only', async () => {
     const id = await as(TESS, () => b.uploadPhoto(blob(), '  Beach day '));
     expect(id).toMatch(/^upload:local:/);
-    expect(await as(TESS, () => b.myPhotos())).toEqual([{ puzzleId: id, name: 'Beach day' }]);
+    expect(await as(TESS, () => b.myPhotos())).toEqual([{ puzzleId: id, name: 'Beach day', source: 'upload' }]);
     expect(await as(SAM, () => b.myPhotos())).toEqual([]);
     expect(await b.photoNames([id, 'harbour-dusk'])).toEqual({ [id]: 'Beach day' });
   });

@@ -3,6 +3,7 @@ import type { PieceRecord } from '../engine/store';
 import type { Backend, GuideMode, PlayerRow, Presence, RoomChannel, RoomEvent, RoomInfo } from './types';
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from './mode';
 import { setUploadFetcher } from '../engine/art';
+import type { ImagineReply, ImagineStatusReply } from '../lib/imagine';
 
 /** Supabase backend (spec §7): anonymous auth, RLS tables, claim RPC, one realtime channel per room. */
 
@@ -59,6 +60,27 @@ function fail(error: { message: string } | null): never | void {
     if (error.message.includes(code)) throw new Error(code);
   }
   throw new Error(error.message);
+}
+
+/**
+ * Imagine goes through the server (/api/imagine), which verifies the session and
+ * holds every key. The reply is JSON whatever the status; a network failure throws.
+ */
+async function imagineApi(method: 'GET' | 'POST', body?: unknown): Promise<unknown> {
+  await ensureUser();
+  const token = (await sb().auth.getSession()).data.session?.access_token;
+  const res = await fetch('/api/imagine', {
+    method,
+    headers: { Authorization: `Bearer ${token ?? ''}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  try {
+    return await res.json();
+  } catch {
+    // Not our endpoint (it isn't deployed here): treat Imagine as off.
+    if (method === 'GET') return { state: 'off' };
+    return { state: 'error', code: 'unavailable', used: false, allowance: null };
+  }
 }
 
 async function rpcRoom(fn: string, args: Record<string, unknown>): Promise<RoomInfo> {
@@ -289,10 +311,21 @@ export const supabaseBackend: Backend = {
 
   async myPhotos() {
     const uid = await ensureUser();
-    const { data, error } = await sb().from('photos').select('puzzle_id, name')
+    const { data, error } = await sb().from('photos').select('puzzle_id, name, source')
       .eq('owner', uid).is('deleted_at', null).order('created_at', { ascending: false });
     fail(error);
-    return (data ?? []).map((p) => ({ puzzleId: p.puzzle_id as string, name: p.name as string }));
+    return (data ?? []).map((p) => ({ puzzleId: p.puzzle_id as string, name: p.name as string, source: (p.source ?? 'upload') as 'upload' | 'imagined' }));
+  },
+
+  imagineStatus: () => imagineApi('GET') as Promise<ImagineStatusReply>,
+  imagine: (req) => imagineApi('POST', { action: 'generate', ...req }) as Promise<ImagineReply>,
+  imagineSave: (job, name) => imagineApi('POST', { action: 'save', job, name }) as Promise<ImagineReply>,
+  imagineDiscard: (job) => imagineApi('POST', { action: 'discard', job }) as Promise<ImagineReply>,
+  async imaginePreviewUrl(path) {
+    await ensureUser();
+    const { data, error } = await sb().storage.from('imagine-previews').download(path);
+    if (error || !data) throw error ?? new Error('art_failed');
+    return URL.createObjectURL(data);
   },
 
   async deletePhoto(puzzleId) {

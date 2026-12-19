@@ -3,6 +3,7 @@ import { generateCode, normalizeCode } from '../lib/code';
 import { LOCAL_UPLOAD } from '../engine/art';
 import type { Backend, Capacity, DailyResult, MyRoom, PlayerRow, Presence, RecentRoom, RoomChannel, RoomEvent, RoomInfo } from './types';
 import { DAILY_GRID, dailyId, dailyRoomSeed, editionAt, editionEnd, editionOfId } from '../lib/daily';
+import { localImagine } from './local-imagine';
 
 /**
  * Local mode: no server. Rooms and pieces live in localStorage, and tabs of this
@@ -27,7 +28,7 @@ const ATTEMPTS = 'interlock:local:daily-attempts';
 /** Stored Daily pictures, for tests: in real use they come from the server. */
 export const DAILY_ART = 'interlock:local:daily-art';
 type StoredResult = DailyResult & { userId: string };
-type StoredPhoto = { puzzleId: string; owner: string; name: string; at: number; deleted?: boolean };
+type StoredPhoto = { puzzleId: string; owner: string; name: string; at: number; deleted?: boolean; source?: 'upload' | 'imagined' };
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 const piecesKey = (id: string) => `interlock:local:pieces:${id}`;
 const heldKey = (id: string) => `interlock:local:held:${id}`;
@@ -137,7 +138,10 @@ function creditDaily(r: StoredRoom, pieces: PieceRecord[], hints: number) {
   write(DAILY, all);
 }
 
+const imagineLocal = localImagine({ myId: () => myId(), read, write, photosKey: PHOTOS, uploadKey: LOCAL_UPLOAD });
+
 const raw: Backend = {
+  ...imagineLocal,
   mode: 'local',
 
   async userId() { return myId(); },
@@ -414,7 +418,7 @@ const raw: Backend = {
   async myPhotos() {
     return read<StoredPhoto[]>(PHOTOS, [])
       .filter((p) => p.owner === myId() && !p.deleted)
-      .map(({ puzzleId, name }) => ({ puzzleId, name }));
+      .map(({ puzzleId, name, source }) => ({ puzzleId, name, source: source ?? 'upload' }));
   },
 
   async deletePhoto(puzzleId) {
@@ -490,6 +494,7 @@ type Fn = (...args: unknown[]) => Promise<unknown>;
 const WRITES = [
   'createRoom', 'joinRoom', 'updateRoom', 'claimRematch', 'setGuide', 'startRoom', 'rename', 'savePieces',
   'claim', 'release', 'finish', 'removePlayer', 'deleteRoom', 'leaveRoom', 'uploadPhoto', 'deletePhoto', 'startDaily',
+  'imagineSave', 'imagineDiscard',
 ] as const;
 
 export const localBackend: Backend = {

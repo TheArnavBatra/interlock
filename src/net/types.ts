@@ -1,3 +1,4 @@
+import type { ImagineReply, ImagineStatusReply, StyleId } from '../lib/imagine';
 import type { PieceRecord } from '../engine/store';
 import type { Player } from '../ui/components';
 
@@ -124,6 +125,8 @@ export interface RecentRoom {
 export interface MyPhoto {
   puzzleId: string;
   name: string;
+  /** 'imagined' for a picture saved from Imagine. */
+  source?: 'upload' | 'imagined';
 }
 
 export interface MyRoom {
@@ -215,6 +218,16 @@ export interface Backend {
   deletePhoto(puzzleId: string): Promise<string[]>;
   /** Names of uploaded photos you can see (yours, or used in your rooms), by puzzle id. */
   photoNames(puzzleIds: string[]): Promise<Record<string, string>>;
+
+  // Imagine (migration 0017, /api/imagine). Local mode uses a stand-in maker.
+  /** Your allowance and previews, from the server. Makes nothing. */
+  imagineStatus(): Promise<ImagineStatusReply>;
+  /** One deliberate Generate. Sending the same key again never makes a second picture. */
+  imagine(req: { key: string; prompt: string; style: StyleId }): Promise<ImagineReply>;
+  imagineSave(job: string, name: string): Promise<ImagineReply>;
+  imagineDiscard(job: string): Promise<ImagineReply>;
+  /** A loadable address for one of your previews. */
+  imaginePreviewUrl(path: string): Promise<string>;
   connect(room: RoomInfo, me: { userId: string; name: string }, h: RoomHandlers): RoomChannel;
 }
 
