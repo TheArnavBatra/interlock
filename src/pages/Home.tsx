@@ -149,6 +149,7 @@ export function Home() {
             title="Pick a puzzle"
             onPick={(id, count) => create(id, count)}
             actionLabel={startLabel(settings.playMode)}
+            imagineLabel={settings.playMode === 'solo' ? 'Save and play' : 'Save and start a room'}
             onError={toast.show}
           />
         </section>

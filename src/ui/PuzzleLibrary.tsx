@@ -9,25 +9,26 @@ import { PUZZLES, puzzleById, type Puzzle } from '../data/library';
 import { isUpload } from '../engine/art';
 import { backend, isLocalMode, type MyPhoto } from '../net';
 import { ArtImg, rememberPhotoTitles } from '../net/photos';
+import { ImaginePanel } from './ImaginePanel';
 import './puzzle-library.css';
 
-const FILTERS = ['All', 'Quick', 'Your photos'] as const;
+const FILTERS = ['All', 'Quick', 'Your photos', 'Imagined', 'Imagine'] as const;
 type Filter = (typeof FILTERS)[number];
-const FILTER_LABEL: Record<Filter, string> = { All: 'All', Quick: 'Quick, 48 pieces', 'Your photos': 'Your photos' };
+const FILTER_LABEL: Record<Filter, string> = { All: 'All', Quick: 'Quick, 48 pieces', 'Your photos': 'Your photos', Imagined: 'Imagined', Imagine: 'Imagine a picture' };
 /** Puzzles picked under Quick start at this many pieces, about 10 minutes together. */
 export const QUICK_COUNT = 48;
 
 function matches(p: Puzzle, f: Filter): boolean {
   if (f === 'All') return true;
   if (f === 'Quick') return !!p.quick;
-  return false; // Your photos are listed separately
+  return false; // Your photos and Imagined are listed separately
 }
 
 /**
  * The puzzle library: filters, built-in pictures, your photos, and adding a new
  * photo (named first). Used on Home, the new-puzzle page and when changing a room's puzzle.
  */
-export function PuzzleLibrary({ titleId, title, titleAs: Title = 'h2', intro, onPick, actionLabel, current, viewOnly, onError }: {
+export function PuzzleLibrary({ titleId, title, titleAs: Title = 'h2', intro, onPick, actionLabel, current, viewOnly, onError, imagineLabel = 'Save and start' }: {
   titleId: string;
   title: string;
   /** h1 when the library is the page (the new-puzzle page). */
@@ -43,6 +44,8 @@ export function PuzzleLibrary({ titleId, title, titleAs: Title = 'h2', intro, on
   /** Browse only (the guest looking at what the host could pick): nothing is clickable. */
   viewOnly?: boolean;
   onError: (message: string) => void;
+  /** The Imagine tab's main button, e.g. "Save and start a room". */
+  imagineLabel?: string;
 }) {
   const [filter, setFilter] = useState<Filter>('All');
   const [photos, setPhotos] = useState<MyPhoto[]>([]);
@@ -88,25 +91,38 @@ export function PuzzleLibrary({ titleId, title, titleAs: Title = 'h2', intro, on
     }
   };
 
-  const photoPuzzles = photos.map((p) => puzzleById(p.puzzleId));
+  const photoPuzzles = photos.filter((p) => p.source !== 'imagined').map((p) => puzzleById(p.puzzleId));
+  const imaginedPuzzles = photos.filter((p) => p.source === 'imagined').map((p) => puzzleById(p.puzzleId));
   // Your own photos can be deleted here, but not while choosing a room's puzzle.
   const canDelete = !viewOnly && !current;
-  const shown = filter === 'Your photos' ? photoPuzzles : PUZZLES.filter((p) => matches(p, filter));
+  const shown = filter === 'Your photos' ? photoPuzzles : filter === 'Imagined' ? imaginedPuzzles : PUZZLES.filter((p) => matches(p, filter));
   const showAdd = !viewOnly && (filter === 'All' || filter === 'Your photos');
+  // Making pictures is for the player choosing; the guest browsing only looks.
+  const filters = FILTERS.filter((f) => f !== 'Imagine' || !viewOnly);
 
   return (
     <>
       <div className="library-head">
         <Title id={titleId} className="h2">{title}</Title>
         <div className="chips" role="group" aria-label="Filter puzzles">
-          {FILTERS.map((f) => (
+          {filters.map((f) => (
             <Chip key={f} selected={filter === f} onClick={() => setFilter(f)}>{FILTER_LABEL[f]}</Chip>
           ))}
         </div>
       </div>
       {intro && <p className="muted library-intro">{intro}</p>}
 
-      {shown.length > 0 || showAdd ? (
+      {filter === 'Imagine' ? (
+        <ImaginePanel
+          playLabel={imagineLabel}
+          onPlay={(id, count) => onPick(id, count)}
+          onSaved={(photo) => {
+            rememberPhotoTitles({ [photo.puzzleId]: photo.name });
+            setPhotos((ps) => [photo, ...ps.filter((p) => p.puzzleId !== photo.puzzleId)]);
+          }}
+          onShowImagined={() => setFilter('Imagined')}
+        />
+      ) : shown.length > 0 || showAdd ? (
         <ul className="grid">
           {showAdd && (
             <li>
@@ -143,7 +159,7 @@ export function PuzzleLibrary({ titleId, title, titleAs: Title = 'h2', intro, on
                   </div>
                   <div className="puzzle-meta">
                     <p className="puzzle-title">{p.title}</p>
-                    <p className="muted">{filter === 'Quick' ? '48 pieces, about 10 minutes' : `${p.style} · 48 to 500 pieces`}</p>
+                    <p className="muted">{filter === 'Quick' ? '48 pieces, about 10 minutes' : filter === 'Imagined' ? 'Imagined · 48 to 500 pieces' : `${p.style} · 48 to 500 pieces`}</p>
                   </div>
                 </Card>
               </li>
@@ -151,7 +167,11 @@ export function PuzzleLibrary({ titleId, title, titleAs: Title = 'h2', intro, on
           })}
         </ul>
       ) : (
-        <p className="empty">{viewOnly ? 'No photos here yet.' : 'Photos you upload will show up here.'}</p>
+        <p className="empty">
+          {filter === 'Imagined'
+            ? (viewOnly ? 'No imagined pictures here yet.' : 'Pictures you save from Imagine a picture show up here.')
+            : (viewOnly ? 'No photos here yet.' : 'Photos you upload will show up here.')}
+        </p>
       )}
 
       <PhotoNameSheet

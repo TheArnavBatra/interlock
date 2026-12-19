@@ -34,6 +34,7 @@ export function NewPuzzle() {
           intro="Pick a picture, or turn one of your photos into a puzzle. You choose the number of pieces next."
           onPick={(id, count) => create(id, count)}
           actionLabel={startLabel(playMode)}
+          imagineLabel={playMode === 'solo' ? 'Save and play' : 'Save and start a room'}
           onError={toast.show}
         />
       </main>
@@ -98,6 +99,7 @@ export function ChangePuzzle() {
               viewOnly={!isHost}
               onPick={pick}
               actionLabel={(t) => `Use ${t} for this room`}
+              imagineLabel="Save and use in this room"
               onError={toast.show}
             />
           </>

@@ -1,0 +1,126 @@
+/* ---------- Imagine (a tab of the picture library) ---------- */
+.imagine {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--s-8);
+  align-items: start;
+}
+.imagine--off { display: block; padding: var(--s-6) 0; }
+.imagine-title { margin: 0 0 var(--s-2); font: 600 var(--fs-h2)/1.2 var(--font-head); }
+.imagine-title:focus { outline: none; }
+.imagine-title:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
+.imagine-lede { margin: 0 0 var(--s-5); max-width: 46ch; }
+.imagine-form { display: flex; flex-direction: column; gap: var(--s-3); }
+.imagine-label { display: block; margin: var(--s-2) 0 0; font-weight: 600; font-size: var(--fs-small); color: var(--ink); }
+
+.imagine-text {
+  width: 100%;
+  min-height: 112px;
+  resize: vertical;
+  padding: var(--s-3) var(--s-4);
+  border: 0;
+  border-radius: var(--r-small);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--ink);
+  font: 400 var(--fs-body)/var(--lh-body) var(--font-body);
+}
+.imagine-text::placeholder { color: var(--ink-2); }
+.imagine-text:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.imagine-text[aria-invalid] { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.imagine-under { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-3); min-height: 22px; }
+.imagine-count { margin: 0 0 0 auto; color: var(--ink-2); font-size: var(--fs-small); font-variant-numeric: tabular-nums; }
+.imagine-count.is-over { color: var(--accent); font-weight: 600; }
+.imagine-problem { margin: 0; color: var(--accent); font-size: var(--fs-small); font-weight: 500; }
+.imagine-example, .imagine-link {
+  padding: 0; border: 0; background: none; color: var(--ink-2);
+  font: 500 var(--fs-small)/1.4 var(--font-body); text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+}
+.imagine-example:hover, .imagine-link:hover { color: var(--accent); }
+.imagine-link { font-size: var(--fs-body); align-self: center; }
+.imagine-link:disabled { opacity: .5; cursor: default; }
+
+.imagine-styles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-2); margin: 0; padding: 0; border: 0; }
+.imagine-styles legend { grid-column: 1 / -1; margin-bottom: var(--s-2); padding: 0; }
+.imagine-style {
+  position: relative;
+  display: flex; flex-direction: column; gap: 2px;
+  padding: var(--s-3);
+  border-radius: var(--r-small);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+  cursor: pointer;
+}
+.imagine-style input { position: absolute; opacity: 0; pointer-events: none; }
+.imagine-style:has(input:checked) { box-shadow: inset 0 0 0 2px var(--accent); background: var(--surface); }
+.imagine-style:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.imagine-style-name { font-weight: 600; font-size: var(--fs-small); }
+.imagine-style-hint { color: var(--ink-2); font-size: var(--fs-small); line-height: 1.35; }
+
+.imagine-allowance { margin-top: var(--s-2); }
+.imagine-allowance p { margin: 0 0 var(--s-1); }
+.imagine-left { font-size: var(--fs-body); }
+.imagine-cost { font-size: var(--fs-small); max-width: 52ch; }
+.imagine-notice {
+  display: flex; gap: var(--s-2); align-items: flex-start;
+  margin: var(--s-1) 0 var(--s-2);
+  padding: var(--s-3);
+  border-radius: var(--r-small);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: var(--fs-small);
+  line-height: 1.45;
+}
+.imagine-notice svg { flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--accent); }
+.imagine-form > .il-btn { align-self: flex-start; }
+
+/* The result side: an empty board on the felt until there's a picture. */
+.imagine-result { display: flex; flex-direction: column; gap: var(--s-4); }
+.imagine-frame {
+  display: grid; place-content: center; justify-items: center; gap: var(--s-2);
+  aspect-ratio: 3 / 2;
+  border-radius: var(--r-card);
+  background: var(--felt);
+  box-shadow: inset 0 0 0 2px var(--board-stroke);
+  outline: 1.5px dashed var(--seam);
+  outline-offset: -14px;
+  color: var(--ink-2);
+  overflow: hidden;
+  position: relative;
+}
+.imagine-frame p { margin: 0; font-size: var(--fs-small); }
+.imagine-frame svg { width: 28px; height: 28px; }
+.imagine-brush {
+  position: absolute; inset: 0;
+  background: linear-gradient(100deg, transparent 30%, rgba(251, 247, 240, .65) 50%, transparent 70%);
+  transform: translateX(-100%);
+  animation: imagine-sweep 1.8s var(--ease-out) infinite;
+}
+@keyframes imagine-sweep { to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { .imagine-brush { animation: none; opacity: .4; transform: none; } }
+:root[data-motion='reduce'] .imagine-brush { animation: none; opacity: .4; transform: none; }
+
+.imagine-message {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3);
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--r-small);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.imagine-message p { margin: 0; flex: 1 1 240px; }
+.imagine-message.is-error { box-shadow: inset 3px 0 0 var(--accent), inset 0 0 0 1px var(--line); }
+
+.imagine-preview { display: flex; flex-direction: column; gap: var(--s-3); }
+.imagine-art { position: relative; border-radius: var(--r-card); overflow: hidden; box-shadow: var(--shadow-card); aspect-ratio: 3 / 2; background: var(--surface-2); }
+.imagine-art img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.imagine-expiry { margin: 0; font-size: var(--fs-small); }
+.imagine-actions { display: flex; flex-wrap: wrap; gap: var(--s-3); margin-top: var(--s-2); }
+
+@media (max-width: 1023px) {
+  .imagine { grid-template-columns: 1fr; gap: var(--s-6); }
+}
+@media (max-width: 479px) {
+  .imagine-styles { grid-template-columns: 1fr; }
+  .imagine-actions > * { flex: 1 1 100%; }
+  .imagine-form > .il-btn { align-self: stretch; }
+}
