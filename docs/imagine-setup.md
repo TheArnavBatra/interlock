@@ -72,8 +72,9 @@ In Supabase → **SQL Editor**, run each file in a new query, in this order (001
 2. `supabase/migrations/0015_daily.sql`
 3. `supabase/migrations/0016_daily_art.sql`
 4. `supabase/migrations/0017_imagine.sql`
-5. `supabase/migrations/0019_imagine_fair_allowance.sql` (after 0018). Until it runs,
-   the server falls back to the 0017 counts: every call uses an attempt.
+5. `supabase/migrations/0019_imagine_fair_allowance.sql` (after 0018; applied to the
+   live project on 20 Dec). Without it the server falls back to the 0017 counts:
+   every call uses an attempt.
 
 0017 adds the `imagine-previews` private bucket and leaves every existing photo, room
 and Daily as they are. Players can't change their own counts: every Imagine function

@@ -21,7 +21,7 @@ The design and behaviour follow the **Paper Table spec** at
   settings and `.env.local`, never with a `VITE_` prefix.
 - **Database changes go in a new file** in `supabase/migrations/` (`0004_…`). The
   user's Supabase project has to be updated by hand: paste the file into the SQL
-  editor and run it. Already applied: 0001 to 0018 (Dec 19). Not yet: 0019.
+  editor and run it. Already applied: 0001 to 0018 (Dec 19) and 0019 (Dec 20).
 - **No live AI calls** (Cloudflare, OpenAI) and no live migrations, pushes or
   deploys for Imagine without the user's explicit approval.
 - **Verify changes in the browser** before calling them done (see Testing).

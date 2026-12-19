@@ -11,10 +11,8 @@ the production build (`npm run build && npm run preview`, port 4173).
   money (ads, payments), it needs a paid plan.
 - The address will be `https://<project>.vercel.app`. There is no custom domain
   (decided Dec 18), so the app sends no email and has no password reset.
-- Migrations **0001 to 0018 are applied** to the live Supabase project. **Run 0019
-  (`0019_imagine_fair_allowance.sql`) in the SQL editor before deploying**: without it
-  Imagine still works but counts every call as a picture, while its messages say
-  refusals don't count. The Daily Challenge started on **19 Dec 2026**.
+- The database is up to date: migrations **0001 to 0019 are applied** to the live
+  Supabase project (0019 on 20 Dec). The Daily Challenge started on **19 Dec 2026**.
 
 ## 1. Create the Vercel project
 
