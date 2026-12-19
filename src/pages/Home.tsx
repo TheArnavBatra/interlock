@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Avatar, Button, Card, Label, ToastRegion, useToast } from '../ui/components';
 import { Icon } from '../ui/Icon';
 import { TopNav } from '../ui/TopNav';
+import { SiteFooter } from '../ui/SiteFooter';
 import { SettingsDialog } from '../ui/SettingsDialog';
 import { ArtImg, usePuzzle } from '../net/photos';
 import { PuzzleLibrary } from '../ui/PuzzleLibrary';
@@ -154,6 +155,7 @@ export function Home() {
           />
         </section>
       </main>
+      <SiteFooter />
 
       <ToastRegion message={toast.message} />
       {dialogs}

@@ -1,0 +1,10 @@
+/* Terms and privacy: one readable column. */
+.terms { display: grid; place-items: start center; padding: var(--s-14) var(--s-4) var(--s-10); }
+.terms-card { width: min(680px, 100%); padding: var(--s-8); color: var(--ink); line-height: var(--lh-body); }
+.terms-card h1 { margin: 0 0 var(--s-2); font: 600 32px/1.15 var(--font-head); }
+.terms-card h2 { margin: var(--s-8) 0 var(--s-2); font: 600 var(--fs-h3)/1.3 var(--font-head); }
+.terms-card p, .terms-card li { margin: 0 0 var(--s-3); color: var(--ink); font-size: var(--fs-body); }
+.terms-card ul { margin: 0 0 var(--s-3); padding-left: var(--s-5); }
+.terms-updated { color: var(--ink-2) !important; font-size: var(--fs-small) !important; }
+.terms-card a { color: var(--accent); }
+@media (max-width: 480px) { .terms-card { padding: var(--s-6) var(--s-5); } }

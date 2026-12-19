@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button, Card } from '../ui/components';
 import { TopNav } from '../ui/TopNav';
+import { SiteFooter } from '../ui/SiteFooter';
 import { isLocalMode } from '../net';
 import { signInWithGoogle, signInWithPassword, signUpWithPassword, useAccount } from '../net/account';
 import './sign-in.css';
@@ -180,6 +181,7 @@ export function SignIn() {
           )}
         </Card>
       </main>
+      <SiteFooter />
     </div>
   );
 }

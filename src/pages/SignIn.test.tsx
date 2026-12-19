@@ -19,6 +19,7 @@ vi.mock('../net/mode', () => ({ isLocalMode: false, SUPABASE_URL: 'x', SUPABASE_
 vi.mock('../net', async (orig) => ({ ...(await orig<object>()), isLocalMode: false }));
 
 import { SignIn } from './SignIn';
+import { Terms } from './Terms';
 
 function Where() { const l = useLocation(); return <p data-testid="where">{l.pathname + l.search + l.hash}</p>; }
 const page = (url = '/sign-in') => render(
@@ -190,5 +191,19 @@ describe('the return path after signing in', () => {
       '/\n/evil.example', '/ /evil.example', '/a\\b', '/\u0000x', 'r/ABC123', 'javascript:alert(1)']) {
       expect(safeNext(bad), JSON.stringify(bad)).toBe('/');
     }
+  });
+});
+
+describe('terms and privacy', () => {
+  it('the footer under sign in opens the Terms and privacy page, readable while signed out', async () => {
+    render(
+      <MemoryRouter initialEntries={['/sign-in']}>
+        <Routes><Route path="/sign-in" element={<SignIn />} /><Route path="/terms" element={<Terms />} /></Routes>
+      </MemoryRouter>,
+    );
+    await userEvent.click(screen.getByRole('link', { name: 'Terms and privacy' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Terms and privacy' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'What we keep' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Imagine a picture' })).toBeTruthy();
   });
 });

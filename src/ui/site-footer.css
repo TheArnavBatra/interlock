@@ -1,0 +1,3 @@
+.site-footer { display: flex; justify-content: center; padding: var(--s-6) var(--s-4) var(--s-8); }
+.site-footer a { color: var(--ink-2); font-size: var(--fs-small); text-decoration: underline; text-underline-offset: 3px; }
+.site-footer a:hover { color: var(--ink); }

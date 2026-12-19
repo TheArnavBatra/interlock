@@ -11,6 +11,7 @@ import { DailyPage } from './pages/DailyPage';
 import { SignIn } from './pages/SignIn';
 import { Profile } from './pages/Profile';
 import { MyPuzzles } from './pages/MyPuzzles';
+import { Terms } from './pages/Terms';
 import { useAccount } from './net/account';
 import { isLocalMode } from './net/mode';
 import { useSettings } from './settings';
@@ -29,6 +30,7 @@ export function App() {
       <ScrollToTop />
       <Routes>
         <Route path="/sign-in" element={<SignIn />} />
+        <Route path="/terms" element={<Terms />} />
         <Route path="/" element={<Gate><Home /></Gate>} />
         <Route path="/new" element={<Gate><NewPuzzle /></Gate>} />
         <Route path="/r/:code" element={<Gate><Lobby /></Gate>} />

@@ -95,7 +95,8 @@ serving dotfiles or server folders.
   a pile below the board (once per tab, only while nobody has moved a piece).
   "Spread pieces around the board" scatters the pile for both players.
 - **Sign-in** (`src/net/account.ts`, `/sign-in`): required for every screen
-  except `/sign-in` itself. Google, or email + password (one form, with a link to
+  except `/sign-in` and `/terms` (Terms and privacy, one page, linked only from the
+  small footer under Sign in and Home; Google's OAuth Branding points to it). Google, or email + password (one form, with a link to
   switch to "Create an account"; passwords 8+). No emails are sent: email
   confirmation and magic links are off, and there's no password reset yet. A
   signed-out visitor is sent to `/sign-in?next=…` and returned after. Sessions
