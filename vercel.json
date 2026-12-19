@@ -1,8 +1,23 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "rewrites": [{ "source": "/((?!api/).*)", "destination": "/index.html" }],
+  "rewrites": [
+    {
+      "source": "/((?!api/).*)",
+      "destination": "/index.html"
+    }
+  ],
   "functions": {
-    "api/cron/daily-art.ts": { "maxDuration": 300 }
+    "api/cron/daily-art.ts": {
+      "maxDuration": 300
+    },
+    "api/imagine.ts": {
+      "maxDuration": 120
+    }
   },
-  "crons": [{ "path": "/api/cron/daily-art", "schedule": "0 12 * * *" }]
+  "crons": [
+    {
+      "path": "/api/cron/daily-art",
+      "schedule": "0 12 * * *"
+    }
+  ]
 }

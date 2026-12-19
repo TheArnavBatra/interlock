@@ -32,10 +32,10 @@ export const LIMITS = {
 
 export const GRID = { cols: 6, rows: 4 };
 
-export function decode(bytes: Uint8Array): Pixels {
+export function decode(bytes: Uint8Array, maxMegapixels = 40): Pixels {
   if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) throw new ImageRejected('not_jpeg', 'Not a JPEG');
   try {
-    const img = jpeg.decode(bytes, { useTArray: true, formatAsRGBA: true, maxResolutionInMP: 40, maxMemoryUsageInMB: 512 });
+    const img = jpeg.decode(bytes, { useTArray: true, formatAsRGBA: true, maxResolutionInMP: maxMegapixels, maxMemoryUsageInMB: 512 });
     return { width: img.width, height: img.height, data: img.data };
   } catch (e) {
     throw new ImageRejected('unreadable', `Could not read the JPEG: ${(e as Error).message}`);
@@ -153,8 +153,8 @@ export function hammingHex(a: string, b: string): number {
 export interface Prepared { jpeg: Uint8Array; hash: string; sha: string; width: number; height: number }
 
 /** Decode, crop to 3:2, check, and re-encode. Throws ImageRejected. */
-export function prepare(bytes: Uint8Array, recentHashes: string[] = []): Prepared {
-  const px = cropTo3x2(decode(bytes));
+export function prepare(bytes: Uint8Array, recentHashes: string[] = [], o: { maxMegapixels?: number } = {}): Prepared {
+  const px = cropTo3x2(decode(bytes, o.maxMegapixels));
   check(px);
   const hash = dHash(px);
   const near = recentHashes.find((h) => h && hammingHex(h, hash) <= LIMITS.duplicateBits);

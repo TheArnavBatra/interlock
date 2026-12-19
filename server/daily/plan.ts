@@ -59,11 +59,11 @@ const SEASONS: Season[] = ['spring', 'summer', 'autumn', 'winter'];
 
 const SEASON_OF_MONTH: Season[] = ['winter', 'winter', 'spring', 'spring', 'spring', 'summer', 'summer', 'summer', 'autumn', 'autumn', 'autumn', 'winter'];
 
-const COMPOSITION =
+export const COMPOSITION =
   'The scene fills the whole frame with interesting detail from edge to edge: a detailed foreground, middle and background, ' +
   'every area with its own shapes, textures and colour changes, and no large plain or empty areas. ' +
   'Any sky is a small part of the picture, high and busy with clouds, branches, birds or lights. Wide landscape framing, 3:2.';
-const RULES = 'No text, letters, numbers, signs with writing, logos, signatures, watermarks, borders or frames anywhere in the picture. Wholesome and family-friendly.';
+export const RULES = 'No text, letters, numbers, signs with writing, logos, signatures, watermarks, borders or frames anywhere in the picture. Wholesome and family-friendly.';
 
 /** How far apart the same place, style and palette may come. */
 export const NO_REPEAT = { place: 30, style: 1, palette: 2, prompt: 180 };

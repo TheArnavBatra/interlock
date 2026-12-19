@@ -53,10 +53,25 @@ describe('the cron endpoint', () => {
       storage: { upload: async () => {}, remove: async () => {} },
       generate: vi.fn(), model: 'm', owner: 'o',
     }));
-    const res = await handleCron(req(`Bearer ${SECRET}`), env, deps);
+    const tidy = vi.fn(async () => 3);
+    const res = await handleCron(req(`Bearer ${SECRET}`), env, deps, tidy);
     expect(res.status).toBe(200);
     expect(res.headers.get('cache-control')).toBe('no-store');
-    expect(await res.json()).toEqual({ planned: 7, made: [], rejected: [], calls: 0, stopped: null });
+    expect(await res.json()).toEqual({ planned: 7, made: [], rejected: [], calls: 0, stopped: null, imagineCleaned: 3 });
+  });
+
+  it("still reports the Daily if tidying Imagine's previews fails", async () => {
+    const deps = vi.fn((): RunDeps => ({
+      db: {
+        window: async () => ({ first: 5, last: 11 }), plan: async () => 0, reserve: async () => null,
+        complete: async () => true, fail: async () => true, recentHashes: async () => [],
+      },
+      storage: { upload: async () => {}, remove: async () => {} },
+      generate: vi.fn(), model: 'm', owner: 'o',
+    }));
+    const res = await handleCron(req(`Bearer ${SECRET}`), env, deps, async () => { throw new Error('db down'); });
+    expect(res.status).toBe(200);
+    expect((await res.json()).imagineCleaned).toBeNull();
   });
 
   it('reports a database outage as a failed run', async () => {
@@ -83,7 +98,8 @@ describe('vercel.json', () => {
     expect(re.test('/daily')).toBe(true);
     expect(re.test('/api/cron/daily-art')).toBe(false);
   });
-  it('has nothing but the cron endpoint in api/ (every file there becomes a public endpoint)', () => {
-    expect(readdirSync('api', { recursive: true }).filter((f) => String(f).endsWith('.ts'))).toEqual(['cron/daily-art.ts']);
+  it('has nothing but the two endpoints in api/ (every file there becomes a public endpoint)', () => {
+    expect(readdirSync('api', { recursive: true }).filter((f) => String(f).endsWith('.ts')).map(String).sort()).toEqual(['cron/daily-art.ts', 'imagine.ts']);
+    expect(cfg.functions['api/imagine.ts'].maxDuration).toBeLessThanOrEqual(300);
   });
 });
