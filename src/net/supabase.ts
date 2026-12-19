@@ -3,12 +3,23 @@ import type { PieceRecord } from '../engine/store';
 import type { Backend, GuideMode, PlayerRow, Presence, RoomChannel, RoomEvent, RoomInfo } from './types';
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from './mode';
 import { setUploadFetcher } from '../engine/art';
+import { channelRegistry } from './channels';
+import { appliesToBoard } from './echo';
+import { fetchWithTimeout, supabaseLimit } from './timeout';
 import type { ImagineReply, ImagineStatusReply } from '../lib/imagine';
 
 /** Supabase backend (spec §7): anonymous auth, RLS tables, claim RPC, one realtime channel per room. */
 
 let client: SupabaseClient | null = null;
-export const sb = () => (client ??= createClient(SUPABASE_URL!, SUPABASE_ANON_KEY!));
+// A dead connection mustn't leave a move unsaved for minutes (see timeout.ts).
+export const sb = () => (client ??= createClient(SUPABASE_URL!, SUPABASE_ANON_KEY!, { global: { fetch: fetchWithTimeout(supabaseLimit) } }));
+type Channel = ReturnType<SupabaseClient['channel']>;
+let registry: ReturnType<typeof channelRegistry<Channel>> | null = null;
+/** Room channels, one per topic at a time (see channels.ts). */
+const channels = () => (registry ??= channelRegistry<Channel>(() => ({
+  channel: (topic, params) => sb().channel(topic, params),
+  removeChannel: (ch) => sb().removeChannel(ch),
+})));
 
 let session: Promise<string> | null = null;
 function ensureUser(): Promise<string> {
@@ -35,7 +46,7 @@ interface RoomRow {
 }
 interface PieceRow {
   idx: number; x: number; y: number; rot: number; group_id: number | null;
-  placed: boolean; placed_by: string | null; placed_at?: string | null; updated_by?: string | null;
+  placed: boolean; placed_by: string | null; placed_at?: string | null; updated_by?: string | null; held_by?: string | null;
 }
 interface PlayerDbRow { user_id: string; display_name: string; color: 'me' | 'them'; placed_count: number; best_streak: number }
 
@@ -283,13 +294,8 @@ export const supabaseBackend: Backend = {
 
   async notify(roomId, ev) {
     const uid = await ensureUser();
-    const ch = sb().channel(`room:${roomId}`, { config: { broadcast: { self: false } } });
-    await new Promise<void>((done) => {
-      const t = window.setTimeout(done, 3000);
-      ch.subscribe((status) => { if (status === 'SUBSCRIBED') { window.clearTimeout(t); done(); } });
-    });
-    await ch.send({ type: 'broadcast', event: 'ev', payload: { from: uid, ev } });
-    sb().removeChannel(ch);
+    await channels().sendOnce(`room:${roomId}`, { config: { broadcast: { self: false } } },
+      { type: 'broadcast', event: 'ev', payload: { from: uid, ev } });
   },
 
   async uploadPhoto(photo, name) {
@@ -347,11 +353,15 @@ export const supabaseBackend: Backend = {
 
   connect(room, me, h): RoomChannel {
     let self: Presence = { userId: me.userId, name: me.name, ready: true };
-    const ch = sb().channel(`room:${room.id}`, { config: { presence: { key: me.userId }, broadcast: { self: false } } });
-
+    const opened = channels().open(`room:${room.id}`, { config: { presence: { key: me.userId }, broadcast: { self: false } } }, (ch) => {
     ch.on('presence', { event: 'sync' }, () => {
       const state = ch.presenceState<Presence>();
       h.onPresence(Object.values(state).map((metas) => metas[0]).filter(Boolean));
+    });
+    // Someone arriving: their seat is already saved, but the room_players change can
+    // reach this channel late (or before it listens), so read the players again.
+    ch.on('presence', { event: 'join' }, ({ key }) => {
+      if (key !== me.userId) supabaseBackend.players(room.id).then(h.onPlayers).catch(() => {});
     });
     ch.on('broadcast', { event: 'ev' }, ({ payload }) => {
       const { from, ev } = payload as { from: string; ev: RoomEvent };
@@ -359,7 +369,7 @@ export const supabaseBackend: Backend = {
     });
     ch.on('postgres_changes', { event: '*', schema: 'public', table: 'pieces', filter: `room_id=eq.${room.id}` }, (msg) => {
       const row = msg.new as PieceRow;
-      if (row && row.updated_by !== me.userId) h.onPieces([toRecord(row)]);
+      if (row && appliesToBoard(row, me.userId)) h.onPieces([toRecord(row)]);
     });
     ch.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'rooms', filter: `id=eq.${room.id}` }, (msg) => {
       h.onRoom(toRoom(msg.new as RoomRow));
@@ -368,13 +378,20 @@ export const supabaseBackend: Backend = {
       supabaseBackend.players(room.id).then(h.onPlayers).catch(() => {});
     });
     ch.subscribe((status) => {
-      if (status === 'SUBSCRIBED') ch.track(self);
+      if (status !== 'SUBSCRIBED') return;
+      ch.track(self);
+      // Changes saved between loading the screen and this moment never arrive as
+      // events (a partner joining, the host changing a setting), so read them once now.
+      supabaseBackend.players(room.id).then(h.onPlayers).catch(() => {});
+      sb().from('rooms').select('*').eq('id', room.id).maybeSingle()
+        .then(({ data }) => { if (data) h.onRoom(toRoom(data as RoomRow)); }, () => {});
+    });
     });
 
     return {
-      send: (ev) => { ch.send({ type: 'broadcast', event: 'ev', payload: { from: me.userId, ev } }); },
-      setReady: (ready) => { self = { ...self, ready }; ch.track(self); },
-      close: () => { sb().removeChannel(ch); },
+      send: (ev) => opened.use((ch) => { ch.send({ type: 'broadcast', event: 'ev', payload: { from: me.userId, ev } }); }),
+      setReady: (ready) => { self = { ...self, ready }; opened.use((ch) => { ch.track(self); }); },
+      close: () => { void opened.close(); },
     };
   },
 };

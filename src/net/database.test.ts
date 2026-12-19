@@ -177,6 +177,21 @@ describe('holding pieces', () => {
     expect(await claim(SAM, r.id, 1)).toBe(true);
   });
 
+  it('records who claimed and released, so each player can skip their own echo (0018)', async () => {
+    const r = await twoPlayers();
+    await addPieces(r.id); // made by the host, so last updated by Tess
+    const by = async (idx: number) => (await admin(`select updated_by from pieces where room_id = $1 and idx = $2`, [r.id, idx]))[0].updated_by;
+    await claim(SAM, r.id, 2);
+    expect(await by(2)).toBe(SAM);
+    await as(SAM, `select release_piece($1, 2)`, [r.id]);
+    expect(await by(2)).toBe(SAM);
+    // A refused claim or release changes nothing.
+    await claim(TESS, r.id, 3);
+    expect(await claim(SAM, r.id, 3)).toBe(false);
+    await as(SAM, `select release_piece($1, 3)`, [r.id]);
+    expect(await by(3)).toBe(TESS);
+  });
+
   it("won't hand out placed pieces, or pieces to outsiders", async () => {
     const r = await twoPlayers();
     await addPieces(r.id, 2, true);
