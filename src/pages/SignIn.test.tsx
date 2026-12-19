@@ -181,3 +181,14 @@ describe('after signing in', () => {
     expect(account.google).toHaveBeenCalledWith('/');
   });
 });
+
+describe('the return path after signing in', () => {
+  it('keeps paths on this site and refuses anything a browser could turn into another site', async () => {
+    const { safeNext } = await import('./SignIn');
+    for (const ok of ['/', '/r/ABC123', '/daily', '/new?mode=solo#library', '/puzzles/%2F']) expect(safeNext(ok), ok).toBe(ok);
+    for (const bad of [null, '', 'https://evil.example', '//evil.example', '/\\evil.example', '/\t/evil.example',
+      '/\n/evil.example', '/ /evil.example', '/a\\b', '/\u0000x', 'r/ABC123', 'javascript:alert(1)']) {
+      expect(safeNext(bad), JSON.stringify(bad)).toBe('/');
+    }
+  });
+});

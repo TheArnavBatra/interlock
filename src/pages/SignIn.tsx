@@ -16,7 +16,13 @@ function returnError(): string | null {
 type Mode = 'in' | 'up';
 
 /** Where to go after signing in: a page of this site only. "//x" and "/\\x" are other sites. */
-export const safeNext = (next: string | null) => (next && /^\/(?![/\\])/.test(next) ? next : '/');
+/**
+ * Where to go after signing in: only a path on this site. Refuses '//host' and
+ * '/\\host', and any whitespace, control character or backslash, which browsers
+ * strip or turn into '/' (so '/\t/evil.example' would become '//evil.example').
+ */
+export const safeNext = (next: string | null) =>
+  (next && /^\/(?![/\\])[^\\\s\u0000-\u001f\u007f]*$/u.test(next) ? next : '/');
 const MIN_PASSWORD = 8;
 
 export function SignIn() {
