@@ -112,6 +112,20 @@ export function check(px: Pixels): void {
   if (flat > LIMITS.maxFlatPieces) throw new ImageRejected('flat_areas', `${flat} of 24 pieces would be plain`);
 }
 
+/** The numbers the checks look at, for `daily:admin check` (tuning LIMITS). */
+export function measure(px: Pixels) {
+  const l = luma(px);
+  let mean = 0;
+  for (const v of l) mean += v;
+  mean /= l.length;
+  let varSum = 0;
+  for (const v of l) varSum += (v - mean) ** 2;
+  const cw = Math.floor(px.width / GRID.cols), ch = Math.floor(px.height / GRID.rows);
+  const pieces: number[] = [];
+  for (let r = 0; r < GRID.rows; r++) for (let c = 0; c < GRID.cols; c++) pieces.push(+detail(l, px.width, c * cw, r * ch, cw, ch).toFixed(2));
+  return { width: px.width, height: px.height, contrast: +Math.sqrt(varSum / l.length).toFixed(1), pieces, flat: pieces.filter((d) => d < LIMITS.minPieceDetail).length };
+}
+
 /** 64-bit difference hash (hex): near-identical pictures get near-identical hashes. */
 export function dHash(px: Pixels): string {
   const l = luma(px);

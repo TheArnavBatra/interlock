@@ -7,3 +7,6 @@ dist
 # Browser test output
 test-results/
 playwright-report/
+
+# Daily art preview (shows pictures players have not seen)
+daily-preview/

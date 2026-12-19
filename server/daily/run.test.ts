@@ -1,60 +1,25 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PGlite } from '@electric-sql/pglite';
-import { readFileSync, readdirSync } from 'node:fs';
 import { editionStart } from '../../src/lib/daily';
 import { GenError } from './cloudflare';
 import { sceneJpeg } from './fixtures';
-import { runDailyArt, seedFor, type ArtStorage, type DailyDb, type RunDeps } from './run';
+import { runDailyArt, seedFor, type DailyDb, type RunDeps } from './run';
+import { freshDb, memStorage as bucket, type Row } from './testing/pg';
 
 /**
  * The Daily art job against the real migrations (PGlite) with a fake picture
  * maker and an in-memory bucket. No test calls Cloudflare.
  */
-let db: PGlite;
+let q: (sql: string, params?: unknown[]) => Promise<Row[]>;
+let setClock: (at: Date) => Promise<unknown>;
+let noonOf: (e: number) => Date;
+let asPlayer: (sql: string, params?: unknown[]) => Promise<Row[]>;
+let pgDb: DailyDb;
 beforeAll(async () => {
-  db = new PGlite();
-  await db.exec(readFileSync('supabase/test/supabase-stub.sql', 'utf8'));
-  for (const f of readdirSync('supabase/migrations').filter((f: string) => f.endsWith('.sql')).sort()) await db.exec(readFileSync(`supabase/migrations/${f}`, 'utf8'));
+  ({ q, setClock, noonOf, asPlayer, jobDb: pgDb } = await freshDb());
 }, 60_000);
 
-type Row = Record<string, any>;
-const q = async (sql: string, params: unknown[] = []) => (await db.query<Row>(sql, params)).rows;
-const setClock = (at: Date) => q(`select set_config('interlock.test_now', $1, false)`, [at.toISOString()]);
-const noonOf = (e: number) => new Date(editionStart(e).getTime() + 12 * 3_600_000);
-
-/** The job's database, through the same SQL functions the server calls. */
-const pgDb: DailyDb = {
-  async window() { const [w] = await q(`select * from daily_art_window()`); return { first: w.first_edition, last: w.last_edition }; },
-  async plan(rows) {
-    const [r] = await q(`select plan_daily_puzzles($1::jsonb) as n`, [JSON.stringify(rows.map(({ edition, theme, prompt, title, clue, seed }) => ({ edition, theme, prompt, title, clue, seed })))]);
-    return r.n;
-  },
-  async reserve(owner, l) {
-    const [j] = await q(`select * from reserve_daily_job($1, $2, $3, $4)`, [owner, l.maxAttempts, l.dailyCap, l.leaseSeconds]);
-    return j ? { edition: j.edition, prompt: j.prompt, seed: j.seed, attempts: j.attempts } : null;
-  },
-  async complete(edition, owner, a) {
-    const [r] = await q(`select complete_daily_job($1, $2, $3, $4, $5, $6, $7) as ok`, [edition, owner, a.path, a.hash, a.width, a.height, a.model]);
-    return r.ok;
-  },
-  async fail(edition, owner, error, refund) {
-    const [r] = await q(`select fail_daily_job($1, $2, $3, $4) as ok`, [edition, owner, error, refund]);
-    return r.ok;
-  },
-  async recentHashes(limit) {
-    return (await q(`select art_hash from daily_puzzles where status = 'ready' order by edition desc limit $1`, [limit])).map((r) => r.art_hash);
-  },
-};
-
 let files: Map<string, Uint8Array>;
-const memStorage = (failing = false): ArtStorage => ({
-  async upload(path, bytes) {
-    if (failing) throw new Error('bucket unavailable');
-    if (files.has(path)) throw new Error('The resource already exists');
-    files.set(path, bytes);
-  },
-  async remove(path) { files.delete(path); },
-});
+const memStorage = (failing = false) => bucket(files, failing);
 
 /** A picture maker that draws a different test scene for every seed. */
 const drawn = () => vi.fn(async (_prompt: string, seed: number) => sceneJpeg(seed % 100000));
@@ -138,8 +103,7 @@ describe('the daily art job', () => {
     expect(rows[1].last_error).toMatch(/recent picture/);
     // When its day comes, players get the procedural picture.
     await setClock(noonOf(base + 2));
-    await q(`select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', false)`);
-    const [p] = await q(`select kind from daily_puzzle($1)`, [base + 2]);
+    const [p] = await asPlayer(`select kind from daily_puzzle($1)`, [base + 2]);
     expect(p.kind).toBe('drawn');
   });
 
@@ -171,8 +135,7 @@ describe('the daily art job', () => {
     const r = await run({ generate: late, limits: { perRun: 1 } });
     expect(r.rejected).toEqual([{ edition: base + 7, reason: 'too_late' }]);
     expect([...files.keys()].some((k) => k.startsWith(`${base + 7}/`))).toBe(false);
-    await q(`select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', false)`);
-    expect((await q(`select kind from daily_puzzle($1)`, [base + 7]))[0].kind).toBe('drawn');
+    expect((await asPlayer(`select kind from daily_puzzle($1)`, [base + 7]))[0].kind).toBe('drawn');
   });
 
   it('stops at the daily call cap, even across runs', async () => {

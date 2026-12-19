@@ -5,5 +5,5 @@
     "types": ["node"]
   },
   "include": ["server", "api", "scripts/*.ts"],
-  "exclude": ["**/*.test.ts"]
+  "exclude": ["**/*.test.ts", "server/**/testing/**"]
 }

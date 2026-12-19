@@ -10,7 +10,9 @@
     "test": "tsc -p tsconfig.test.json && vitest run",
     "e2e": "playwright test",
     "daily:sheet": "node scripts/daily-sheet.mjs",
-    "daily:screens": "node scripts/daily-screens.mjs"
+    "daily:screens": "node scripts/daily-screens.mjs",
+    "daily:init": "vite-node scripts/daily-init.ts --",
+    "daily:admin": "vite-node scripts/daily-admin.ts --"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.109.0",

@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { ArtStorage, DailyDb, Job, RunLimits } from './run';
+import type { AdminDb, AdminRow, AdminStorage } from './admin';
 
 /**
  * The Daily art job's database and storage, through Supabase with the service
@@ -59,6 +60,40 @@ export function supabaseArtStorage(sb: SupabaseClient): ArtStorage {
     },
     async remove(path) {
       must(await sb.storage.from(BUCKET).remove([path]));
+    },
+  };
+}
+
+export function supabaseAdminDb(sb: SupabaseClient): AdminDb {
+  return {
+    ...supabaseDailyDb(sb),
+    async today() {
+      // The window starts tomorrow (or at #1 before launch).
+      const [w] = must(await sb.rpc('daily_art_window')) as { first_edition: number }[];
+      return w.first_edition - 1;
+    },
+    async rows(first, last) {
+      return must(await sb.from('daily_puzzles')
+        .select('edition, status, source, title, clue, prompt, theme, art_path, attempts, last_error')
+        .gte('edition', first).lte('edition', last).order('edition')) as AdminRow[];
+    },
+    async redo(edition, p) {
+      return must(await sb.rpc('redo_daily_puzzle', { p_edition: edition, p_theme: p.theme, p_prompt: p.prompt, p_title: p.title, p_clue: p.clue, p_seed: p.seed })) as string | null;
+    },
+    async setArt(edition, a, title, clue) {
+      return must(await sb.rpc('set_daily_art', {
+        p_edition: edition, p_path: a.path, p_hash: a.hash, p_width: a.width, p_height: a.height, p_title: title ?? '', p_clue: clue ?? '',
+      })) as string | null;
+    },
+  };
+}
+
+export function supabaseAdminStorage(sb: SupabaseClient): AdminStorage {
+  return {
+    ...supabaseArtStorage(sb),
+    async download(path) {
+      const blob = must(await sb.storage.from(BUCKET).download(path)) as Blob;
+      return new Uint8Array(await blob.arrayBuffer());
     },
   };
 }

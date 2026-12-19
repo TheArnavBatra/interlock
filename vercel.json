@@ -1,3 +1,8 @@
 {
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [{ "source": "/((?!api/).*)", "destination": "/index.html" }],
+  "functions": {
+    "api/cron/daily-art.ts": { "maxDuration": 300 }
+  },
+  "crons": [{ "path": "/api/cron/daily-art", "schedule": "0 12 * * *" }]
 }
