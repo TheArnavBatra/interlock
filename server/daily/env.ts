@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { GenError, MODEL, generateImage, type GenerateOptions } from './cloudflare';
-import { serverClient, supabaseArtStorage, supabaseDailyDb, supabaseLedger, type Ledger } from './store';
-import type { RunDeps } from './run';
+import { GenError, MODEL, generateImage, type GenerateOptions } from './cloudflare.js';
+import { serverClient, supabaseArtStorage, supabaseDailyDb, supabaseLedger, type Ledger } from './store.js';
+import type { RunDeps } from './run.js';
 
 /**
  * Server settings, read from environment variables that never reach the browser

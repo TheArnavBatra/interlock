@@ -1,7 +1,7 @@
-import { dailyPlan, type DailyPlan } from './plan';
-import { GenError } from './cloudflare';
-import { ImageRejected, prepare } from './image';
-import { editionAt } from '../../src/lib/daily';
+import { dailyPlan, type DailyPlan } from './plan.js';
+import { GenError } from './cloudflare.js';
+import { ImageRejected, prepare } from './image.js';
+import { editionAt } from '../../src/lib/daily.js';
 
 /**
  * One run of the Daily art job (the cron endpoint and `npm run daily:init`):

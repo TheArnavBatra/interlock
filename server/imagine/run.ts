@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
-import { GenError, STEPS } from '../daily/cloudflare';
-import { ImageRejected, prepare } from '../daily/image';
-import { COMPOSITION, RULES, STYLES as PROMPT_STYLES } from '../daily/plan';
-import { checkDescription, defaultTitle, isStyle, KEY_PATTERN, type ImagineAllowance, type ImagineCode, type ImaginePreview, type ImagineReply, type StyleId } from '../../src/lib/imagine';
-import type { ModerationResult } from './moderation';
+import { GenError, STEPS } from '../daily/cloudflare.js';
+import { ImageRejected, prepare } from '../daily/image.js';
+import { COMPOSITION, RULES, STYLES as PROMPT_STYLES } from '../daily/plan.js';
+import { checkDescription, defaultTitle, isStyle, KEY_PATTERN, type ImagineAllowance, type ImagineCode, type ImaginePreview, type ImagineReply, type StyleId } from '../../src/lib/imagine.js';
+import type { ModerationResult } from './moderation.js';
 
 /**
  * One Imagine submission, in this order, and never otherwise:

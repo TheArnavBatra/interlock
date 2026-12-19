@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { ImagineDb, ImagineStorage, JobRow, StatusRow } from './run';
+import type { ImagineDb, ImagineStorage, JobRow, StatusRow } from './run.js';
 
 /**
  * Imagine's database and storage through Supabase with the service role (server

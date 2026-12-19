@@ -1,10 +1,10 @@
 import { createHmac, randomUUID } from 'node:crypto';
-import { MAX_BODY_BYTES } from '../../src/lib/imagine';
-import { generateImage } from '../daily/cloudflare';
-import { serverClient } from '../daily/store';
-import { moderateImage, moderateText } from './moderation';
-import { allowance, discard, imagine, save, type ImagineDeps, type Reply } from './run';
-import { supabaseImagineDb, supabaseImagineStorage, verifyUser } from './store';
+import { MAX_BODY_BYTES } from '../../src/lib/imagine.js';
+import { generateImage } from '../daily/cloudflare.js';
+import { serverClient } from '../daily/store.js';
+import { moderateImage, moderateText } from './moderation.js';
+import { allowance, discard, imagine, save, type ImagineDeps, type Reply } from './run.js';
+import { supabaseImagineDb, supabaseImagineStorage, verifyUser } from './store.js';
 
 /**
  * /api/imagine. GET: your allowance and waiting previews. POST {action:

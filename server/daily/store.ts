@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import type { ArtStorage, DailyDb, Job, RunLimits } from './run';
-import type { AdminDb, AdminRow, AdminStorage } from './admin';
+import type { ArtStorage, DailyDb, Job, RunLimits } from './run.js';
+import type { AdminDb, AdminRow, AdminStorage } from './admin.js';
 
 /**
  * The Daily art job's database and storage, through Supabase with the service

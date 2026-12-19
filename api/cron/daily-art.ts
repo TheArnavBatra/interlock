@@ -1,9 +1,9 @@
 import { timingSafeEqual } from 'node:crypto';
-import { jobDeps, missing, type Env } from '../../server/daily/env';
-import { runDailyArt, type RunDeps } from '../../server/daily/run';
-import { serverClient } from '../../server/daily/store';
-import { cleanupImagine } from '../../server/imagine/cleanup';
-import { supabaseImagineDb, supabaseImagineStorage } from '../../server/imagine/store';
+import { jobDeps, missing, type Env } from '../../server/daily/env.js';
+import { runDailyArt, type RunDeps } from '../../server/daily/run.js';
+import { serverClient } from '../../server/daily/store.js';
+import { cleanupImagine } from '../../server/imagine/cleanup.js';
+import { supabaseImagineDb, supabaseImagineStorage } from '../../server/imagine/store.js';
 
 /**
  * Vercel Cron calls this once a day (vercel.json) to keep the next seven Daily

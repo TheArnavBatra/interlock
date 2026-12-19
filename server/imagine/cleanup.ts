@@ -1,4 +1,4 @@
-import type { ImagineDb, ImagineStorage } from './run';
+import type { ImagineDb, ImagineStorage } from './run.js';
 
 /**
  * Bounded tidy-up, run by the daily cron (and a few rows on every Imagine

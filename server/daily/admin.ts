@@ -1,6 +1,6 @@
-import { redoPlan, type DailyPlan } from './plan';
-import { ImageRejected, cropTo3x2, decode, measure, prepare } from './image';
-import type { ArtStorage, DailyDb } from './run';
+import { redoPlan, type DailyPlan } from './plan.js';
+import { ImageRejected, cropTo3x2, decode, measure, prepare } from './image.js';
+import type { ArtStorage, DailyDb } from './run.js';
 
 /**
  * Preview and replace upcoming Daily pictures (npm run daily:admin). Runs on your

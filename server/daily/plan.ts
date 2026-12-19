@@ -1,6 +1,6 @@
-import { mulberry32 } from '../../src/lib/rng';
-import { editionStart } from '../../src/lib/daily';
-import { PLACES, TIME_LIGHT, type Place, type Season, type Time } from './places';
+import { mulberry32 } from '../../src/lib/rng.js';
+import { editionStart } from '../../src/lib/daily.js';
+import { PLACES, TIME_LIGHT, type Place, type Season, type Time } from './places.js';
 
 /**
  * What each Daily edition's AI picture shows, worked out from its number alone:
