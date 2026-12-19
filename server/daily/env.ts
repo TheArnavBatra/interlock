@@ -23,7 +23,12 @@ export function jobDeps(env: Env, owner = `run-${randomUUID().slice(0, 8)}`): Ru
     storage: supabaseArtStorage(sb),
     model: MODEL,
     owner,
-    generate: dailyGenerator(supabaseLedger(sb), (o) => generateImage({ accountId: env.CLOUDFLARE_ACCOUNT_ID!, token: env.CLOUDFLARE_API_TOKEN!, ...o })),
+    // No seed: in the first live run (19 Dec 2026) Cloudflare refused it for every
+    // picture, so each one cost two calls (refused, then retried without it). Stored
+    // pictures don't need to be reproducible, so one call per picture.
+    generate: dailyGenerator(supabaseLedger(sb), (o) => generateImage({
+      accountId: env.CLOUDFLARE_ACCOUNT_ID!, token: env.CLOUDFLARE_API_TOKEN!, prompt: o.prompt, onCall: o.onCall,
+    })),
   };
 }
 
