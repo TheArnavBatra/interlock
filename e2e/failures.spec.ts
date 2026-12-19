@@ -32,6 +32,39 @@ test("a finish that can't be saved says so, and Try again saves it", async ({ co
   await expect(page.getByText('Finished', { exact: true })).toBeVisible();
 });
 
+test('closing the tab while the finish is still saving asks first; once saved it does not', async ({ context }) => {
+  test.setTimeout(120_000);
+  await quietTable(context);
+  const page = await context.newPage();
+  await hostRoom(page);
+  await page.getByRole('button', { name: 'Start anyway' }).click();
+  await loosePieces(page).first().waitFor();
+  // Nothing unsaved yet: leaving is free.
+  const quiet = await page.evaluate(() => {
+    const e = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(e);
+    return e.defaultPrevented;
+  });
+  expect(quiet).toBe(false);
+  await breakCall(page, 'finish');
+  for (let i = 0; i < 48; i++) await placeOne(page);
+  await expect(page.getByRole('button', { name: 'Saving the finish…' })).toBeVisible();
+  const guarded = await page.evaluate(() => {
+    const e = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(e);
+    return e.defaultPrevented;
+  });
+  expect(guarded).toBe(true);
+  await heal(page);
+  await page.getByRole('button', { name: 'See the finish' }).waitFor({ timeout: 30_000 });
+  const after = await page.evaluate(() => {
+    const e = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(e);
+    return e.defaultPrevented;
+  });
+  expect(after).toBe(false);
+});
+
 test("a Lobby setting that can't be saved goes back, and Start waits for it", async ({ context }) => {
   await quietTable(context);
   const tess = await context.newPage();

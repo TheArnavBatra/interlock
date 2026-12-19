@@ -5,7 +5,7 @@ import { makeLayout } from '../engine/layout';
 import { PuzzleStore } from '../engine/store';
 import { SNAP_TOLERANCE } from '../settings';
 import { localBackend as b } from '../net/local';
-import { dropRecords, settleClaim } from './moves';
+import { dropRecords, settleClaim, undoMove } from './moves';
 
 function scattered(cols: number, rows: number) {
   const cut = cutPuzzle(cols * 40, rows * 40, cols, rows, 3);
@@ -80,3 +80,23 @@ describe('settling a claim', () => {
     expect(await settleClaim(Promise.reject(new Error('offline')), () => Promise.reject(new Error('offline')))).toBe('failed');
   });
 });
+
+describe('undoing a refused move', () => {
+  it('puts back only the pieces the move touched, keeping newer live changes elsewhere', () => {
+    const s = scattered(4, 3);
+    // The table already shows the partner's piece 5 placed (it arrived live); the
+    // saved copy loaded after the refusal is older and still has it loose.
+    s.apply([{ ...s.record(5), placed: true, placedBy: 'sam' }]);
+    s.moveGroup(s.pieces[2].group, 40, 0); // this player's refused move
+    const saved = s.records().map((r) => (r.idx === 5 ? { ...r, placed: false, placedBy: null } : r.idx === 2 ? { ...r, x: 0.1, y: 0.1 } : r));
+    s.apply(undoMove(saved, [2]));
+    expect(s.pieces[5].placed).toBe(true);
+    expect(s.record(2).x).toBeCloseTo(0.1);
+    expect(s.record(2).y).toBeCloseTo(0.1);
+  });
+  it('with nothing touched, changes nothing', () => {
+    const s = scattered(4, 3);
+    expect(undoMove(s.records(), [])).toEqual([]);
+  });
+});
+

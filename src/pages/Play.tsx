@@ -22,7 +22,7 @@ import type { RoomEvent } from '../net/types';
 import './play.css';
 import { usePuzzle } from '../net/photos';
 import { GuideCard } from '../board/GuideCard';
-import { dropRecords, settleClaim } from './moves';
+import { dropRecords, settleClaim, undoMove } from './moves';
 import { hintText, pickHint } from './hint';
 
 const GUIDE_OPTIONS: { value: GuideMode; label: string }[] = [
@@ -330,14 +330,34 @@ function PlayRoom({ code }: { code: string }) {
     if (!store.isComplete()) { finishedSent.current = false; return; }
     for (let attempt = 0; attempt < 5 && mounted.current; attempt++) {
       try {
-        if (attempt > 0) await backend.savePieces(room.id, store.records());
+        if (attempt > 0) {
+          // Save the finished table again, in case a save was lost. Only while this
+          // board is still complete, and only placed pieces: a piece that briefly looks
+          // loose here must never be written over the partner's placement.
+          if (!store.isComplete()) { finishedSent.current = false; return; }
+          await backend.savePieces(room.id, store.records().filter((rec) => rec.placed));
+        }
         const res = await backend.finish(room.id, streak.current.best, hints.current);
         if (res.status === 'finished') { setFinishState('saved'); return; }
       } catch { /* try again */ }
-      await new Promise((ok) => setTimeout(ok, 1000 * (attempt + 1)));
+      // No wait after the last try: say so at once.
+      if (attempt < 4) await new Promise((ok) => setTimeout(ok, 1000 * (attempt + 1)));
     }
     if (mounted.current) setFinishState('failed');
   };
+  // Closing or reloading the tab cancels saves still on their way, and the finish
+  // with them (a Daily result, a streak). While any are, the browser asks first.
+  const finishUnsaved = complete && !finishSaved && finishState !== 'failed';
+  useEffect(() => {
+    const onLeave = (e: BeforeUnloadEvent) => {
+      if (!pendingSaves.current.size && !finishUnsaved) return;
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onLeave);
+    return () => window.removeEventListener('beforeunload', onLeave);
+  }, [finishUnsaved]);
+
   useEffect(() => {
     if (!complete || !room || !store || finishedSent.current) return;
     finishedSent.current = true;
@@ -415,7 +435,7 @@ function PlayRoom({ code }: { code: string }) {
    * once the piece is ours; if the partner had it, the table goes back to what's saved.
    */
   const claimRef = useRef<Promise<boolean> | null>(null);
-  const whenClaimed = (group: number, then: () => void) => {
+  const whenClaimed = (group: number, touched: number[], then: () => void) => {
     const claim = claimRef.current;
     claimRef.current = null;
     // The finish waits for this too, so a move that isn't confirmed can't finish the puzzle.
@@ -426,14 +446,16 @@ function PlayRoom({ code }: { code: string }) {
       toast.show(outcome === 'lost' ? `${partnerName} is holding that piece` : "Couldn't reach the server, so that piece went back.");
       if (!room) return;
       const saved = await backend.loadPieces(room.id).catch(() => null);
-      if (saved && storeRef.current) storeRef.current.apply(saved);
+      if (saved && storeRef.current) storeRef.current.apply(undoMove(saved, touched));
     })().finally(() => pendingSaves.current.delete(p));
     pendingSaves.current.add(p);
   };
 
   const save = (records: PieceRecord[]) => {
     if (!room) return;
+    // One retry: a request that hung on a dead connection gets a fresh one.
     const p = backend.savePieces(room.id, records)
+      .catch(() => backend.savePieces(room.id, records))
       .catch(() => toast.show("Couldn't save that move. Check your connection."))
       .finally(() => pendingSaves.current.delete(p));
     pendingSaves.current.add(p);
@@ -458,7 +480,7 @@ function PlayRoom({ code }: { code: string }) {
     } else {
       streak.current.now = 0;
     }
-    whenClaimed(grabbed ?? res.group, () => {
+    whenClaimed(grabbed ?? res.group, [...new Set([...store!.members(res.group).map((p) => p.idx), ...res.changed])], () => {
       const { send, save: changed } = dropRecords(store!, res);
       share(res.group, send, changed, res.snapped);
       if (grabbed != null && room) backend.release(room.id, grabbed);
@@ -469,7 +491,7 @@ function PlayRoom({ code }: { code: string }) {
     const grabbed = heldRef.current;
     heldRef.current = null;
     setHolding(false);
-    whenClaimed(grabbed ?? store!.pieces[idx[0]]?.group ?? -1, () => {
+    whenClaimed(grabbed ?? store!.pieces[idx[0]]?.group ?? -1, idx, () => {
       if (idx.length) share(store!.pieces[idx[0]].group, idx, idx, false);
       if (grabbed != null && room) backend.release(room.id, grabbed);
     });

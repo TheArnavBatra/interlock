@@ -1,4 +1,4 @@
-import type { DropResult, PuzzleStore } from '../engine/store';
+import type { DropResult, PieceRecord, PuzzleStore } from '../engine/store';
 
 /**
  * What a drop sends to the partner and what it saves. The partner gets the whole
@@ -28,4 +28,15 @@ export async function settleClaim(claim: Promise<boolean> | null, retry: () => P
       return 'failed';
     }
   }
+}
+
+/**
+ * Undoing a move the server refused: only the pieces that move touched go back to
+ * their saved state. The rest of the table stays as it is, because the saved copy
+ * can be older than what has already arrived live (the partner's latest drops, this
+ * player's saves still on their way), and putting those back would undo real moves.
+ */
+export function undoMove(saved: PieceRecord[], touched: Iterable<number>): PieceRecord[] {
+  const only = new Set(touched);
+  return saved.filter((r) => only.has(r.idx));
 }
