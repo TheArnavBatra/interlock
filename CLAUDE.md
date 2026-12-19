@@ -17,10 +17,13 @@ The design and behaviour follow the **Paper Table spec** at
 - **No AI attribution.** Never add `Co-Authored-By: Claude` or
   "Generated with Claude Code" lines to commits or PRs.
 - **`.env` is never committed.** It holds the Supabase URL and publishable key.
+  Server secrets (Cloudflare, Supabase service role, cron) live only in Vercel's
+  settings and `.env.local`, never with a `VITE_` prefix.
 - **Database changes go in a new file** in `supabase/migrations/` (`0004_…`). The
   user's Supabase project has to be updated by hand: paste the file into the SQL
-  editor and run it. Already applied: 0001 to 0013. Not yet: 0014 (Solo/Duo) and
-  0015 (the Daily); see the rollout in `docs/daily-and-modes-plan.md` before running them.
+  editor and run it. Already applied: 0001 to 0013. Not yet: 0014 (Solo/Duo), 0015
+  (the Daily) and 0016 (Daily AI art); set the launch date first and follow
+  `docs/daily-art-setup.md`.
 - **Verify changes in the browser** before calling them done (see Testing).
 
 ## Commands
@@ -32,6 +35,8 @@ npm test         # type-check the tests, then Vitest (unit, backend, database, s
 npm run e2e      # Playwright: two-player runs in a real browser, local mode
 npm run daily:sheet   # Daily art for editions 1–30 into docs/daily/ (needs a dev server)
 npm run daily:screens # Daily screens into docs/daily/screens/ (local-mode server on 5174)
+npm run daily:init -- --dry-run   # the next seven Daily AI plans; without --dry-run, makes them
+npm run daily:admin   # preview the coming week (daily-preview/), redo N, use N photo.jpg, check photo.jpg
 ```
 
 ## Stack
@@ -53,6 +58,8 @@ deployed yet.
 | `src/lib/` | `rng.ts` (mulberry32), `code.ts` (room codes), `feedback.ts` (WebAudio tones and taps, vibration), `photo.ts` (downscale uploads), `daily.ts` (Daily editions, streaks, week, share text) |
 | `src/puzzle/` | Built-in pictures drawn on canvas (`gallery.ts`); Daily editions: `daily-spec.ts` (which picture and clue each day gets) and `daily-art.ts` (drawing) |
 | `src/data/library.ts` | Built-in puzzles, piece-count options |
+| `server/daily/` | Server only: Daily AI art. `plan.ts`/`places.ts` (prompts, titles, clues), `cloudflare.ts` (Workers AI REST), `image.ts` (3:2 crop, checks, duplicate hash), `run.ts` (the job), `store.ts` (Supabase, service role), `admin.ts` (preview and replace) |
+| `api/cron/daily-art.ts` | The Vercel Cron endpoint (12:00 UTC daily, `CRON_SECRET`). Every file in `api/` is a public endpoint: keep tests out |
 | `src/settings.ts` | Per-player settings in localStorage |
 | `supabase/migrations/` | Schema, RLS, RPCs (`create_room`, `join_room`, `claim_piece`, `release_piece`, `start_room`, `finish_room`, `set_guide`, `my_rooms`, `remove_player`, `delete_room`, `leave_room`), storage bucket |
 
@@ -122,8 +129,14 @@ deployed yet.
   once per player per edition (`daily_results`), if it finished that day;
   later it's practice. Hint outlines one piece's spot. The result shows time,
   hints, streak and the week, and Share copies spoiler-free text. Home shows a
-  Today card beside Continue. Art: `docs/daily-and-modes-plan.md` explains how to
-  add more without changing past days.
+  Today card beside Continue.
+- **Daily pictures** (0016) are AI-made by a daily Vercel cron job a week ahead
+  (Cloudflare Workers AI, flux-1-schnell, free tier), checked, cropped to 3:2 and
+  stored in the private `daily-art` bucket with their title and clue
+  (`daily_puzzles`). An edition is locked at midnight UTC: its stored picture if one
+  was ready, otherwise the procedural drawing (`daily-art.ts`), the same for
+  everyone. The app reads `daily_puzzle(n)` and never generates. Setup:
+  `docs/daily-art-setup.md`; design: `docs/daily-and-modes-plan.md`.
 - **Rematch.** The first player to ask creates the room and records it on the
   finished room (`rematch_code`, `claim_rematch`, 0010), so both always land in
   the same one. Finishing alone says You finished it and offers Play this one again.
@@ -166,7 +179,10 @@ deployed yet.
   - `src/lib/daily.test.ts`: the Daily clock (time zones, DST, leap days), streaks,
     share text, and a fingerprint of editions 1–60. `src/net/daily.database.test.ts`:
     the Daily's database rules with a movable clock. `src/net/upgrade.test.ts`: an
-    old game survives migrations 0014 and later.
+    old game survives migrations 0014 and later. `src/net/daily-art.database.test.ts`:
+    planning, job reservation, the call cap, midnight locking, hidden future art.
+  - `server/**/*.test.ts`: the Daily art job with stand-in pictures and fake
+    Cloudflare replies (never real calls), the cron endpoint's auth, prompts and clues.
   - `src/net/database.test.ts`: every migration in an in-memory Postgres (PGlite)
     with Supabase stubbed (`supabase/test/supabase-stub.sql`), checking the RPCs
     and row-level security as different users. A new migration is picked up on

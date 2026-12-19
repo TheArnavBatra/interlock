@@ -1,6 +1,6 @@
 # Interlock Daily, Solo and Duo: plan
 
-Status: Solo/Duo and the procedural Daily are built and pushed (Dec 19). AI artwork (below, second brief) is being added; the procedural pictures become the emergency fallback.
+Status: Solo/Duo and the Daily are built (Dec 19). AI artwork (below, second brief) is built and tested locally with stand-in pictures; the procedural pictures are the emergency fallback. Not deployed.
 
 ## What the checkout looks like today
 
@@ -80,7 +80,9 @@ The Daily's picture comes from an AI image model, made ahead of time and stored,
 - **Secrets** stay on the server: `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `CRON_SECRET`, `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`, none with a `VITE_` prefix. A test checks that the built app contains none of them and no Cloudflare address.
 - **Local mode** uses the procedural pictures, unless a test puts a stored picture in place.
 
-**Stages:** migration 0016 and its database tests, then the prompt system, the generator with mocked Cloudflare responses, the cron endpoint and scripts, the app reading stored pictures, and finally the full test run and the setup guide (`docs/daily-art-setup.md`).
+**Stages (built Dec 19, committed locally):** migration 0016 and its database tests; the prompt system; the generator with mocked Cloudflare responses; the cron endpoint and scripts; the app reading stored pictures; the full test run and the setup guide (`docs/daily-art-setup.md`).
+
+**Not verified against the real services:** whether Cloudflare accepts `seed` (if refused, the call is retried once without it); the real picture size; the detail threshold on real painted pictures (`daily:admin -- check`); Supabase storage calls and the cron run on Vercel.
 
 ## Player walkthrough
 
@@ -134,7 +136,7 @@ Share text: `Interlock Daily #42 · 24/24 · Together · 6 days in a row https:/
 ## Rollout (needs your go-ahead at each step)
 
 1. **Pick the launch date.** Set `DAILY_LAUNCH` in `src/lib/daily.ts` and the matching `date '…'` in `daily_edition()` in `supabase/migrations/0015_daily.sql` (a test checks they agree). Edition 1 is that UTC day. Do this before 0015 is run; after that the date can only change in a new migration, and changing it renumbers every edition.
-2. **Run 0014, then 0015** in the Supabase SQL editor, in that order. Both keep existing rooms working: old rooms become Duo, have no Daily edition, and finish as before (`src/net/upgrade.test.ts` runs this upgrade on an old game).
+2. **Run 0014, then 0015, then 0016** in the Supabase SQL editor, in that order, and set up the Daily art (Cloudflare token, Vercel settings, first seven pictures): `docs/daily-art-setup.md`. Both keep existing rooms working: old rooms become Duo, have no Daily edition, and finish as before (`src/net/upgrade.test.ts` runs this upgrade on an old game).
 3. **Push and deploy** the app. The old app version still works against the new database, except that a direct write to a room's status is now refused (the old app never does one).
 4. **Staging checklist** below, with two real accounts.
 
