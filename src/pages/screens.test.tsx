@@ -17,6 +17,7 @@ import { localBackend as b } from '../net/local';
 import { MyPuzzles } from './MyPuzzles';
 import { Lobby } from './Lobby';
 import type { PieceRecord } from '../engine/store';
+import { dailyDate } from '../lib/daily';
 
 const TESS = 'tess-id', SAM = 'sam-id', NIA = 'nia-id';
 const as = <T,>(who: string, fn: () => Promise<T>) => { sessionStorage.setItem('interlock:local:uid', who); return fn(); };
@@ -60,6 +61,17 @@ describe('My puzzles', () => {
     at('/puzzles');
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load your puzzles. Check your connection and reload.");
     spy.mockRestore();
+  });
+
+  it("shows an unfinished Daily Challenge by its date, never its number or picture", async () => {
+    const room = await as(NIA, () => b.startDaily(false, 'Nia'));
+    viewAs(NIA, 'Nia');
+    const { container } = at('/puzzles');
+    await screen.findByRole('heading', { name: 'In progress' });
+    const tile = container.querySelector('.art-secret');
+    expect(tile?.textContent).toBe(dailyDate(room.dailyEdition!, false));
+    expect(container.textContent).not.toMatch(/#\d/);
+    expect(container.querySelector('img.mine-art')).toBeNull();
   });
 
   it('splits puzzles into in progress and finished, with progress and partner', async () => {

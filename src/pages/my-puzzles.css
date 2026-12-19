@@ -14,7 +14,7 @@
 .mine-card { overflow: hidden; height: 100%; display: flex; flex-direction: column; }
 .mine-art { display: block; width: 100%; height: 150px; object-fit: cover; }
 /* An unsolved Daily: its number on paper, never the picture */
-.art-secret { display: flex; align-items: center; justify-content: center; background: var(--surface-2); color: var(--ink-2); font: 600 var(--fs-h1)/1 var(--font-head); }
+.art-secret { display: flex; align-items: center; justify-content: center; background: var(--surface-2); color: var(--ink-2); font: 600 var(--fs-h2)/1 var(--font-head); }
 .mine-body { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); padding: var(--s-4) var(--s-4) var(--s-5); flex: 1; }
 .mine-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin-top: auto; }
 .mine-body > .muted:last-of-type { margin-bottom: var(--s-3); }

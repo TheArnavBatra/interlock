@@ -9,6 +9,7 @@ import { RemovePartner } from '../ui/RemovePartner';
 import { backend } from '../net';
 import type { MyRoom } from '../net/types';
 import { lastPlayedPhrase } from '../lib/when';
+import { dailyDate } from '../lib/daily';
 import { getName } from '../net/identity';
 import './my-puzzles.css';
 import { ArtImg, usePuzzle } from '../net/photos';
@@ -103,7 +104,7 @@ function RoomCard({ room, action, onOpen, onRemoved, onGone }: {
     <Card className="mine-card">
       <div className="mine-art-wrap">
         {room.dailyEdition && room.status !== 'finished'
-          ? <span className="mine-art art-secret" aria-hidden="true">#{room.dailyEdition}</span>
+          ? <span className="mine-art art-secret" aria-hidden="true">{dailyDate(room.dailyEdition, false)}</span>
           : <ArtImg className="mine-art" id={puzzle.id} alt="" />}
         {onGone && <RemovePuzzle room={room} title={puzzle.title} onGone={onGone} />}
       </div>
