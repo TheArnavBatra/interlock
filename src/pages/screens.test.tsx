@@ -63,12 +63,16 @@ describe('My puzzles', () => {
     spy.mockRestore();
   });
 
-  it('leaves an unfinished Daily Challenge out of In progress, like other daily puzzles', async () => {
-    await as(NIA, () => b.startDaily(false, 'Nia'));
+  it('leaves Daily Challenges out of My puzzles, unfinished or finished', async () => {
+    const solved = await as(NIA, () => b.startDaily(false, 'Nia'));
+    await as(NIA, () => b.startRoom(solved, Array.from({ length: 24 }, (_, idx) => ({ idx, x: 0.5, y: 0.5, rot: 0, group: idx, placed: true, placedBy: NIA, placedAt: 1000 + idx }))));
+    await as(NIA, () => b.finish(solved.id, 0));
+    expect((await as(NIA, () => b.myRooms())).map((r) => r.status)).toEqual(['finished']);
     viewAs(NIA, 'Nia');
     const { container } = at('/puzzles');
     expect(await screen.findByRole('heading', { name: 'No puzzles yet' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'In progress' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Finished' })).toBeNull();
     expect(container.querySelector('main')?.textContent).not.toMatch(/Daily Challenge/);
   });
 

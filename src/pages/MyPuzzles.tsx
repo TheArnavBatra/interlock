@@ -32,10 +32,11 @@ export function MyPuzzles() {
   // Deleted (host) or left (partner): it's no longer yours.
   const gone = (roomId: string) => setRooms((rs) => rs?.filter((x) => x.roomId !== roomId) ?? rs);
 
-  // Dailies aren't listed until solved: today's lives on the Daily page, and an
-  // unfinished one locks when its day ends (0020).
-  const open = rooms?.filter((r) => r.status !== 'finished' && !r.dailyEdition) ?? [];
-  const done = rooms?.filter((r) => r.status === 'finished') ?? [];
+  // Dailies aren't listed at all: today's lives on the Daily page (with your
+  // results, streak and week), and an unfinished one locks when its day ends (0020).
+  const mine = rooms?.filter((r) => !r.dailyEdition) ?? [];
+  const open = mine.filter((r) => r.status !== 'finished');
+  const done = mine.filter((r) => r.status === 'finished');
 
   return (
     <div className="il-root page">

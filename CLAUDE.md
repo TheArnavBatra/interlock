@@ -144,8 +144,9 @@ serving dotfiles or server folders.
   once per player per edition (`daily_results`), if it finished that day. A Daily
   locks at midnight UTC (0020, user's choice Dec 20, like Wordle): an unfinished one
   can't be started, moved or claimed (`daily_over`), and Lobby and Play show "This
-  Daily has ended" (`src/pages/DailyEnded.tsx`). Dailies never appear under My
-  puzzles' In progress or Home's Continue; finished ones stay under Finished. Hint outlines one piece's spot. The result shows time,
+  Daily has ended" (`src/pages/DailyEnded.tsx`). Dailies never appear in My
+  puzzles (In progress or Finished) or Home's Continue; results, streak and week
+  live on the Daily page. Hint outlines one piece's spot. The result shows time,
   hints, streak and the week, and Share copies spoiler-free text. Home shows a
   Today card beside Continue.
 - **Daily pictures** (0016) are AI-made by a daily Vercel cron job a week ahead
