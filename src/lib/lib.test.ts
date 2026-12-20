@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CODE_ALPHABET, formatCode, generateCode, isValidCode, normalizeCode, spokenCode } from './code';
 import { mulberry32, randomSeed, shuffle } from './rng';
+import { scrubAnalytics } from './analytics';
 import { lastPlayedLabel, lastPlayedPhrase } from './when';
 import { PIECE_OPTIONS, pieceOption, puzzleById, PUZZLES, setPhotoTitle } from '../data/library';
 import { fullCrop } from '../ui/Cropper';
@@ -131,5 +132,15 @@ describe('photo crop', () => {
     expect(wide.w).toBeCloseTo(0.5); expect(wide.x).toBeCloseTo(0.25); expect(wide.h).toBe(1);
     const tall = fullCrop(100, 400);
     expect(tall.h).toBeCloseTo(0.5); expect(tall.y).toBeCloseTo(0.25); expect(tall.w).toBe(1);
+  });
+});
+
+describe('analytics addresses', () => {
+  it('hides room codes, query strings and hashes', () => {
+    const u = (url: string) => scrubAnalytics({ type: 'pageview', url })?.url;
+    expect(u('https://x.app/r/4HJEEC/play?x=1#y')).toBe('https://x.app/r/[code]/play');
+    expect(u('https://x.app/r/4HJEEC')).toBe('https://x.app/r/[code]');
+    expect(u('https://x.app/sign-in?next=%2Fr%2F4HJEEC')).toBe('https://x.app/sign-in');
+    expect(u('https://x.app/daily')).toBe('https://x.app/daily');
   });
 });

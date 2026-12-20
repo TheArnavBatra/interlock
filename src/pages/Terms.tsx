@@ -36,7 +36,8 @@ export function Terms() {
           </ul>
           <p>
             We don't use advertising or tracking cookies, we don't sell your information, and we don't share it
-            except with the services below that run Interlock.
+            except with the services below that run Interlock. Vercel counts anonymous visits (pages viewed, country,
+            device type and the site you came from) without cookies, and never sees room codes.
           </p>
 
           <h2>Imagine a picture</h2>
@@ -50,7 +51,7 @@ export function Terms() {
           <h2>Services we use</h2>
           <ul>
             <li>Supabase: accounts, the database and photo storage.</li>
-            <li>Vercel: hosting the site.</li>
+            <li>Vercel: hosting the site, and counting anonymous visits.</li>
             <li>Google: only if you choose to sign in with Google.</li>
             <li>Cloudflare Workers AI and OpenAI: Imagine and the Daily Challenge pictures.</li>
           </ul>
