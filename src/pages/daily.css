@@ -42,3 +42,4 @@
   .daily-body { padding: var(--s-5); }
   .daily-clue { font-size: var(--fs-body); }
 }
+.daily-ended-actions { display: flex; flex-wrap: wrap; gap: var(--s-3); margin-top: var(--s-2); }

@@ -63,15 +63,27 @@ describe('My puzzles', () => {
     spy.mockRestore();
   });
 
-  it("shows an unfinished Daily Challenge by its date, never its number or picture", async () => {
-    const room = await as(NIA, () => b.startDaily(false, 'Nia'));
+  it('leaves an unfinished Daily Challenge out of In progress, like other daily puzzles', async () => {
+    await as(NIA, () => b.startDaily(false, 'Nia'));
     viewAs(NIA, 'Nia');
     const { container } = at('/puzzles');
-    await screen.findByRole('heading', { name: 'In progress' });
-    const tile = container.querySelector('.art-secret');
-    expect(tile?.textContent).toBe(dailyDate(room.dailyEdition!, false));
-    expect(container.textContent).not.toMatch(/#\d/);
-    expect(container.querySelector('img.mine-art')).toBeNull();
+    expect(await screen.findByRole('heading', { name: 'No puzzles yet' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'In progress' })).toBeNull();
+    expect(container.querySelector('main')?.textContent).not.toMatch(/Daily Challenge/);
+  });
+
+  it("a Daily from an earlier day opens as ended, with a way to today's", async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2027-02-01T22:00:00Z'));
+    const room = await as(NIA, () => b.startDaily(true, 'Nia'));
+    vi.setSystemTime(new Date('2027-02-02T09:00:00Z'));
+    viewAs(NIA, 'Nia');
+    at(`/r/${room.code}`);
+    expect(await screen.findByRole('heading', { name: 'This Daily has ended' })).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(dailyDate(room.dailyEdition!, false)))).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: "Play today's Daily" }));
+    expect(screen.getByTestId('where')).toHaveTextContent('/daily');
+    vi.useRealTimers();
   });
 
   it('splits puzzles into in progress and finished, with progress and partner', async () => {

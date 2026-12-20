@@ -101,7 +101,7 @@ test('the Daily moves on at midnight UTC on an open page', async ({ page, contex
   await expect(page.getByText(/New puzzle in 23 h/)).toBeVisible();
 });
 
-test('a Daily finished after midnight counts as practice', async ({ page, context }) => {
+test('a Daily locks at midnight: the board turns into the ended screen', async ({ page, context }) => {
   test.setTimeout(90_000);
   await quietTable(context);
   await page.clock.setSystemTime(new Date('2027-02-11T23:58:00Z'));
@@ -110,12 +110,16 @@ test('a Daily finished after midnight counts as practice', async ({ page, contex
   await page.getByRole('button', { name: 'Play solo' }).click();
   await loosePieces(page).first().waitFor();
   await solveByKeyboard(page, 1);
-  await page.clock.setSystemTime(new Date('2027-02-12T00:00:05Z'));
-  await solveByKeyboard(page);
-  await page.getByRole('button', { name: 'See your result' }).click();
-  await expect(page.getByText(`You finished the Daily Challenge for ${dailyDate(edition, false)} after midnight (UTC), so it counts as practice.`)).toBeVisible();
+  await page.clock.runFor(125_000); // past midnight UTC, with the page left open
+  await expect(page.getByRole('heading', { name: 'This Daily has ended' })).toBeVisible();
+  await expect(page.getByText(`The Daily Challenge for ${dailyDate(edition, false)} closed at midnight (UTC).`, { exact: false })).toBeVisible();
+  await page.reload(); // still locked when opened again
+  await expect(page.getByRole('heading', { name: 'This Daily has ended' })).toBeVisible();
+  await page.getByRole('button', { name: "Play today's Daily" }).click();
   await expect(heading(page)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Play solo' })).toBeVisible();
+  await page.goto('/puzzles');
+  await expect(page.getByRole('heading', { name: 'In progress' })).toHaveCount(0);
 });
 
 /** Phones and full motion: the Daily fits, every piece is on screen, and it plays to the result. */

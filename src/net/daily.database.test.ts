@@ -289,3 +289,47 @@ describe('my puzzles and metrics', () => {
     expect(m.together).toBeGreaterThan(0);
   });
 });
+
+describe('a Daily locks when its day ends (0020)', () => {
+  const move = (uid: string, roomId: string, idx: number) =>
+    as(uid, `update pieces set x = 0.1, updated_by = auth.uid() where room_id = $1 and idx = $2 returning idx`, [roomId, idx]);
+
+  it('can be played all day, then not after midnight: no moves, claims or new pieces', async () => {
+    const { edition, at } = await nextDay(9);
+    const r = await startDaily(TESS);
+    await pieces(r.id, Array(24).fill(null));
+    expect(await move(TESS, r.id, 3)).toHaveLength(1);
+    expect(await as(TESS, `select * from claim_piece($1, 4)`, [r.id])).toHaveLength(1);
+
+    await setClock(new Date(editionStart(edition + 1).getTime() + 60_000).toISOString());
+    await expect(move(TESS, r.id, 3)).rejects.toThrow(/daily_over/);
+    await expect(as(TESS, `select * from claim_piece($1, 5)`, [r.id])).rejects.toThrow(/daily_over/);
+    await expect(as(TESS, `insert into pieces (room_id, idx, x, y, group_id) values ($1, 30, 0, 0, 30)`, [r.id])).rejects.toThrow(/daily_over/);
+    expect(await admin(`select daily_over($1) as o`, [r.id])).toEqual([{ o: true }]);
+    void at;
+  });
+
+  it("a together lobby from yesterday can't be started today", async () => {
+    const { edition } = await nextDay(20);
+    const r = await startDaily(TESS, true);
+    await setClock(new Date(editionStart(edition + 1).getTime() + 1000).toISOString());
+    await expect(as(TESS, `select * from start_room($1)`, [r.id])).rejects.toThrow(/daily_over/);
+  });
+
+  it("keeps finished Dailies, results and deleting; ordinary rooms are never locked", async () => {
+    const { edition } = await nextDay(10);
+    const r = await startDaily(SAM);
+    await pieces(r.id, all(SAM));
+    await as(SAM, `select * from finish_room($1)`, [r.id]);
+    await setClock(new Date(editionStart(edition + 2).getTime()).toISOString());
+    expect(await results(SAM, edition)).toHaveLength(1);
+    const [lib] = await admin(`insert into rooms (code, puzzle_id, cols, rows, seed, host_id) values ('ACDEFG', 'harbour', 6, 4, 7, $1) returning id`, [SAM]);
+    await admin(`insert into room_players (room_id, user_id, display_name, color) values ($1, $2, 'Sam', 'me')`, [lib.id, SAM]);
+    await pieces(lib.id, Array(24).fill(null));
+    expect(await move(SAM, lib.id, 1)).toHaveLength(1);
+    const open = await startDaily(SAM);
+    await setClock(new Date(editionStart(edition + 3).getTime()).toISOString());
+    await as(SAM, `select delete_room($1)`, [open.id]);
+    expect(await admin(`select 1 from rooms where id = $1`, [open.id])).toHaveLength(0);
+  });
+});

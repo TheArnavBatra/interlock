@@ -71,6 +71,12 @@ function locked<T>(fn: () => Promise<T>): Promise<T> {
   return locks ? (locks.request('interlock:local', fn) as Promise<T>) : fn();
 }
 
+/** A Daily room whose day is over is locked, as in the database (0020). */
+function dailyOver(roomId: string): boolean {
+  const e = rooms()[roomId]?.dailyEdition;
+  return !!e && e < editionAt(new Date());
+}
+
 /** A practice room may use an earlier Daily picture, never one that isn't out yet. */
 function checkDailyPicture(puzzleId: string) {
   const e = editionOfId(puzzleId);
@@ -203,6 +209,7 @@ const raw: Backend = {
   async startRoom(room, pieces) {
     const r = rooms()[room.id];
     if (!r) return;
+    if (dailyOver(r.id)) throw new Error('daily_over');
     if (!localStorage.getItem(piecesKey(r.id))) write(piecesKey(r.id), pieces);
     if (r.status === 'lobby') {
       r.status = 'playing';
@@ -226,6 +233,7 @@ const raw: Backend = {
   async loadPieces(roomId) { return read<PieceRecord[]>(piecesKey(roomId), []); },
 
   async savePieces(roomId, records) {
+    if (dailyOver(roomId)) throw new Error('daily_over');
     const all = read<PieceRecord[]>(piecesKey(roomId), []);
     for (const rec of records) all[rec.idx] = rec;
     write(piecesKey(roomId), all);
@@ -233,6 +241,7 @@ const raw: Backend = {
   },
 
   async claim(roomId, idx) {
+    if (dailyOver(roomId)) throw new Error('daily_over');
     const held = read<Record<number, { by: string; at: number }>>(heldKey(roomId), {});
     const h = held[idx];
     if (h && h.by !== myId() && Date.now() - h.at < 10_000) return false;

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { DailyEnded, useDailyOver } from './DailyEnded';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { Avatar, AvatarStack, Button, Card, Chip, IconButton, Label, Segmented, ToastRegion, useToast } from '../ui/components';
 import { RemovePartner } from '../ui/RemovePartner';
@@ -242,6 +243,7 @@ function PlayRoom({ code }: { code: string }) {
   const solo = room?.capacity === 1;
   // A Daily room: no picture until it's solved (no break, no guide), and a hint.
   const daily = room?.dailyEdition ?? null;
+  const dailyOver = useDailyOver(daily, room?.status);
   const partnerNameRef = useRef(partnerName);
   partnerNameRef.current = partnerName;
   const guideMode: GuideMode = daily ? 'off' : room?.guide ?? 'board';
@@ -586,6 +588,7 @@ function PlayRoom({ code }: { code: string }) {
   useEffect(() => { if (settledView === 'contain') setPhoneView('contain'); }, [settledView]);
 
   // After every hook: these screens replace the table.
+  if (daily && dailyOver) return <DailyEnded edition={daily} />;
   if (r.state.phase === 'need-name') return <NameSheet open onDone={() => {}} onCancel={() => navigate('/')} />;
   if (r.state.phase === 'error') return <Navigate to={`/r/${code}`} replace />;
 

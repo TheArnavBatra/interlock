@@ -141,8 +141,11 @@ serving dotfiles or server folders.
   start spread. Play solo goes straight to the board; Play together opens a
   lobby the host can start alone. Starting again the same day resumes the same
   room (`start_daily`). `finish_room` credits every member who placed a piece,
-  once per player per edition (`daily_results`), if it finished that day;
-  later it's practice. Hint outlines one piece's spot. The result shows time,
+  once per player per edition (`daily_results`), if it finished that day. A Daily
+  locks at midnight UTC (0020, user's choice Dec 20, like Wordle): an unfinished one
+  can't be started, moved or claimed (`daily_over`), and Lobby and Play show "This
+  Daily has ended" (`src/pages/DailyEnded.tsx`). Dailies never appear under My
+  puzzles' In progress or Home's Continue; finished ones stay under Finished. Hint outlines one piece's spot. The result shows time,
   hints, streak and the week, and Share copies spoiler-free text. Home shows a
   Today card beside Continue.
 - **Daily pictures** (0016) are AI-made by a daily Vercel cron job a week ahead

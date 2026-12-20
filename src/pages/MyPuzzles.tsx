@@ -32,7 +32,9 @@ export function MyPuzzles() {
   // Deleted (host) or left (partner): it's no longer yours.
   const gone = (roomId: string) => setRooms((rs) => rs?.filter((x) => x.roomId !== roomId) ?? rs);
 
-  const open = rooms?.filter((r) => r.status !== 'finished') ?? [];
+  // Dailies aren't listed until solved: today's lives on the Daily page, and an
+  // unfinished one locks when its day ends (0020).
+  const open = rooms?.filter((r) => r.status !== 'finished' && !r.dailyEdition) ?? [];
   const done = rooms?.filter((r) => r.status === 'finished') ?? [];
 
   return (
@@ -44,7 +46,7 @@ export function MyPuzzles() {
         {failed && <p className="mine-note" role="alert">Couldn't load your puzzles. Check your connection and reload.</p>}
         {!rooms && !failed && <p className="mine-note" role="status">Loading your puzzles…</p>}
 
-        {rooms && rooms.length === 0 && (
+        {rooms && open.length === 0 && done.length === 0 && (
           <Card className="mine-empty">
             <h2 className="h2">No puzzles yet</h2>
             <p className="muted">Start one from the library and it'll show up here, so you can come back to it any time.</p>

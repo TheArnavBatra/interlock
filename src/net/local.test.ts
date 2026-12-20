@@ -479,6 +479,18 @@ describe('the Daily (local mode mirrors migration 0015)', () => {
     await expect(as(SAM, () => b.joinRoom(room.code, 'Sam'))).rejects.toThrow('room_private');
   });
 
+  it('locks an unfinished Daily when its day ends (as 0020): no start, moves or claims', async () => {
+    at('2027-01-20T23:00:00Z');
+    const room = await as(TESS, () => b.startDaily(false, 'Tess'));
+    await as(TESS, () => b.startRoom(room, placedBy(Array(24).fill(null))));
+    await as(TESS, () => b.savePieces(room.id, placedBy([TESS])));
+    const lobby = await as(SAM, () => b.startDaily(true, 'Sam'));
+    at('2027-01-21T00:00:01Z');
+    await expect(as(TESS, () => b.savePieces(room.id, placedBy([TESS, TESS])))).rejects.toThrow('daily_over');
+    await expect(as(TESS, () => b.claim(room.id, 3))).rejects.toThrow('daily_over');
+    await expect(as(SAM, () => b.startRoom(lobby, placedBy(Array(24).fill(null))))).rejects.toThrow('daily_over');
+  });
+
   it('credits a solo finish once, keeping the hint count', async () => {
     at('2027-01-11T08:00:00Z');
     const room = await as(TESS, () => b.startDaily(false, 'Tess'));

@@ -3,6 +3,7 @@ import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { Avatar, Button, Card, Label, Segmented, Switch } from '../ui/components';
 import { Icon } from '../ui/Icon';
 import { TopNav } from '../ui/TopNav';
+import { DailyEnded, useDailyOver } from './DailyEnded';
 import { SettingsDialog } from '../ui/SettingsDialog';
 import { NameSheet } from '../ui/NameSheet';
 import { RemovePartner } from '../ui/RemovePartner';
@@ -31,6 +32,7 @@ function LobbyRoom({ code }: { code: string }) {
   const play = () => navigate(`/r/${code}/play`, { replace: true });
   const r = useRoom(code, { onEvent: (ev) => { if (ev.type === 'start') play(); } });
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const dailyOver = useDailyOver(r.room?.dailyEdition ?? null, r.room?.status);
 
   // Both players move to the table when the host starts (or on return to a running room).
   useEffect(() => {
@@ -49,6 +51,7 @@ function LobbyRoom({ code }: { code: string }) {
     );
   }
   if (r.state.phase === 'error') return <RoomProblem error={r.state.error} code={code} />;
+  if (r.room?.dailyEdition && dailyOver) return <DailyEnded edition={r.room.dailyEdition} />;
   if (r.state.phase === 'joining' || !r.room) {
     return (
       <div className="il-root page">
