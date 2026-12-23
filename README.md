@@ -6,7 +6,9 @@ A real-time jigsaw puzzle for two people, played in the browser.
 
 Playing needs a free account (Google, or email and password).
 
-<!-- Demo video: paste the GitHub attachment URL on its own line here. -->
+## Demo
+
+https://github.com/user-attachments/assets/9ec00330-8331-41b2-8872-59dcb2baf035
 
 ## Screenshots
 
