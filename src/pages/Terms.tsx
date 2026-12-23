@@ -2,7 +2,7 @@ import { Card } from '../ui/components';
 import { TopNav } from '../ui/TopNav';
 import './terms.css';
 
-const REPO = 'https://github.com/TheArnavBatra/puzzle-together';
+const REPO = 'https://github.com/TheArnavBatra/interlock';
 
 /** Terms and privacy, readable without signing in. Linked only from the site footer. */
 export function Terms() {

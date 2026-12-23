@@ -93,7 +93,7 @@ Making the first week yourself lets you check them before anyone plays. Do it **
 
 ## 6. Vercel: deploy with the settings
 
-1. At [vercel.com](https://vercel.com), sign up with GitHub and select **Add New** → **Project**. Import `puzzle-together`. Vercel detects Vite; keep the defaults.
+1. At [vercel.com](https://vercel.com), sign up with GitHub and select **Add New** → **Project**. Import `interlock`. Vercel detects Vite; keep the defaults.
 2. Before deploying, open **Environment Variables** and add these seven, for **Production**:
 
    | Name | Value | Secret? |

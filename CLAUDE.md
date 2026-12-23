@@ -15,7 +15,7 @@ architecture notes.
 - **Follow the spec.** Before adding anything the spec doesn't cover, ask the user,
   and ask them about design decisions too.
 - **Commits are atomic.** Each commit is one feature, type-checks on its own, and
-  is pushed to `origin main` (https://github.com/TheArnavBatra/puzzle-together, public).
+  is pushed to `origin main` (https://github.com/TheArnavBatra/interlock, public).
 - **`.env` is never committed.** It holds the Supabase URL and publishable key.
   Server secrets (Cloudflare, Supabase service role, cron) live only in Vercel's
   settings and the git-ignored `.env`, never with a `VITE_` prefix.

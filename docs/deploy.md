@@ -27,7 +27,7 @@ the production build (`npm run build && npm run preview`, port 4173).
 
 ## 1. Create the Vercel project
 
-1. On vercel.com, **Add New → Project**, import `TheArnavBatra/puzzle-together`.
+1. On vercel.com, **Add New → Project**, import `TheArnavBatra/interlock`.
 2. Framework preset: **Vite**. Build command `npm run build`, output `dist` (the
    defaults). Leave the root directory as is.
 3. Don't deploy yet: add the settings below first.
