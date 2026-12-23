@@ -4,9 +4,11 @@ A two-player, real-time co-op jigsaw for the web. One player creates a room and
 shares the link or code. Both drag pieces on the same table and see each other's
 moves, cursor, pings and reactions live.
 
-The design and behaviour follow the **Paper Table spec** at
-`~/Downloads/paper-table-spec.md`. It is the source of truth. Its checklist
-(steps 1–7) is fully built.
+The design and behaviour follow a written design spec, the **Paper Table spec**
+(kept outside this repo). It is the source of truth.
+
+This file guides Claude Code, which is used to build Interlock, and doubles as the
+architecture notes.
 
 ## Working rules
 
@@ -14,14 +16,12 @@ The design and behaviour follow the **Paper Table spec** at
   and ask them about design decisions too.
 - **Commits are atomic.** Each commit is one feature, type-checks on its own, and
   is pushed to `origin main` (https://github.com/TheArnavBatra/puzzle-together, public).
-- **No AI attribution.** Never add `Co-Authored-By: Claude` or
-  "Generated with Claude Code" lines to commits or PRs.
 - **`.env` is never committed.** It holds the Supabase URL and publishable key.
   Server secrets (Cloudflare, Supabase service role, cron) live only in Vercel's
   settings and the git-ignored `.env`, never with a `VITE_` prefix.
 - **Database changes go in a new file** in `supabase/migrations/` (`0004_…`). The
   user's Supabase project has to be updated by hand: paste the file into the SQL
-  editor and run it. Already applied: 0001 to 0018 (Dec 19), 0019 and 0020 (Dec 20).
+  editor and run it.
 - **No live AI calls** (Cloudflare, OpenAI) and no live migrations, pushes or
   deploys for Imagine without the user's explicit approval.
 - **Verify changes in the browser** before calling them done (see Testing).
@@ -157,7 +157,7 @@ serving dotfiles or server folders.
   (`daily_puzzles`). An edition is locked at midnight UTC: its stored picture if one
   was ready, otherwise the procedural drawing (`daily-art.ts`), the same for
   everyone. The app reads `daily_puzzle(n)` and never generates. Setup:
-  `docs/daily-art-setup.md`; design: `docs/daily-and-modes-plan.md`.
+  `docs/daily-art-setup.md`.
 - **Imagine** (0017, `docs/imagine-setup.md`). The library's "Imagine a picture"
   tab (`src/ui/ImaginePanel.tsx`): describe a scene, pick a style, get a private
   preview, name it, save it and play it. Saved ones are photos with
@@ -200,21 +200,6 @@ serving dotfiles or server folders.
   minimisable card over the table (`src/board/GuideCard.tsx`), positioned per device.
 - **Sound** comes from short WebAudio tones and noise taps, quiet by design.
   Audio unlocks on the first click in the Lobby or Play.
-
-## Sign-in setup (outside the code)
-
-- **Supabase:** Site URL `http://localhost:5173`; redirect URLs allow
-  `http://localhost:5173/**`; anonymous sign-ins and manual linking are on; the Google
-  provider is on. Email provider: "Confirm email" off, magic links off, minimum
-  password length 8. Site URL is `https://interlock-coral.vercel.app` (Dec 20), and
-  redirects allow it too.
-- **Google Cloud:** project "Interlock", OAuth client "Interlock web", redirect URI
-  `https://fcyqvgvpxqpatznhhfna.supabase.co/auth/v1/callback`. Published (In
-  production) on Dec 20, so any Google account can sign in.
-- **Email:** the app sends none. There's no domain (see Open items), so there's
-  no email sender and no password reset.
-- **Never paste secrets** (OAuth client secret, service keys) into any form; the user
-  does that.
 
 ## Testing
 
@@ -265,33 +250,8 @@ serving dotfiles or server folders.
 - In the Lobby only the host starts; the guest sees a greyed-out Start puzzle.
 - Share links use whatever host the app runs on.
 
-## Open items
+## Known gaps
 
-- **Accounts, next steps.** Sign-in (Google + email/password) and the profile page
-  are built. There's no password reset (no domain for email). Test account `interlock-test@example.com` exists in
-  Supabase from testing.
-- **No domain (decided Dec 18).** The user won't buy one; Interlock launches on
-  its free `*.vercel.app` address. So: no email from Interlock and no password
-  reset; Google's sign-in screen keeps showing the Supabase address.
-- **Vercel deploy (Dec 20).** Live at https://interlock-coral.vercel.app; Supabase's
-  Site URL and redirects point there (localhost kept). `npm run live` passed against
-  it (Duo, Solo, photos). The Google OAuth app is published (In production, Dec 20):
-  Branding has the home page, `/terms` as privacy and terms links, and authorized
-  domains `fcyqvgvpxqpatznhhfna.supabase.co` and `interlock-coral.vercel.app`. No
-  verification needed (no logo, only email and profile). Adding a logo would need it.
-- **Phones.** Tested at 375px in local mode (Dec 18): every screen, two players, drag, snap, spread, rotate, pinch zoom, guide card, finish and replay. On the phone board the header avatars open a Players sheet (Invite, and Remove for the host), and the status strip has Invite until the partner joins. Landscape (844 x 390) and turning the phone tested Dec 18.
-- **Review fixes (Dec 18).** An outside review's bugs are fixed (wrong-slot win,
-  rematch split, landscape, save size, crop, portrait shapes, sync edge cases,
-  public photos). Not taken up: letting signed-out visitors browse first (the
-  user kept sign-in first) and merging Create a room with the Home gallery. Photo
-  delete and the first-visit preview were added after.
-- **Live checks (Dec 19)**, two real accounts on localhost (dev and production build):
-  Duo play, reload, finish and rematch into one room; Solo; photo upload and its
-  privacy; the Daily Challenge result; one real Imagine picture. Accounts
-  `interlock-live-a@example.com` (Ada) and `interlock-live-b@example.com` (Ben); their
-  passwords are only in the git-ignored `.live-test-accounts.json`.
-- **Not yet tested:** a full accessibility pass, Google sign-in on the deployed site,
-  share image on Supabase, and reduced motion on screen.
-- **Test data.** Rooms EWQJR4, 73GYEX, DRCCA3 and TATNHD and the photo "Beach day"
-  belong to the test account (`interlock-test@example.com`, shown as Tess) and can
-  be deleted with it.
+- No password reset and no email from the app: there is no custom domain to send from.
+- Not yet tested: a full accessibility pass, Google sign-in on the deployed site,
+  the share image on Supabase, and reduced motion on screen.

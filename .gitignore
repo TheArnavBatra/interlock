@@ -13,3 +13,9 @@ daily-preview/
 
 # Local test accounts for the live checks (generated passwords)
 .live-test-accounts.json
+
+# Daily review images from npm run daily:sheet and daily:screens
+docs/daily/
+
+# Private notes for Claude Code (accounts, test data)
+CLAUDE.local.md

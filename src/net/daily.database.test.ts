@@ -8,8 +8,8 @@ import { dailyRoomSeed, editionAt, editionStart } from '../lib/daily';
  * players, with the server clock moved through interlock.test_now.
  *
  * Not covered here: real concurrency. PGlite has one connection, so "two starts at
- * once" and "both players finish at once" run one after the other; the row locks
- * that order them in Postgres are checked on staging (docs/daily-and-modes-plan.md).
+ * once" and "both players finish at once" run one after the other, never
+ * contending for the row locks that order them in Postgres.
  */
 const DIR = 'supabase/migrations';
 let db: PGlite;

@@ -109,7 +109,7 @@ Making the first week yourself lets you check them before anyone plays. Do it **
    Only the two `VITE_` ones reach players' browsers. The secret ones stay on the server.
 3. Select **Deploy**.
 4. Check the schedule: open the project → **Settings** → **Cron Jobs**. You should see `/api/cron/daily-art` at `0 12 * * *` (once a day, sometime between 12:00 and 12:59 UTC on the free plan).
-5. After deploying, add the Vercel address to Supabase (Authentication → URL Configuration: Site URL and redirect URLs). Also publish the Google sign-in app (Google Cloud → Audience), as in CLAUDE.md.
+5. After deploying, add the Vercel address to Supabase (Authentication → URL Configuration: Site URL and redirect URLs). Also publish the Google sign-in app (Google Cloud → Audience), as in [deploy.md](deploy.md).
 
 ## 7. Check it works
 
