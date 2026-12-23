@@ -1,40 +1,81 @@
 # Interlock
 
-A two-player, real-time co-op jigsaw for the web. One player makes a room and sends
-the link; both move pieces on the same table and see each other's moves live. You
-can also play on your own, try the Daily, upload your own photo, or imagine a picture.
+A real-time jigsaw puzzle for two people, played in the browser.
 
-React + TypeScript + Vite, with Supabase for sign-in, rooms and real-time play.
+### [▶ Play it live](https://interlock-coral.vercel.app)
+
+Playing needs a free account (Google, or email and password).
+
+<!-- Demo video: paste the GitHub attachment URL on its own line here. -->
+
+## Screenshots
+
+**Two players.** Sam is moving a piece on Tess's screen.
+
+![Two players on one board, with Sam's named cursor carrying a piece](docs/screenshots/two-players-desktop.png)
+
+**Solo.** A 120-piece puzzle with the picture guide on.
+
+![A solo puzzle, partly solved, with loose pieces around the board](docs/screenshots/solo-desktop.png)
+
+**The Daily Challenge on a phone.** The picture stays hidden until it's solved.
+
+<p>
+  <img src="docs/screenshots/daily-start-phone.png" width="260" alt="Daily Challenge start page with a clue and the week's progress">
+  <img src="docs/screenshots/daily-board-phone.png" width="260" alt="Daily Challenge board on a phone, 11 of 24 pieces placed">
+</p>
+
+## Features
+
+- Share a link or code; see your partner's cursor, moves, pings and reactions live
+- Solo or two-player rooms, 48 to 500 pieces, optional rotation
+- Your own photos as puzzles, visible only to you and players in rooms that use them
+- One 24-piece Daily Challenge for everyone, with streaks; it locks at midnight UTC
+- Imagine: describe a scene and play the AI-made picture (on for the live site, off by default in the code)
+- Mouse, touch and keyboard play
+
+## How it works
+
+React, TypeScript and Vite; Supabase for sign-in, Postgres, Realtime and storage; Vercel for hosting, two server functions and a daily cron job. Pieces are SVG.
+
+Both browsers cut identical pieces from a shared seed, so only positions are synced.
+
+```mermaid
+sequenceDiagram
+    participant A as Player A
+    participant S as Supabase
+    participant B as Player B
+    A->>S: Claim piece (Postgres)
+    A->>S: Cursor and drag (broadcast)
+    S-->>B: Live movement
+    S-->>A: Claim granted
+    A->>S: Drop (broadcast) and save (Postgres)
+    S-->>B: Final position
+```
+
+## Hard problems
+
+- **Both players grab one piece.** A single conditional `UPDATE` in Postgres decides who holds it. A drop is shared and saved only after that claim succeeds; otherwise the piece goes back.
+- **Late updates moved placed pieces.** Database changes could arrive after the live drop message and carry the old position. Clients now skip their own changes and any row whose piece is still held ([echo.ts](src/net/echo.ts)).
+- **Too many writes.** Each drop re-saved the whole connected group: about 125,000 rows over a 500-piece solve. Saving only changed pieces cut an in-order solve to about 500 ([moves.ts](src/pages/moves.ts)).
+
+## Run it locally
 
 ```bash
 npm install
-npm run dev     # http://localhost:5173
-npm test        # unit, database and screen tests
-npm run e2e     # two players in a real browser
+npm run dev:sim   # http://localhost:5174, no Supabase needed
 ```
 
-Without Supabase settings in `.env`, the app runs in **local mode**: rooms live in
-the browser, and two tabs act as two players.
+In this local mode, two tabs of one browser act as two players. To use Supabase, copy `.env.example` to `.env`, fill in the two `VITE_` values, run the files in `supabase/migrations` in order, then `npm run dev`.
 
-## Imagine: two attempts a day
+```bash
+npm test                          # unit, database and screen tests
+npx playwright install chromium   # once
+npm run e2e                       # two-player browser tests
+```
 
-Imagine turns a short description into a private picture to play.
+## More docs
 
-- Each account gets **two attempts per day**. The day resets at midnight UTC,
-  shown in your local time.
-- **Generate and Try another each use an attempt once sent**, even if the picture
-  can't be shown.
-- A description refused before any picture is made uses nothing. So does Imagine
-  being out of pictures for the day.
-- Descriptions are checked by OpenAI's moderation, painted by Cloudflare Workers AI,
-  and the finished picture is checked again before you see it. Leave out names and
-  personal details. Descriptions aren't saved.
-- Previews are private and last 24 hours unless saved. You can keep up to 10.
-
-Imagine is **off by default** and stays off until its server settings are added.
-See [docs/imagine-setup.md](docs/imagine-setup.md).
-
-## More
-
-- `CLAUDE.md`: how the app works and the project's working rules.
-- `docs/daily-art-setup.md`: the Daily's AI pictures.
+- [Deployment](docs/deploy.md)
+- [Daily picture setup](docs/daily-art-setup.md)
+- [Imagine setup](docs/imagine-setup.md)
