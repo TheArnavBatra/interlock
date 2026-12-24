@@ -31,9 +31,9 @@ https://github.com/user-attachments/assets/9ec00330-8331-41b2-8872-59dcb2baf035
 
 - Share a link or code; see your partner's cursor, moves, pings and reactions live
 - Solo or two-player rooms, 48 to 500 pieces, optional rotation
+- **Imagine:** describe a scene, pick a style, and play the AI-made picture as a jigsaw. Two pictures a day per player; refused or failed ones don't count (on for the live site, off by default in the code)
 - Your own photos as puzzles, visible only to you and players in rooms that use them
 - One 24-piece Daily Challenge for everyone, with streaks; it locks at midnight UTC
-- Imagine: describe a scene and play the AI-made picture (on for the live site, off by default in the code)
 - Mouse, touch and keyboard play
 
 ## How it works
@@ -60,6 +60,8 @@ sequenceDiagram
 - **Both players grab one piece.** A single conditional `UPDATE` in Postgres decides who holds it. A drop is shared and saved only after that claim succeeds; otherwise the piece goes back.
 - **Late updates moved placed pieces.** Database changes could arrive after the live drop message and carry the old position. Clients now skip their own changes and any row whose piece is still held ([echo.ts](src/net/echo.ts)).
 - **Too many writes.** Each drop re-saved the whole connected group: about 125,000 rows over a 500-piece solve. Saving only changed pieces cut an in-order solve to about 500 ([moves.ts](src/pages/moves.ts)).
+- **Letting players generate pictures safely.** Imagine checks the description before anything is generated, then checks the finished picture before the player sees it. If either check fails or can't run, no picture is shown ([run.ts](server/imagine/run.ts)).
+- **One AI budget for two features.** Imagine and the Daily Challenge share a daily allowance. Postgres reserves each Imagine call in one transaction and keeps part of the allowance for the Daily, so a retry or a second tab can't get around the limits ([0019](supabase/migrations/0019_imagine_fair_allowance.sql)).
 
 ## Run it locally
 
